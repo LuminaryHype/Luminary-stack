@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { formatEther } from "ethers";
-import { provider } from "@/server/luminary/chain";
+import { provider, relayProvider } from "@/server/luminary/chain";
 import { rpc } from "@/server/luminary/db";
 import { handle, ok } from "@/server/luminary/http";
 import { operator } from "@/server/luminary/pool/contract";
@@ -11,7 +11,7 @@ export const Route = createFileRoute("/api/status")({
     handlers: {
       GET: () =>
         handle(async () => {
-          const [cron, wei] = await Promise.all([rpc<unknown>("lum_cron_status", {}), provider().getBalance(operator().address)]);
+          const [cron, wei, relayWei] = await Promise.all([rpc<unknown>("lum_cron_status", {}), provider().getBalance(operator().address), relayProvider().getBalance(operator().address)]);
           // worker errors are public here: keep their shape, drop any long number they quote (amounts, keys, salts)
           const scrub = (v: unknown, inError: boolean): unknown =>
             typeof v === "string"
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/status")({
                   ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrub(x, inError || k === "error" || k === "errors")]))
                   : v;
           const redacted = scrub(cron, false);
-          return ok({ cron: redacted, operator: { address: operator().address, eth: formatEther(wei) } });
+          return ok({ cron: redacted, operator: { address: operator().address, hype: formatEther(wei), hyperEvmHype: formatEther(relayWei) } });
         }),
     },
   },

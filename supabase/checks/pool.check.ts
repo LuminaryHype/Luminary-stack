@@ -1,6 +1,6 @@
 // bun supabase/checks/pool.check.ts
-// The Luminary schema (0001–0006) in PGlite: idempotent event recording with the cursor, the leaf table, open auctions
-// with a cancelled slot, the auction lifecycle and print tape driven by events, calendar planning, the operator send
+// The Luminary schema (0001–0008) in PGlite: idempotent event recording with the cursor, the leaf table, open auctions
+// with a cancelled slot, the auction lifecycle and print tape driven by events, the operator send
 // queue, relay idempotency and the worker run log.
 import { PGlite } from "@electric-sql/pglite";
 import assert from "node:assert/strict";
@@ -17,21 +17,21 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
 const q = async (sql: string, params: unknown[] = []) => (await db.query<Record<string, any>>(sql, params)).rows;
 const val = async (sql: string, params: unknown[] = []) => Object.values((await q(sql, params))[0] ?? {})[0] as any;
 
-const TSLA = "0xc9f9c86933092bbbfff3ccb4b105a4a94bf3bd4e";
-const USDG = "0x00000000000000000000000000000000000007e7";
+const UETH = "0xc9f9c86933092bbbfff3ccb4b105a4a94bf3bd4e";
+const USDC = "0x00000000000000000000000000000000000007e7";
 await q(`select lum_assets_put($1::jsonb)`, [JSON.stringify([
-  { symbol: "TSLA", address: TSLA.toUpperCase().replace("0X", "0x"), feed: "0x01", decimals: 18, kind: "stock" },
-  { symbol: "USDG", address: USDG, feed: USDG, decimals: 6, kind: "quote" },
+  { symbol: "UETH", address: UETH.toUpperCase().replace("0X", "0x"), feed: "0x01", decimals: 18, kind: "asset" },
+  { symbol: "USDC", address: USDC, feed: USDC, decimals: 6, kind: "quote" },
 ])]);
 await q(`select lum_init_cursor('pool_events', 99)`);
 
 // a planned CLOSE auction, then the chain schedules it
 const call = 1_790_000_000;
-await q(`select lum_auctions_plan($1::jsonb)`, [JSON.stringify([{ key: `TSLA:CLOSE:${call}`, symbol: "TSLA", kind: "CLOSE", callTime: new Date(call * 1000).toISOString() }])]);
+await q(`select lum_auctions_plan($1::jsonb)`, [JSON.stringify([{ key: `UETH:CLOSE:${call}`, symbol: "UETH", kind: "CLOSE", callTime: new Date(call * 1000).toISOString() }])]);
 const ev = (tx: string, logIndex: number, block: number, name: string, args: Record<string, unknown>) => ({ tx_hash: tx, log_index: logIndex, block, name, args });
 const record = (events: unknown[], to: number) => val(`select lum_pool_record($1::jsonb, $2)`, [JSON.stringify(events), to]);
 const batch = [
-  ev("0xT1", 0, 100, "AuctionScheduled", { id: "0", asset: TSLA, quote: USDG, kind: "1", callTime: String(call), capBps: "500" }),
+  ev("0xT1", 0, 100, "AuctionScheduled", { id: "0", asset: UETH, quote: USDC, kind: "1", callTime: String(call), capBps: "500" }),
   ev("0xT2", 1, 101, "Committed", { index: "1", commitment: "0xc1" }),
   ev("0xT2", 0, 101, "Committed", { index: "0", commitment: "0xc0" }),
   ev("0xT3", 0, 102, "OrderResting", { id: "0", slot: "0", commitment: "0xo0", sealedOrder: "0xs0" }),
@@ -61,28 +61,28 @@ open = await val(`select lum_pool_open_auctions()`);
 assert.equal(open[0].pinned, true);
 await record([
   ev("0xT7", 3, 130, "AuctionSettled", { id: "0", pStar: "245000000", crossedQty: "3000000", notes: "0x" }),
-  ev("0xT7", 4, 130, "Printed", { auctionId: "0", asset: TSLA, pStar: "245000000", crossedQty: "3000000", index: "0", _ts: String(call + 60) }),
+  ev("0xT7", 4, 130, "Printed", { auctionId: "0", asset: UETH, pStar: "245000000", crossedQty: "3000000", index: "0", _ts: String(call + 60) }),
 ], 130);
 a = (await q(`select * from lum_auctions`))[0]!;
 assert.equal(a.status, "cleared");
 assert.equal(String(a.p_star), "245000000");
 assert.equal(a.proof_tx, "0xt7");
 assert.deepEqual(await val(`select lum_pool_open_auctions()`), []);
-const prints = await val(`select lum_prints_list('TSLA', 10)`);
+const prints = await val(`select lum_prints_list('UETH', 10)`);
 assert.equal(prints.length, 1);
 assert.equal(prints[0].pStar, "245000000");
 assert.equal(prints[0].kind, "CLOSE");
 
 // an RFQ auction the desk opened has no plan row: one is created from the event
-await record([ev("0xT8", 0, 140, "AuctionScheduled", { id: "1", asset: TSLA, quote: USDG, kind: "4", callTime: String(call + 300), capBps: "500" })], 140);
+await record([ev("0xT8", 0, 140, "AuctionScheduled", { id: "1", asset: UETH, quote: USDC, kind: "4", callTime: String(call + 300), capBps: "500" })], 140);
 assert.equal(await val(`select status from lum_auctions where chain_id = 1`), "collecting");
 
 // the calendar drops a planned auction that never reached the chain
 const future = Math.floor(Date.now() / 1000) + 86_400;
-const plan = (keys: number[]) => JSON.stringify(keys.map((t) => ({ key: `TSLA:OPEN:${t}`, symbol: "TSLA", kind: "OPEN", callTime: new Date(t * 1000).toISOString() })));
+const plan = (keys: number[]) => JSON.stringify(keys.map((t) => ({ key: `UETH:OPEN:${t}`, symbol: "UETH", kind: "OPEN", callTime: new Date(t * 1000).toISOString() })));
 assert.equal(await val(`select lum_auctions_plan($1::jsonb)`, [plan([future, future + 86_400])]), 2);
 await q(`select lum_auctions_plan($1::jsonb)`, [plan([future + 86_400])]);
-assert.equal(await val(`select status from lum_auctions where key = $1`, [`TSLA:OPEN:${future}`]), "void");
+assert.equal(await val(`select status from lum_auctions where key = $1`, [`UETH:OPEN:${future}`]), "void");
 assert.equal((await val(`select lum_auctions_to_schedule(60, 3 * 86400)`)).length, 1);
 
 // operator send queue: keyed sends never race, a pending unknown tx blocks
@@ -108,12 +108,11 @@ await log("error");
 assert.deepEqual(await log("error"), { tree: 2 });
 assert.deepEqual(await log("ok"), {});
 
-// marks and calendar
-await q(`select lum_marks_put($1::jsonb, 1004000)`, [JSON.stringify([{ symbol: "TSLA", usd: "250000000", source: "chainlink" }])]);
+// marks
+await q(`select lum_marks_put($1::jsonb, 1004000)`, [JSON.stringify([{ symbol: "UETH", usd: "250000000", source: "chainlink" }])]);
 const marks = await val(`select lum_marks_latest()`);
-assert.equal(marks.prices.TSLA.usd, "250000000");
+assert.equal(marks.prices.UETH.usd, "250000000");
 assert.equal(marks.nav.nav, "1004000");
-assert.equal((await val(`select lum_calendar_between('2026-11-01', '2026-11-30')`)).days.length, 2);
 
 // no anonymous access
 assert.equal(await val(`select has_table_privilege('anon', 'lum_pool_events', 'select')`), false);

@@ -79,7 +79,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Luminary — Private orders. Public conviction." },
       {
         name: "description",
-        content: "The closing auction for tokenized stocks. Private orders. One clearing price.",
+        content: "The call auction for crypto. Private orders. One clearing price.",
       },
       { name: "author", content: "Luminary" },
       { name: "theme-color", content: "#07090b" },
@@ -87,7 +87,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "Luminary — Private orders. Public conviction." },
       {
         property: "og:description",
-        content: "The closing auction for tokenized stocks. Private orders. One clearing price.",
+        content: "The call auction for crypto. Private orders. One clearing price.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

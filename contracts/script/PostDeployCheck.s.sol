@@ -5,6 +5,8 @@ import {Script, console2} from "forge-std/Script.sol";
 import {TimelockController} from "@openzeppelin/contracts/governance/TimelockController.sol";
 import {AuctionPool} from "../src/AuctionPool.sol";
 import {IPriceFeed} from "../src/Interfaces.sol";
+import {MirroredFeed, PriceMirror, PriceRelay} from "../src/PriceFeeds.sol";
+import {Market, Markets} from "./Markets.sol";
 import {PrintRegistry} from "../src/PrintRegistry.sol";
 import {RfqDesk} from "../src/RfqDesk.sol";
 import {ScreeningGate} from "../src/ScreeningGate.sol";
@@ -20,7 +22,8 @@ interface IDecimals {
 
 /// @title PostDeployCheck
 /// @notice Read-only check that a live deployment is this build, owned and wired as intended. It never broadcasts.
-///   forge build && forge script script/PostDeployCheck.s.sol --rpc-url robinhood
+///   forge build && forge script script/PostDeployCheck.s.sol --rpc-url elysium
+///   forge script script/PostDeployCheck.s.sol --rpc-url hyperevm --sig "runRelay()"   (the HyperEVM side)
 /// Reads deployments/<chainId>.json (written by Deploy.s.sol). Every failed check is logged; any failure reverts.
 ///   1. bytecode: every contract, verifier (and each verifier's linked libraries) and the timelock match this build
 ///      (immutable values and library addresses masked; the libraries are checked at the addresses linked in)
@@ -29,9 +32,11 @@ interface IDecimals {
 ///      official SafeL2 with the manifest's signers and a threshold of 2
 ///   3. wiring: desk (set once), print writer, gate (association required), verifiers, scheduler and poster (the
 ///      operator; never the deployer), the Safe as guardian, RfqDesk → pool
-///   4. markets: four listed stocks (unit 1e12, ±5% band, 25-hour staleness for the feeds' 24-hour heartbeat, the
-///      manifest's feed, a minimum lock at least Deploy.s.sol's) and USDG as quote (25-hour staleness, minimum lock at
-///      least Deploy.s.sol's); tokens and feeds answer with their expected decimals
+///   4. markets: Deploy.s.sol's listed markets (the unit of the token's decimals, ±5% band, 25-hour staleness, the
+///      manifest's feed, a minimum lock at least Deploy.s.sol's) and USDC as quote (minimum lock at least Deploy.s.sol's);
+///      each feed is this build's MirroredFeed of the PriceMirror (this build, trusting the manifest's PriceRelay) in the
+///      relay's order, and answers; tokens have their expected decimals. runRelay() checks PriceRelay on HyperEVM: this
+///      build, Elysium's Inbox, the mirror, and the Chainlink feeds in the mirror's order
 ///   5. state: deposits open; the fee is Deploy.s.sol's and its notes go to the manifest's feeOwner; a deposit fee, if
 ///      any, is in bounds and paid to the operator
 ///   6. gate: no sanctions oracle, or one with code; the operator, the Safe and the pool are not blocked
@@ -41,17 +46,34 @@ contract PostDeployCheck is Script {
         uint256 start;
     }
 
-    string[4] internal STOCKS = ["TSLA", "AMZN", "AMD", "PLTR"];
     address internal constant SAFE_L2_SINGLETON = 0x29fcB43b46531BcA003ddC8FCB67FFE91900C762;
     uint256 internal constant TIMELOCK_DELAY = 48 hours;
     // Deploy.s.sol's values: the fee, and the minimum locks (raising them is fine, lowering them is not)
     uint16 internal constant FEE_BPS = 5;
-    uint256 internal constant STOCK_MIN_LOCK = 50_000;
-    uint256 internal constant QUOTE_MIN_LOCK = 25e6;
     uint256 internal failures;
 
     function run() external {
         check(vm.readFile(string.concat(vm.projectRoot(), "/deployments/", vm.toString(block.chainid), ".json")));
+    }
+
+    /// On HyperEVM: PriceRelay is this build, sending the mirror's feeds to the mirror through Elysium's Inbox.
+    function runRelay() external {
+        checkRelay(vm.readFile(string.concat(vm.projectRoot(), "/deployments/", vm.toString(Markets.ELYSIUM), ".json")));
+    }
+
+    function checkRelay(string memory json) public {
+        failures = 0;
+        PriceRelay relay = PriceRelay(vm.parseJsonAddress(json, ".PriceRelay"));
+        _same(address(relay), "PriceFeeds.sol", "PriceRelay");
+        _check(address(relay.inbox()) == address(Markets.INBOX), "relay sends through Elysium's Inbox", address(relay));
+        _check(relay.mirror() == vm.parseJsonAddress(json, ".PriceMirror"), "relay sends to the manifest's mirror", address(relay));
+        (address[] memory want,) = Markets.relayed();
+        address[] memory feeds = relay.feeds();
+        bool same = feeds.length == want.length;
+        for (uint256 i; same && i < want.length; i++) same = feeds[i] == want[i] && _answers(feeds[i]) && _decimals(feeds[i]) == 8;
+        _check(same, "relay reads the Chainlink feeds in the mirror's order", address(relay));
+        if (failures > 0) revert(string.concat("relay check FAILED: ", vm.toString(failures), " problem(s)"));
+        console2.log("relay check PASSED on chain", block.chainid);
     }
 
     /// Runs every check against the manifest `json`; reverts naming the count when any fails.
@@ -144,26 +166,47 @@ contract PostDeployCheck is Script {
     }
 
     function _checkMarkets(string memory json, AuctionPool pool) internal {
-        for (uint256 i; i < STOCKS.length; i++) {
-            address token = vm.parseJsonAddress(json, string.concat(".tokens.", STOCKS[i]));
-            address feed = vm.parseJsonAddress(json, string.concat(".feeds.", STOCKS[i]));
-            (address f, uint88 unit, bool listed, uint16 capBps, uint32 maxAge) = pool.markets(token);
-            _check(f == feed && unit == 1e12 && listed && capBps == 500 && maxAge == 25 hours, string.concat(STOCKS[i], " market"), token);
-            _check(pool.minLock(token) >= STOCK_MIN_LOCK, string.concat(STOCKS[i], " minimum lock"), token);
-            _check(_decimals(token) == 18 && _decimals(feed) == 8 && _answers(feed), string.concat(STOCKS[i], " token and feed"), token);
+        PriceMirror mirror = PriceMirror(vm.parseJsonAddress(json, ".PriceMirror"));
+        _same(address(mirror), "PriceFeeds.sol", "PriceMirror");
+        _check(mirror.relay() == vm.parseJsonAddress(json, ".PriceRelay"), "mirror trusts the manifest's relay", address(mirror));
+        (, string[] memory descriptions) = Markets.relayed();
+        MirroredFeed[] memory feeds = mirror.feeds();
+        if (feeds.length != descriptions.length) return _fail("mirror feeds: count", address(mirror));
+        for (uint256 i; i < feeds.length; i++) {
+            _same(address(feeds[i]), "PriceFeeds.sol", "MirroredFeed");
+            _check(
+                feeds[i].mirror() == address(mirror) && keccak256(bytes(feeds[i].description())) == keccak256(bytes(descriptions[i])),
+                string.concat(descriptions[i], " mirrored feed"),
+                address(feeds[i])
+            );
         }
-        address usdg = vm.parseJsonAddress(json, ".tokens.USDG");
-        address usdgFeed = vm.parseJsonAddress(json, ".feeds.USDG");
-        (address uf, uint88 usdgUnit, bool usdgListed,, uint32 usdgAge) = pool.markets(usdg);
-        _check(uf == usdgFeed && usdgUnit == 1 && !usdgListed && usdgAge == 25 hours, "USDG quote market", usdg);
-        _check(pool.minLock(usdg) >= QUOTE_MIN_LOCK, "USDG minimum lock", usdg);
-        _check(_decimals(usdg) == 6 && _decimals(usdgFeed) == 8 && _answers(usdgFeed), "USDG token and feed", usdg);
+        Market[] memory m = Markets.list();
+        for (uint256 i; i < m.length; i++) {
+            address token = vm.parseJsonAddress(json, string.concat(".tokens.", m[i].symbol));
+            address feed = vm.parseJsonAddress(json, string.concat(".feeds.", m[i].symbol));
+            (address f, uint88 unit, bool listed, uint16 capBps, uint32 maxAge) = pool.markets(token);
+            _check(
+                token == m[i].token && feed == address(feeds[i]) && f == feed && unit == Markets.unitOf(m[i].decimals) && listed
+                    && capBps == Markets.CAP_BPS && maxAge == Markets.MAX_AGE,
+                string.concat(m[i].symbol, " market"),
+                token
+            );
+            _check(pool.minLock(token) >= m[i].minLock, string.concat(m[i].symbol, " minimum lock"), token);
+            _check(_decimals(token) == m[i].decimals && _decimals(feed) == 8 && _answers(feed), string.concat(m[i].symbol, " token and feed"), token);
+        }
+        address usdc = vm.parseJsonAddress(json, ".tokens.USDC");
+        address usdcFeed = vm.parseJsonAddress(json, ".feeds.USDC");
+        _check(usdc == Markets.USDC && usdcFeed == address(feeds[m.length]), "USDC is Deploy.s.sol's quote token and feed", usdc);
+        (address uf, uint88 usdcUnit, bool usdcListed,, uint32 usdcAge) = pool.markets(usdc);
+        _check(uf == usdcFeed && usdcUnit == 1 && !usdcListed && usdcAge == Markets.MAX_AGE, "USDC quote market", usdc);
+        _check(pool.minLock(usdc) >= Markets.QUOTE_MIN_LOCK, "USDC minimum lock", usdc);
+        _check(_decimals(usdc) == 6 && _decimals(usdcFeed) == 8 && _answers(usdcFeed), "USDC token and feed", usdc);
     }
 
     /// The Safe is a proxy of the official SafeL2 singleton (slot 0), with the manifest's signers and threshold 2.
     function _checkSafe(string memory json, address safe) internal {
         if (safe.code.length == 0) return _fail("Safe: no code", safe);
-        if (block.chainid == 4663) {
+        if (block.chainid == Markets.ELYSIUM) {
             _check(address(uint160(uint256(vm.load(safe, 0)))) == SAFE_L2_SINGLETON, "Safe runs the official SafeL2 v1.4.1", safe);
         }
         address[] memory want = vm.parseJsonAddressArray(json, ".safeSigners");
@@ -189,7 +232,8 @@ contract PostDeployCheck is Script {
         }
     }
 
-    /// The feed answers a positive price (its freshness is the pool's business at each pin).
+    /// The feed answers a positive price (its freshness is the pool's business at each pin). A mirrored feed answers once
+    /// the relay's first ticket has landed.
     function _answers(address feed) internal view returns (bool) {
         try IPriceFeed(feed).latestRoundData() returns (uint80, int256 answer, uint256, uint256, uint80) {
             return answer > 0;

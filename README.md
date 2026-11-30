@@ -2,16 +2,16 @@
 
 <picture>
   <source srcset=".github/assets/banner.webp" type="image/webp" />
-  <img src=".github/assets/banner.gif" alt="Luminary: sealed-bid call auctions for tokenized stocks on Robinhood Chain" width="100%" />
+  <img src=".github/assets/banner.gif" alt="Luminary: sealed-bid call auctions for crypto assets on Elysium" width="100%" />
 </picture>
 
 <br />
 
 [![CI](https://github.com/luminaryRH/Luminary-stack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luminaryRH/Luminary-stack/actions/workflows/ci.yml)
-[![Network](https://img.shields.io/badge/network-Robinhood%20Chain%20·%204663-0b0f12?labelColor=07090b&color=ff4c21)](https://robinhoodchain.blockscout.com/address/0xC6201e94FF6Ce6DD9a5918C493f9dE9d897Da33F)
+[![Network](https://img.shields.io/badge/network-Elysium%20·%2099901-0b0f12?labelColor=07090b&color=ff4c21)](https://elysium.kinetiq.xyz/explorer)
 [![Solidity](https://img.shields.io/badge/solidity-0.8.28-0b0f12?labelColor=07090b&color=5aa9ff)](contracts/foundry.toml)
 [![Noir](https://img.shields.io/badge/noir-1.0.0--beta.22-0b0f12?labelColor=07090b&color=5aa9ff)](circuits)
-[![Contract coverage](https://img.shields.io/badge/contract%20coverage-99.4%25-0b0f12?labelColor=07090b&color=3fb950)](#testing-and-verification)
+[![Contract coverage](https://img.shields.io/badge/contract%20coverage-98.6%25-0b0f12?labelColor=07090b&color=3fb950)](#testing-and-verification)
 [![Mutation score](https://img.shields.io/badge/mutation%20score-90.4%25-0b0f12?labelColor=07090b&color=3fb950)](#testing-and-verification)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0b0f12?labelColor=07090b&color=9caab2)](LICENSE)
 
@@ -25,9 +25,9 @@
 
 <img align="right" width="132" src=".github/assets/logo.png" alt="Luminary logo" />
 
-Luminary is a venue for **sealed-bid, uniform-price call auctions** of tokenized stocks on Robinhood Chain. Balances,
-orders and fills live in a **shielded note pool**, so what a participant holds and bids stays private, while every
-clearing result is public and verified on chain.
+Luminary is a venue for **sealed-bid, uniform-price call auctions** of crypto assets on Elysium, Kinetiq's Arbitrum
+Orbit L2 that settles to Hyperliquid's HyperEVM. Balances, orders and fills live in a **shielded note pool**, so what a
+participant holds and bids stays private, while every clearing result is public and verified on chain.
 
 - **Sealed orders.** An order is encrypted in the browser and proven valid with a zero-knowledge proof before it rests
   in an auction. Nobody sees the book.
@@ -38,8 +38,9 @@ clearing result is public and verified on chain.
 - **Always an exit.** Cancels, reclaims and the `ragequit` (a depositor's own value back to their own address) need
   nothing from the operator, the owner or a pause.
 
-Markets: **TSLA, AMZN, AMD, PLTR** (Robinhood stock tokens), quoted in **USDG**. Auctions call at **09:30 ET** (open),
-**16:00 ET** (close) and **00:00 UTC**, plus two-party **RFQ blocks** that cross whole at the reference.
+Markets: **UBTC, UETH, USOL, WHYPE** (canonical-bridge tokens of the HyperEVM assets), quoted in **USDC** (bridged
+from HyperEVM). Auctions call every day, weekends included, at **00:00**, **08:00** and **16:00 UTC**, plus two-party
+**RFQ blocks** that cross whole at the reference.
 
 ## How it works
 
@@ -49,8 +50,9 @@ sequenceDiagram
     actor User
     participant SDK as Browser SDK
     participant Pool as AuctionPool
-    participant Feed as Chainlink
+    participant Feed as Chainlink (mirrored)
     participant Op as Operator
+    Op->>Feed: Relay the latest rounds from HyperEVM before the call
     User->>SDK: Place order (side, size, limit)
     SDK->>SDK: Seal the order, prove OrderValidity (Noir / UltraHonk)
     SDK->>Pool: placeOrder(commitment, proof, sealed order)
@@ -87,15 +89,19 @@ flowchart LR
         W["Scheduler · pin · clear and prove · settle<br/>relayer · indexer · screening · alerts"]
         DB[("Postgres<br/>public chain mirror")]
     end
-    subgraph Chain["Robinhood Chain · 4663"]
+    subgraph Chain["Elysium · 99901"]
         P["AuctionPool"]
         D["RfqDesk"]
         G["ScreeningGate"]
         R["PrintRegistry"]
         V["7 UltraHonk verifiers"]
-        CL["Chainlink feeds"]
+        M["PriceMirror<br/>mirrored Chainlink feeds"]
         TL["Timelock · 48 h"]
         S["Safe · 2-of-3"]
+    end
+    subgraph Hyper["HyperEVM · 999"]
+        RL["PriceRelay"]
+        CL["Chainlink feeds"]
     end
     SDK -- "proofs, sealed orders" --> P
     SDK -- "relayed calls" --> W
@@ -103,7 +109,10 @@ flowchart LR
     W <--> DB
     P --> V
     P --> R
-    P -- "reference prices" --> CL
+    P -- "reference prices" --> M
+    W -- "relay()" --> RL
+    RL -- "reads" --> CL
+    RL -- "retryable ticket" --> M
     D --> P
     P --> G
     S -- "proposes" --> TL
@@ -117,26 +126,38 @@ flowchart LR
 | Circuits | Noir 1.0.0-beta.22, UltraHonk (Barretenberg), keccak transcript for the EVM verifiers |
 | Client | TypeScript SDK, proofs generated in the browser with `noir_js` and `bb.js` |
 | Operator | TanStack Start API routes on serverless functions, Postgres, scheduled workers |
-| Oracles | Chainlink feeds on Robinhood Chain (0.5% deviation, 24 h heartbeat) |
+| Oracles | Chainlink feeds on HyperEVM (0.5% deviation, 24 h heartbeat), carried to Elysium by a permissionless `PriceRelay` → `PriceMirror` |
 | Governance | Safe 2-of-3 → OpenZeppelin `TimelockController` (48 h) |
 
 ## Deployments
 
-**Robinhood Chain mainnet (chain ID 4663)** · explorer [robinhoodchain.blockscout.com](https://robinhoodchain.blockscout.com)
+**Elysium mainnet (chain ID 99901)** · explorer [elysium.kinetiq.xyz](https://elysium.kinetiq.xyz/explorer) · gas in HYPE
 
 | Contract | Address |
 | --- | --- |
-| AuctionPool | [`0xC6201e94FF6Ce6DD9a5918C493f9dE9d897Da33F`](https://robinhoodchain.blockscout.com/address/0xC6201e94FF6Ce6DD9a5918C493f9dE9d897Da33F) |
-| RfqDesk | [`0xeA1C416d50a076bC69cD8B00A1346F8EFBB4057A`](https://robinhoodchain.blockscout.com/address/0xeA1C416d50a076bC69cD8B00A1346F8EFBB4057A) |
-| ScreeningGate | [`0x354153a447b978b38c3a01E2503ad99e2796bdc5`](https://robinhoodchain.blockscout.com/address/0x354153a447b978b38c3a01E2503ad99e2796bdc5) |
-| PrintRegistry | [`0x725721E2F9E332c0927fF6d895702E2A913f0F9F`](https://robinhoodchain.blockscout.com/address/0x725721E2F9E332c0927fF6d895702E2A913f0F9F) |
-| DisclosureRegistry | [`0x8d366b92FD161e8b57a046d6046A06Df6b77C2e6`](https://robinhoodchain.blockscout.com/address/0x8d366b92FD161e8b57a046d6046A06Df6b77C2e6) |
-| Owner · TimelockController (48 h) | [`0x7E52e5b210034DC3B252Faf740300A406C6eAd87`](https://robinhoodchain.blockscout.com/address/0x7E52e5b210034DC3B252Faf740300A406C6eAd87) |
-| Safe (2-of-3, proposer and guardian) | [`0x6Cc54Bb49D9f26b2968A09F2019021D77381EA97`](https://robinhoodchain.blockscout.com/address/0x6Cc54Bb49D9f26b2968A09F2019021D77381EA97) |
+| AuctionPool | [`0xC6201e94FF6Ce6DD9a5918C493f9dE9d897Da33F`](https://elysium.kinetiq.xyz/address/0xC6201e94FF6Ce6DD9a5918C493f9dE9d897Da33F) |
+| RfqDesk | [`0xeA1C416d50a076bC69cD8B00A1346F8EFBB4057A`](https://elysium.kinetiq.xyz/address/0xeA1C416d50a076bC69cD8B00A1346F8EFBB4057A) |
+| ScreeningGate | [`0x354153a447b978b38c3a01E2503ad99e2796bdc5`](https://elysium.kinetiq.xyz/address/0x354153a447b978b38c3a01E2503ad99e2796bdc5) |
+| PrintRegistry | [`0x725721E2F9E332c0927fF6d895702E2A913f0F9F`](https://elysium.kinetiq.xyz/address/0x725721E2F9E332c0927fF6d895702E2A913f0F9F) |
+| DisclosureRegistry | [`0x8d366b92FD161e8b57a046d6046A06Df6b77C2e6`](https://elysium.kinetiq.xyz/address/0x8d366b92FD161e8b57a046d6046A06Df6b77C2e6) |
+| Owner · TimelockController (48 h) | [`0x7E52e5b210034DC3B252Faf740300A406C6eAd87`](https://elysium.kinetiq.xyz/address/0x7E52e5b210034DC3B252Faf740300A406C6eAd87) |
+| Safe (2-of-3, proposer and guardian) | [`0x6Cc54Bb49D9f26b2968A09F2019021D77381EA97`](https://elysium.kinetiq.xyz/address/0x6Cc54Bb49D9f26b2968A09F2019021D77381EA97) |
+| PriceMirror (mirrored Chainlink feeds) | [`0x11FFef5BA283cC80d85a680aB992EfE3cd82D04a`](https://elysium.kinetiq.xyz/address/0x11FFef5BA283cC80d85a680aB992EfE3cd82D04a) |
+| PriceRelay (on HyperEVM, chain 999) | `0x6C141FB723fDE136D0686B14830Edc9508A2665f` |
 
-The full manifest, including the verifiers and the token and feed addresses, is
-[`contracts/deployments/4663.json`](contracts/deployments/4663.json). `script/PostDeployCheck.s.sol` verifies, read-only,
-that the live bytecode is this build and that ownership, roles, markets and screening are configured as intended.
+| Market | Token on Elysium | Decimals | Minimum lock |
+| --- | --- | --- | --- |
+| UBTC | [`0xE9C29585EAe4B9a55b02a9605AEa892B40d972E8`](https://elysium.kinetiq.xyz/address/0xE9C29585EAe4B9a55b02a9605AEa892B40d972E8) | 8 | 0.001 |
+| UETH | [`0x7A66A75fe41Bc26867C17fe1bc7D1C076EBd4eCd`](https://elysium.kinetiq.xyz/address/0x7A66A75fe41Bc26867C17fe1bc7D1C076EBd4eCd) | 18 | 0.02 |
+| USOL | [`0xd78eC40Ac7412069cA0f223413c7E5E1d18f4315`](https://elysium.kinetiq.xyz/address/0xd78eC40Ac7412069cA0f223413c7E5E1d18f4315) | 9 | 0.5 |
+| WHYPE | [`0xbA876237B0F021A6c6D852d6c26E107997cC5E81`](https://elysium.kinetiq.xyz/address/0xbA876237B0F021A6c6D852d6c26E107997cC5E81) | 18 | 0.5 |
+| USDC (quote, bridged) | [`0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65`](https://elysium.kinetiq.xyz/address/0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65) | 6 | 25 |
+
+The core contracts sit at the same addresses as the retired Robinhood Chain (4663) deployment because the same
+deployer key and nonces were used; on Elysium they are a new deployment. The full manifest, including the mirrored
+feeds, is [`contracts/deployments/99901.json`](contracts/deployments/99901.json). `script/PostDeployCheck.s.sol`
+verifies, read-only, that the live bytecode is this build and that ownership, roles, markets, price feeds and
+screening are configured as intended; `--sig "runRelay()"` checks the relay side on HyperEVM.
 
 ## Security model
 
@@ -145,10 +166,10 @@ that the live bytecode is this build and that ownership, roles, markets and scre
 | **Custody** | Funds are notes in the pool; every movement is a proof. No role can move a user's notes or mint notes. |
 | **Governance** | A 2-of-3 Safe controls a 48-hour timelock that owns the pool and the gate. Every owner action is public 48 hours before it can run. The deployer holds no role. |
 | **Emergency stop** | The Safe, as guardian, can pause deposits or halt a market immediately. Only the timelock can resume either. Exits stay open. |
-| **Prices** | The pool reads Chainlink at the call and voids an auction whose round is older than its market's limit. Nobody pushes prices. |
+| **Prices** | Chainlink's feeds on HyperEVM reach Elysium through a permissionless relay; the mirror accepts only the relay's bridge messages and never rolls a round back. The pool reads the mirrored round at the call and voids an auction whose round is older than 25 hours. The operator runs the relay but cannot set a price. |
 | **Screening** | Withdrawals and orders prove their deposit is in a screened association set (sanctions list and blocklist). A depositor left out can always ragequit. |
 | **Order privacy** | Today one operator key opens sealed orders at settlement, so the operator can read orders before the call. A threshold committee is built in but **not switched on yet**; once on, members verify every request on chain and decrypt only after an auction is pinned. |
-| **Monitoring** | Alerts on every timelock, Safe and admin event, large outflows, voided auctions, operator gas and stalled workers. |
+| **Monitoring** | Alerts on every timelock, Safe and admin event, large outflows, voided auctions, operator gas on both chains and stalled workers. |
 
 Every privileged role, each accepted risk and the incident runbook are in [SECURITY.md](SECURITY.md).
 
@@ -159,10 +180,10 @@ Every privileged role, each accepted risk and the incident runbook are in [SECUR
 ## Repository layout
 
 ```text
-contracts/          Foundry project: pool, desk, gate, registries, generated verifiers, deploy and post-deploy check
+contracts/          Foundry project: pool, desk, gate, registries, price relay and mirror, verifiers, deploy and checks
 circuits/           Noir workspace: deposit, tree_update, transact, order_validity, reclaim, auction_clear, rfq_cross
 src/shielded/       Browser SDK: keys, sealing, ledger rebuild, proving, orders, RFQ
-src/server/         Operator workers: scheduling, clearing engine, settlement, relayer, indexer, screening, alerts
+src/server/         Operator workers: scheduling, price relay, clearing, settlement, relayer, indexer, screening, alerts
 src/routes/api/     Public API and worker endpoints
 supabase/           Database schema and SQL functions (public chain mirror, auctions, prints)
 test/               End-to-end suite on a local chain and the coverage runner
@@ -187,7 +208,8 @@ cd contracts
 git clone --depth 1 --branch v1.16.2 https://github.com/foundry-rs/forge-std lib/forge-std
 git clone --depth 1 --branch v5.7.0 https://github.com/OpenZeppelin/openzeppelin-contracts lib/openzeppelin-contracts
 forge test
-FORK_RPC_URL=https://rpc.mainnet.chain.robinhood.com forge test --match-contract ForkTest
+FORK_RPC_URL=https://rpc.elysium.kinetiq.xyz RELAY_FORK_RPC_URL=https://rpc.hyperliquid.xyz/evm \
+  forge test --match-contract ForkTest
 cd ..
 
 # end-to-end on a local chain, with the off-chain coverage report
@@ -201,14 +223,14 @@ cd circuits && nargo test --workspace
 
 | Check | Result |
 | --- | --- |
-| Contract tests (Foundry) | 82 tests: 79 local, plus 3 fork tests that run against mainnet when `FORK_RPC_URL` is set |
-| Live deployment | [`contracts/deployments/4663-readback.txt`](contracts/deployments/4663-readback.txt): dated read-only check of the mainnet contracts (bytecode, owners, wiring, markets, fees) |
+| Contract tests (Foundry) | 94 tests: 89 local, plus 5 fork tests that run against mainnet when `FORK_RPC_URL` (Elysium) and `RELAY_FORK_RPC_URL` (HyperEVM) are set |
+| Live deployment | `script/PostDeployCheck.s.sol`, read-only against Elysium (bytecode, owners, wiring, markets, feeds, fees); no dated readback of the Elysium deployment is published yet |
 | Stateful invariants | 4 invariants × 128,000 calls: conservation, single spend, slot consistency |
-| Contract line coverage | 99.4% (100% of functions) |
-| Mutation testing (Gambit) | 90.4% of 893 mutants killed |
+| Contract line coverage | 98.6% (97.8% of functions), local tests |
+| Mutation testing (Gambit) | 90.4% of 893 mutants killed (pool, desk, gate, registries; `PriceFeeds.sol` not yet included) |
 | Symbolic checks (Halmos) | 7 properties proven for every input |
 | Circuit tests (nargo) | 53 tests, including failure cases for every constraint |
-| End-to-end (local chain) | deposits, sealed orders, settlement, RFQ, withdrawals, ragequit, screening, committee, alerts |
+| End-to-end (local chain) | 21 app tests: deposits, sealed orders, settlement, RFQ, withdrawals, ragequit, screening, committee, alerts |
 | Off-chain line coverage | 95.6% of the SDK, workers and API |
 
 Every push runs the full suite in CI, together with Slither, Semgrep and a gitleaks secret scan; every Action is

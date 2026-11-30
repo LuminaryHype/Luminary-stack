@@ -1,6 +1,6 @@
 // The auction lifecycle from the operator side, run by the scheduler tick:
 //   plan      the calendar (calendar.ts) → planned rows in lum_auctions
-//   schedule  planned auctions due within the horizon → AuctionPool.schedule (stock auctions quote in USDG)
+//   schedule  planned auctions due within the horizon → AuctionPool.schedule (every market quotes in USDC)
 //   pin       at the call time → AuctionPool.pin (permissionless; it prices the auction from Chainlink, and an
 //             auction without orders or with a stale price voids itself)
 //   settle    pinned auctions → open each sealed order (committee.ts), clear (engine/clearing.ts via settle.ts), prove
@@ -13,11 +13,11 @@ import { Interface, hexlify, toBeHex, toUtf8Bytes } from "ethers";
 import auctionClear from "@/shielded/circuits/auction_clear.json";
 import rfqCross from "@/shielded/circuits/rfq_cross.json";
 import { seal } from "@/shielded/crypto";
-import { STOCKS } from "@/lib/luminary-config";
+import { ASSETS, QUOTE } from "@/lib/luminary-config";
 import { ORDERS, hex, ready } from "@/shielded/protocol";
 import { prove } from "@/shielded/prove";
 import { commitmentOf, feeBlindingOf, openingFromJson, openingToJson, settleAuction, settleRfq, type OrderOpening, type PinnedAuction, type SettledOrder } from "@/shielded/settle";
-import { planAuctions, type CorporateAction, type MarketDay } from "../calendar";
+import { planAuctions } from "../calendar";
 import { provider } from "../chain";
 import { rpc } from "../db";
 import { env } from "../env";
@@ -35,28 +35,29 @@ const SETTLE_BUDGET_MS = 150_000;
 interface Asset {
   symbol: string;
   address: string;
-  kind: "stock" | "quote";
+  kind: "asset" | "quote";
 }
 
-const isoDay = (d: Date) => d.toISOString().slice(0, 10);
-
-/** lum_assets from the deployment file: the stock tokens and the quote token (USDG), each with its Chainlink feed. */
+/** lum_assets from the deployment file: the market tokens and the quote token (USDC), each with its price feed. */
 export async function seedAssets() {
   const d = deployment();
-  const stocks = STOCKS.map((s) => ({ symbol: s, address: d.tokens[s], feed: d.feeds[s], decimals: 18, kind: "stock" }));
-  const quotes = [{ symbol: "USDG", address: d.tokens.USDG, feed: d.feeds.USDG, decimals: 6, kind: "quote" }];
-  await rpc("lum_assets_put", { p_rows: [...stocks, ...quotes] });
-  return { assets: stocks.length + quotes.length };
+  const rows = [...ASSETS.map((a) => ({ ...a, kind: "asset" })), { ...QUOTE, kind: "quote" }].map((a) => ({
+    symbol: a.symbol,
+    address: d.tokens[a.symbol],
+    feed: d.feeds[a.symbol],
+    decimals: a.decimals,
+    kind: a.kind,
+  }));
+  await rpc("lum_assets_put", { p_rows: rows });
+  return { assets: rows.length };
 }
 
 /** Writes the next PLAN_DAYS of calendar auctions into lum_auctions (a plan the calendar dropped is voided there). */
 export async function planCalendar(now = new Date()) {
   const assets = await rpc<Asset[]>("lum_assets_list", {});
-  const stocks = assets.filter((a) => a.kind === "stock").map((a) => a.symbol);
-  if (stocks.length === 0) return { waiting: "no assets (seed lum_assets from the deployment)" };
-  const to = new Date(now.getTime() + (PLAN_DAYS + 1) * 86_400_000);
-  const cal = await rpc<{ days: MarketDay[]; actions: CorporateAction[] }>("lum_calendar_between", { p_from: isoDay(now), p_to: isoDay(to) });
-  const planned = planAuctions(stocks, now, PLAN_DAYS, cal.days, cal.actions);
+  const markets = assets.filter((a) => a.kind === "asset").map((a) => a.symbol);
+  if (markets.length === 0) return { waiting: "no assets (seed lum_assets from the deployment)" };
+  const planned = planAuctions(markets, now, PLAN_DAYS);
   const inserted = await rpc<number>("lum_auctions_plan", {
     p_rows: planned.map((p) => ({ key: p.key, symbol: p.symbol, kind: p.kind, callTime: p.callTime.toISOString() })),
   });
@@ -77,8 +78,8 @@ export async function scheduleAuctions() {
     const key = `schedule:${a.key}`;
     if (busy.has(key)) continue;
     if (a.kind === "NAV") continue; // no NAV auctions on mainnet (the calendar plans none)
-    const asset = d.tokens[a.symbol as keyof typeof d.tokens];
-    const quote = d.tokens.USDG;
+    const asset = d.tokens[a.symbol];
+    const quote = d.tokens[QUOTE.symbol];
     if (!asset) continue;
     const tx = await sendPool("schedule", [asset, quote, KINDS.indexOf(a.kind as (typeof KINDS)[number]), a.callTime], key);
     if (!tx) break;

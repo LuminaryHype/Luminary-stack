@@ -3,59 +3,106 @@ pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
 import {Deploy} from "../script/Deploy.s.sol";
+import {Market, Markets} from "../script/Markets.sol";
 import {PostDeployCheck} from "../script/PostDeployCheck.s.sol";
 import {AuctionPool} from "../src/AuctionPool.sol";
 import {IPriceFeed, IPrintRegistry} from "../src/Interfaces.sol";
+import {MirroredFeed, PriceMirror, PriceRelay} from "../src/PriceFeeds.sol";
 import {PrintRegistry} from "../src/PrintRegistry.sol";
 import {RecordingVerifier} from "./AuctionPool.t.sol";
 
-interface IStock {
-    function uiMultiplier() external view returns (uint256);
-    function paused() external view returns (bool);
+interface IToken {
     function decimals() external view returns (uint8);
 }
 
-/// Against Robinhood Chain mainnet (4663): the real stock tokens and USDG, the real Chainlink feeds, the real Safe
-/// factory. Runs when FORK_RPC_URL is set (CI sets it to the public mainnet RPC); skipped otherwise.
+/// Against the live chains. Elysium mainnet (FORK_RPC_URL): the real bridged tokens, the real Safe factory. HyperEVM
+/// mainnet (RELAY_FORK_RPC_URL): the real Chainlink feeds and Elysium's real Inbox. Each test is skipped without its RPC.
 contract ForkTest is Test {
-    address constant TSLA = 0x322F0929c4625eD5bAd873c95208D54E1c003b2d;
-    address constant FEED_TSLA = 0x4A1166a659A55625345e9515b32adECea5547C38;
-    address constant USDG = 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168;
-    address constant FEED_USDG = 0x61B7e5650328764B076A108EFF5fa7282a1B9aD2;
-    address[4] stocks = [TSLA, 0x12f190a9F9d7D37a250758b26824B97CE941bF54, 0x86923f96303D656E4aa86D9d42D1e57ad2023fdC, 0x894E1EC2D74FFE5AEF8Dc8A9e84686acCB964F2A];
-
-    function setUp() public {
-        string memory rpc = vm.envOr("FORK_RPC_URL", string(""));
-        if (bytes(rpc).length == 0) return;
+    function _fork(string memory name, uint256 chainId) internal {
+        string memory rpc = vm.envOr(name, string(""));
+        if (bytes(rpc).length == 0) vm.skip(true);
         vm.createSelectFork(rpc);
+        if (block.chainid != chainId) vm.skip(true);
     }
 
-    function test_the_live_tokens_are_one_share_per_token_and_unpaused() public {
-        if (block.chainid != 4663) vm.skip(true);
-        for (uint256 i; i < stocks.length; i++) {
-            IStock s = IStock(stocks[i]);
-            assertEq(s.decimals(), 18, "the market unit assumes 18 decimals");
-            assertEq(s.uiMultiplier(), 1e18);
-            assertFalse(s.paused());
+    /// A relayed round for every feed, as the relay's ticket delivers it.
+    function _deliver(PriceMirror mirror, int256[] memory answers) internal {
+        uint256[] memory at = new uint256[](answers.length);
+        for (uint256 i; i < at.length; i++) at[i] = block.timestamp;
+        address sender = mirror.relayAlias();
+        vm.prank(sender);
+        mirror.update(answers, at);
+    }
+
+    function test_the_live_tokens_have_the_market_decimals() public {
+        _fork("FORK_RPC_URL", Markets.ELYSIUM);
+        Market[] memory m = Markets.list();
+        for (uint256 i; i < m.length; i++) assertEq(IToken(m[i].token).decimals(), m[i].decimals, m[i].symbol);
+        assertEq(IToken(Markets.USDC).decimals(), 6);
+    }
+
+    /// The relay reads the real Chainlink feeds (fresh, 8 decimals) and opens a ticket through Elysium's real Inbox.
+    function test_the_relay_opens_a_ticket_on_hyperevm() public {
+        _fork("RELAY_FORK_RPC_URL", Markets.HYPEREVM);
+        (address[] memory feeds,) = Markets.relayed();
+        PriceRelay relay = new PriceRelay(Markets.INBOX, makeAddr("mirror"), feeds);
+        (int256[] memory answers, uint256[] memory at) = abi.decode(_args(relay.payload()), (int256[], uint256[]));
+        for (uint256 i; i < feeds.length; i++) {
+            assertGt(answers[i], 0);
+            assertLe(block.timestamp - at[i], 25 hours, "inside the mirror's staleness limit");
         }
-        assertEq(IStock(USDG).decimals(), 6);
+        uint256 price = relay.cost(300_000, 1 gwei);
+        address keeper = makeAddr("keeper");
+        vm.deal(keeper, 1 ether);
+        vm.prank(keeper);
+        relay.relay{value: price}(300_000, 1 gwei);
     }
 
-    /// The pin reads the real feeds: it pins at the Chainlink answer when each round is inside its market's limit
-    /// (25 hours: the feeds' 24-hour heartbeat) and voids otherwise (stock feeds pause over the weekend). An issuer pause
-    /// voids.
-    function test_an_auction_of_the_live_token_pins_at_the_chainlink_price() public {
-        if (block.chainid != 4663) vm.skip(true);
+    /// Deploy.s.sol end to end on an Elysium fork: the real Safe factory makes the 2-of-3 Safe, the timelock takes
+    /// ownership, a first relayed round lands, the post-deploy check passes against the manifest it writes, and an
+    /// auction pins at the mirrored prices.
+    function test_the_deploy_script_passes_the_post_deploy_check_on_elysium() public {
+        _fork("FORK_RPC_URL", Markets.ELYSIUM);
+        Deploy deployer = new Deploy();
+        PostDeployCheck checker = new PostDeployCheck();
+        Deploy.Config memory c;
+        c.deployer = address(deployer);
+        c.operator = makeAddr("operator");
+        c.feeOwner = bytes32(uint256(1));
+        c.relay = makeAddr("relay");
+        c.signers = new address[](3);
+        c.signers[0] = makeAddr("signer1");
+        c.signers[1] = makeAddr("signer2");
+        c.signers[2] = makeAddr("signer3");
+        Deploy.Deployed memory d = deployer.deploy(c);
+        int256[] memory answers = new int256[](5);
+        (answers[0], answers[1], answers[2], answers[3], answers[4]) = (60_000e8, 1_650e8, 72e8, 66e8, 0.9999e8);
+        _deliver(d.mirror, answers);
+        checker.check(deployer.manifest(c, d, block.number));
+        assertEq(d.pool.owner(), address(d.timelock));
+    }
+
+    /// The pin reads the mirrored rounds: it pins at the relayed Chainlink answer inside the 25-hour limit and voids
+    /// past it.
+    function test_an_auction_of_a_live_token_pins_at_the_mirrored_price() public {
+        _fork("FORK_RPC_URL", Markets.ELYSIUM);
+        (, string[] memory names) = Markets.relayed();
+        PriceMirror mirror = new PriceMirror(makeAddr("relay"), names);
+        MirroredFeed[] memory feeds = mirror.feeds();
         RecordingVerifier v = new RecordingVerifier();
         PrintRegistry registry = new PrintRegistry();
         AuctionPool pool = new AuctionPool(address(this), AuctionPool.Verifiers(v, v, v, v, v, v), IPrintRegistry(address(registry)), bytes32(uint256(1)), 5);
         registry.setWriter(address(pool));
         pool.setScheduler(address(this), true);
-        pool.setMarket(TSLA, FEED_TSLA, 1e12, true, 500, 25 hours);
-        pool.setMarket(USDG, FEED_USDG, 1, false, 0, 25 hours);
+        Market memory btc = Markets.list()[0];
+        pool.setMarket(btc.token, address(feeds[0]), Markets.unitOf(btc.decimals), true, Markets.CAP_BPS, Markets.MAX_AGE);
+        pool.setMarket(Markets.USDC, address(feeds[4]), 1, false, 0, Markets.MAX_AGE);
+        int256[] memory answers = new int256[](5);
+        (answers[0], answers[1], answers[2], answers[3], answers[4]) = (60_000e8, 1_650e8, 72e8, 66e8, 0.9999e8);
+        _deliver(mirror, answers);
 
-        uint256 a = pool.schedule(TSLA, USDG, AuctionPool.Kind.CLOSE, uint64(block.timestamp + 1));
-        uint256 b = pool.schedule(TSLA, USDG, AuctionPool.Kind.CLOSE, uint64(block.timestamp + 1));
+        uint256 a = pool.schedule(btc.token, Markets.USDC, AuctionPool.Kind.CLOSE, uint64(block.timestamp + 1));
+        uint256 b = pool.schedule(btc.token, Markets.USDC, AuctionPool.Kind.CLOSE, uint64(block.timestamp + 26 hours));
         for (uint256 id = a; id <= b; id++) {
             AuctionPool.Placement memory p;
             p.root = pool.EMPTY_ROOT();
@@ -65,37 +112,28 @@ contract ForkTest is Test {
             pool.placeOrder(id, p, "", "");
         }
         vm.warp(block.timestamp + 1);
-        (, int256 ref,, uint256 refAt,) = IPriceFeed(FEED_TSLA).latestRoundData();
-        (, int256 quote,, uint256 quoteAt,) = IPriceFeed(FEED_USDG).latestRoundData();
-        bool fresh = block.timestamp - refAt <= 25 hours && block.timestamp - quoteAt <= 25 hours;
         pool.pin(a);
-        assertEq(pool.auctions(a).voided, !fresh, "pins exactly when both rounds are inside their limits");
-        if (fresh) {
-            assertEq(pool.auctions(a).refUsd, uint256(ref) / 100);
-            assertEq(pool.auctions(a).quoteUsd, uint256(quote) / 100);
-        }
+        assertFalse(pool.auctions(a).voided);
+        assertEq(pool.auctions(a).refUsd, 60_000e6);
+        assertEq(pool.auctions(a).quoteUsd, 0.9999e6);
 
-        vm.mockCall(TSLA, abi.encodeWithSignature("paused()"), abi.encode(true));
+        vm.warp(block.timestamp + 26 hours); // no newer round relayed
         pool.pin(b);
-        assertTrue(pool.auctions(b).voided, "an issuer pause voids");
+        assertTrue(pool.auctions(b).voided, "a round past the limit voids");
     }
 
-    /// Deploy.s.sol end to end on a fork: the real Safe factory makes the 2-of-3 Safe, the timelock takes ownership,
-    /// and the post-deploy check passes against the manifest it writes.
-    function test_the_deploy_script_passes_the_post_deploy_check_on_mainnet() public {
-        if (block.chainid != 4663) vm.skip(true);
-        Deploy deployer = new Deploy();
-        PostDeployCheck checker = new PostDeployCheck();
-        Deploy.Config memory c;
-        c.deployer = address(deployer);
-        c.operator = makeAddr("operator");
-        c.feeOwner = bytes32(uint256(1));
-        c.signers = new address[](3);
-        c.signers[0] = makeAddr("signer1");
-        c.signers[1] = makeAddr("signer2");
-        c.signers[2] = makeAddr("signer3");
-        Deploy.Deployed memory d = deployer.deploy(c);
-        checker.check(deployer.manifest(c, d, block.number));
-        assertEq(d.pool.owner(), address(d.timelock));
+    /// The arguments of an abi.encodeCall payload (its selector dropped).
+    function _args(bytes memory call) internal pure returns (bytes memory out) {
+        out = new bytes(call.length - 4);
+        for (uint256 i; i < out.length; i++) out[i] = call[i + 4];
+    }
+
+    function test_the_live_feed_answers_through_the_interface() public {
+        _fork("RELAY_FORK_RPC_URL", Markets.HYPEREVM);
+        (address[] memory feeds,) = Markets.relayed();
+        for (uint256 i; i < feeds.length; i++) {
+            (, int256 answer,,,) = IPriceFeed(feeds[i]).latestRoundData();
+            assertGt(answer, 0);
+        }
     }
 }

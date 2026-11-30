@@ -15,13 +15,13 @@ const dealings = members.map((m) => deal(m, 2, members));
 const c = committeeOf(2, members, dealings);
 
 const { sealed, ephemeral } = await sealKeyed(c.groupKey, "an order");
-const ctx = orderKeyContext(4663, POOL, 7, C1);
+const ctx = orderKeyContext(99901, POOL, 7, C1);
 const proof = proveEphemeral(ephemeral, ctx);
 assert(verifyEphemeral(sealed, proof, ctx), "the sealer's proof verifies");
-assert(!verifyEphemeral(sealed, proof, orderKeyContext(4663, POOL, 6, C1)), "a copy in another auction");
-assert(!verifyEphemeral(sealed, proof, orderKeyContext(4663, POOL, 7, "0x" + "bb".repeat(32))), "another commitment");
-assert(!verifyEphemeral(sealed, proof, orderKeyContext(46630, POOL, 7, C1)), "another chain");
-assert(!verifyEphemeral(sealed, proof, orderKeyContext(4663, "0x" + "22".repeat(20), 7, C1)), "another pool");
+assert(!verifyEphemeral(sealed, proof, orderKeyContext(99901, POOL, 6, C1)), "a copy in another auction");
+assert(!verifyEphemeral(sealed, proof, orderKeyContext(99901, POOL, 7, "0x" + "bb".repeat(32))), "another commitment");
+assert(!verifyEphemeral(sealed, proof, orderKeyContext(99801, POOL, 7, C1)), "another chain");
+assert(!verifyEphemeral(sealed, proof, orderKeyContext(99901, "0x" + "22".repeat(20), 7, C1)), "another pool");
 assert(!verifyEphemeral(sealed, null, ctx) && !verifyEphemeral(sealed, { c: "0x1", z: "0x1" }, ctx), "no or junk proof");
 assert(!verifyEphemeral(sealed, { ...proof, z: "0x" + (BigInt(proof.z) + 1n).toString(16) }, ctx), "a tampered proof");
 

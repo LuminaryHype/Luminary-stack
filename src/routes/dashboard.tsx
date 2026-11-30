@@ -8,10 +8,10 @@ export const Route = createFileRoute("/dashboard")({
       {
         name: "description",
         content:
-          "The Luminary auction terminal: orders, clearing, treasury, RFQ and public prints on Robinhood Chain.",
+          "The Luminary auction terminal: orders, clearing, treasury, RFQ and public prints on Elysium.",
       },
       { property: "og:title", content: "Auction terminal — Luminary" },
-      { property: "og:description", content: "A sealed auction terminal on Robinhood Chain." },
+      { property: "og:description", content: "A sealed auction terminal on Elysium." },
     ],
   }),
   component: Dashboard,

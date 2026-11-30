@@ -8,10 +8,10 @@ export const Route = createFileRoute("/legal/risks")({
       {
         name: "description",
         content:
-          "Risk and eligibility notes for Luminary on Robinhood Chain.",
+          "Risk and eligibility notes for Luminary on Elysium.",
       },
       { property: "og:title", content: "Risk & eligibility — Luminary" },
-      { property: "og:description", content: "Risk and eligibility notes for Luminary on Robinhood Chain." },
+      { property: "og:description", content: "Risk and eligibility notes for Luminary on Elysium." },
     ],
   }),
   component: () => <LegalPage kind="risks" />,

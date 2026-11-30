@@ -7,6 +7,8 @@ import {AuctionPool} from "../src/AuctionPool.sol";
 import {DisclosureRegistry} from "../src/DisclosureRegistry.sol";
 import {IPrintRegistry, IProofVerifier, IScreeningGate} from "../src/Interfaces.sol";
 import {PrintRegistry} from "../src/PrintRegistry.sol";
+import {MirroredFeed, PriceMirror} from "../src/PriceFeeds.sol";
+import {Market, Markets} from "./Markets.sol";
 import {RfqDesk} from "../src/RfqDesk.sol";
 import {ScreeningGate} from "../src/ScreeningGate.sol";
 // Every bb-generated verifier is named HonkVerifier; aliases keep them apart.
@@ -22,60 +24,35 @@ interface ISafeProxyFactory {
     function createProxyWithNonce(address singleton, bytes memory initializer, uint256 saltNonce) external returns (address proxy);
 }
 
-/// Arbitrum's ArbSys precompile: on an Orbit chain block.number is the parent chain's block, arbBlockNumber the L2's.
-interface IArbSys {
-    function arbBlockNumber() external view returns (uint256);
-}
-
 interface ISafeOwners {
     function getOwners() external view returns (address[] memory);
 }
 
 /// @title Deploy
-/// @notice Deploys Luminary to Robinhood Chain mainnet (4663) and hands every owner power to a 48-hour timelock that a
-/// Safe controls. Writes every address to deployments/4663.json. From contracts/:
-///   forge script script/Deploy.s.sol --rpc-url robinhood --broadcast --slow
+/// @notice Deploys Luminary to Elysium mainnet (99901) and hands every owner power to a 48-hour timelock that a Safe
+/// controls. Writes every address to deployments/99901.json. From contracts/:
+///   forge script script/Deploy.s.sol --rpc-url elysium --broadcast --slow
 /// Environment:
 ///   DEPLOYER_PRIVATE_KEY   fresh key; it pays the gas and holds no role or ownership afterwards
 ///   OPERATOR_ADDRESS       hot operator: AuctionPool scheduler and ScreeningGate poster, nothing else
 ///   FEE_OWNER              owner key of settlement fee notes (ownerPub of the fee secret)
 ///   SAFE_SIGNERS           comma-separated owners of the new 2-of-N Safe (or SAFE: an existing Safe to use instead)
-///   DEPOSIT_FEE_WEI        optional ETH fee per deposit, paid to the operator for appending it (default 0)
+///   DEPOSIT_FEE_WEI        optional HYPE fee per deposit, paid to the operator for appending it (default 0)
+///   RELAY_NONCE            the deployer's HyperEVM nonce DeployRelay.s.sol will deploy PriceRelay at (default 0): the
+///                          mirror trusts that address before it exists
 /// Steps: (1) the Safe (official v1.4.1 SafeL2 through the official factory), (2) a TimelockController with no delay
-/// and the deployer as its temporary proposer, executor and admin, (3) the contracts with the deployer as owner,
-/// (4) wiring, markets and the Safe as guardian (it can pause deposits or halt a market at once), (5) ownership of the pool and the gate moved to the timelock and accepted through it, the
-/// delay raised to 48 hours through it, the Safe made its only proposer, canceller and executor, and every role of
-/// the deployer renounced. PostDeployCheck.s.sol verifies all of it against the chain.
+/// and the deployer as its temporary proposer, executor and admin, (3) the PriceMirror (a MirroredFeed per market and
+/// one for USDC, fed from HyperEVM's Chainlink feeds by PriceRelay) and the contracts with the deployer as owner, (4) wiring, markets and the Safe as
+/// guardian (it can pause deposits or halt a market at once), (5) ownership of the pool and the gate moved to the
+/// timelock and accepted through it, the delay raised to 48 hours through it, the Safe made its only proposer, canceller
+/// and executor, and every role of the deployer renounced. PostDeployCheck.s.sol verifies all of it against the chain.
 contract Deploy is Script {
-    // Robinhood Chain mainnet stock tokens (Robinhood's StockFactory 0x4783C67b…C046), 18 decimals, and their Chainlink
-    // USD feeds (8 decimals, 0.5% deviation, 24 h heartbeat). NFLX has no Chainlink feed on 4663, so it is not listed.
-    address constant TSLA = 0x322F0929c4625eD5bAd873c95208D54E1c003b2d;
-    address constant AMZN = 0x12f190a9F9d7D37a250758b26824B97CE941bF54;
-    address constant AMD = 0x86923f96303D656E4aa86D9d42D1e57ad2023fdC;
-    address constant PLTR = 0x894E1EC2D74FFE5AEF8Dc8A9e84686acCB964F2A;
-    address constant FEED_TSLA = 0x4A1166a659A55625345e9515b32adECea5547C38;
-    address constant FEED_AMZN = 0xD5a1508ceD74c084eBf3cBe853e2C968fB2a651C;
-    address constant FEED_AMD = 0x943A29E7ae51A4798823ca9eEd2ed533B2A22C72;
-    address constant FEED_PLTR = 0x820ABedFF239034956B7A9d2F0a331f9F075eB4c;
-    // Paxos USDG (6 decimals), the quote token, and its Chainlink USD feed (24 h heartbeat)
-    address constant USDG = 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168;
-    address constant FEED_USDG = 0x61B7e5650328764B076A108EFF5fa7282a1B9aD2;
-    address constant FEED_ETH = 0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9; // dashboard marks only
-    // Safe v1.4.1 on 4663
+    // Safe v1.4.1 (the official deterministic deployments)
     address constant SAFE_FACTORY = 0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67;
     address constant SAFE_L2_SINGLETON = 0x29fcB43b46531BcA003ddC8FCB67FFE91900C762;
     address constant SAFE_FALLBACK_HANDLER = 0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99;
 
-    uint88 constant STOCK_UNIT = 1e12; // 18 decimals → micro-units
-    uint16 constant STOCK_CAP_BPS = 500;
-    // Every feed used here updates on a 0.5% move and at least every 24 hours (Chainlink: threshold 0.5, heartbeat
-    // 86400; stock feeds on us_equities_24/5 hours), so a round inside its heartbeat is within 0.5% of the market
-    uint32 constant STOCK_MAX_AGE = 25 hours;
-    uint32 constant QUOTE_MAX_AGE = 25 hours;
     uint16 constant FEE_BPS = 5;
-    // smallest order lock, so holding an auction's 64 slots costs real capital: 0.05 share, or 25 USDG
-    uint256 constant STOCK_MIN_LOCK = 50_000;
-    uint256 constant QUOTE_MIN_LOCK = 25e6;
     uint256 constant TIMELOCK_DELAY = 48 hours;
     uint256 constant SAFE_THRESHOLD = 2;
 
@@ -86,6 +63,7 @@ contract Deploy is Script {
         address safe; // 0: create one owned by `signers`
         address[] signers;
         uint256 depositFee;
+        address relay; // PriceRelay's address on HyperEVM (the deployer's CREATE address at RELAY_NONCE)
     }
 
     struct Deployed {
@@ -96,14 +74,12 @@ contract Deploy is Script {
         RfqDesk desk;
         ScreeningGate gate;
         DisclosureRegistry disclosure;
+        PriceMirror mirror;
+        address relay; // the PriceRelay DeployRelay.s.sol puts on HyperEVM
     }
 
-    address[4] stocks = [TSLA, AMZN, AMD, PLTR];
-    address[4] stockFeeds = [FEED_TSLA, FEED_AMZN, FEED_AMD, FEED_PLTR];
-    string[4] symbols = ["TSLA", "AMZN", "AMD", "PLTR"];
-
     function run() external {
-        require(block.chainid == 4663, "Deploy.s.sol is for Robinhood Chain mainnet (4663)");
+        require(block.chainid == Markets.ELYSIUM, "Deploy.s.sol is for Elysium mainnet (99901)");
         uint256 key = vm.envUint("DEPLOYER_PRIVATE_KEY");
         Config memory c;
         c.deployer = vm.addr(key);
@@ -112,7 +88,10 @@ contract Deploy is Script {
         c.safe = vm.envOr("SAFE", address(0));
         if (c.safe == address(0)) c.signers = vm.envAddress("SAFE_SIGNERS", ",");
         c.depositFee = vm.envOr("DEPOSIT_FEE_WEI", uint256(0));
-        uint256 deployBlock = IArbSys(address(100)).arbBlockNumber(); // the L2 block the indexer starts from
+        c.relay = vm.computeCreateAddress(c.deployer, vm.envOr("RELAY_NONCE", uint256(0)));
+        // the L2 block the indexer starts from: forge forks at the RPC's latest block, Elysium's own number (in the EVM,
+        // block.number is the parent chain's; Foundry cannot run Arbitrum's ArbSys precompile locally)
+        uint256 deployBlock = vm.getBlockNumber();
         vm.startBroadcast(key);
         Deployed memory d = deploy(c);
         vm.stopBroadcast();
@@ -152,12 +131,18 @@ contract Deploy is Script {
         d.disclosure = new DisclosureRegistry();
         if (c.depositFee != 0) d.pool.setDepositFee(c.operator, c.depositFee);
 
-        for (uint256 i; i < stocks.length; i++) {
-            d.pool.setMarket(stocks[i], stockFeeds[i], STOCK_UNIT, true, STOCK_CAP_BPS, STOCK_MAX_AGE);
-            d.pool.setMinLock(stocks[i], STOCK_MIN_LOCK);
+        require(c.relay != address(0), "relay address");
+        (, string[] memory descriptions) = Markets.relayed();
+        d.mirror = new PriceMirror(c.relay, descriptions);
+        d.relay = c.relay;
+        MirroredFeed[] memory feeds = d.mirror.feeds();
+        Market[] memory m = Markets.list();
+        for (uint256 i; i < m.length; i++) {
+            d.pool.setMarket(m[i].token, address(feeds[i]), Markets.unitOf(m[i].decimals), true, Markets.CAP_BPS, Markets.MAX_AGE);
+            d.pool.setMinLock(m[i].token, m[i].minLock);
         }
-        d.pool.setMarket(USDG, FEED_USDG, 1, false, 0, QUOTE_MAX_AGE);
-        d.pool.setMinLock(USDG, QUOTE_MIN_LOCK);
+        d.pool.setMarket(Markets.USDC, address(feeds[m.length]), 1, false, 0, Markets.MAX_AGE);
+        d.pool.setMinLock(Markets.USDC, Markets.QUOTE_MIN_LOCK);
         d.pool.setGuardian(d.safe); // the Safe stops deposits or a market at once; resuming waits for the timelock
 
         _handOff(c.deployer, d);
@@ -200,13 +185,14 @@ contract Deploy is Script {
     function manifest(Config memory c, Deployed memory d, uint256 deployBlock) public returns (string memory) {
         string memory feeds;
         string memory tokens;
-        for (uint256 i; i < stocks.length; i++) {
-            feeds = vm.serializeAddress("feeds", symbols[i], stockFeeds[i]);
-            tokens = vm.serializeAddress("tokens", symbols[i], stocks[i]);
+        Market[] memory m = Markets.list();
+        MirroredFeed[] memory f = d.mirror.feeds();
+        for (uint256 i; i < m.length; i++) {
+            vm.serializeAddress("feeds", m[i].symbol, address(f[i]));
+            vm.serializeAddress("tokens", m[i].symbol, m[i].token);
         }
-        vm.serializeAddress("feeds", "ETH", FEED_ETH);
-        feeds = vm.serializeAddress("feeds", "USDG", FEED_USDG);
-        tokens = vm.serializeAddress("tokens", "USDG", USDG);
+        feeds = vm.serializeAddress("feeds", "USDC", address(f[m.length]));
+        tokens = vm.serializeAddress("tokens", "USDC", Markets.USDC);
         vm.serializeUint("deployment", "chainId", block.chainid);
         vm.serializeUint("deployment", "deployBlock", deployBlock);
         vm.serializeAddress("deployment", "operator", c.operator);
@@ -220,6 +206,8 @@ contract Deploy is Script {
         vm.serializeAddress("deployment", "RfqDesk", address(d.desk));
         vm.serializeAddress("deployment", "ScreeningGate", address(d.gate));
         vm.serializeAddress("deployment", "DisclosureRegistry", address(d.disclosure));
+        vm.serializeAddress("deployment", "PriceMirror", address(d.mirror));
+        vm.serializeAddress("deployment", "PriceRelay", d.relay); // on HyperEVM (999)
         vm.serializeString("deployment", "feeds", feeds);
         return vm.serializeString("deployment", "tokens", tokens);
     }

@@ -1,5 +1,5 @@
 // Association set publisher. The approved labels are the settlement fee label plus every deposit whose depositor
-// passes screening: not sanctioned (Chainalysis's free sanctions API; Robinhood Chain has no on-chain sanctions oracle)
+// passes screening: not sanctioned (Chainalysis's free sanctions API; Elysium has no on-chain sanctions oracle)
 // and allowed by the screening gate (its blocklist). The operator (the gate's poster) publishes their root, and a
 // withdrawal proves its label is in a recent root without saying which deposit it is. The list behind each root is
 // kept so clients can build their membership path.

@@ -76,7 +76,7 @@ async function asOperator(to: string, fn: string, ...args: unknown[]) {
 
 async function schedule(asset: string, kind: number, inSec: number) {
   const callTime = (await chainNow()) + inSec;
-  const hash = await app.sends.sendPool("schedule", [asset, L.deployment.tokens.USDG, kind, callTime], `test:${asset}:${callTime}`);
+  const hash = await app.sends.sendPool("schedule", [asset, L.deployment.tokens.USDC, kind, callTime], `test:${asset}:${callTime}`);
   const receipt = await L.chain.waitForTransaction(hash!);
   const ev = receipt!.logs.map((l) => app.contract.POOL_ABI.parseLog(l)).find((e) => e?.name === "AuctionScheduled")!;
   return { id: Number(ev.args[0]), callTime };
@@ -113,7 +113,7 @@ beforeAll(async () => {
     }
   })();
   const [bw, sw] = [new Wallet(account(1).privateKey), new Wallet(account(2).privateKey)];
-  await asOperator(L.deployment.tokens.TSLA, "function mint(address,uint256)", sw.address, parseUnits("3", 18));
+  await asOperator(L.deployment.tokens.UETH, "function mint(address,uint256)", sw.address, parseUnits("3", 18));
   B = await app.client.ShieldedAccount.open(eth(bw, L.chain));
   S = await app.client.ShieldedAccount.open(eth(sw, L.chain));
 }, 180_000);
@@ -128,31 +128,31 @@ afterAll(async () => {
 const associationLabels = async () => (await api<{ association: { labels: string[] } | null }>("/api/pool/association")).association?.labels ?? [];
 
 test("deposits join the tree and become spendable", async () => {
-  await asOperator(L.deployment.tokens.USDG, "function mint(address,uint256)", B.wallet, 2_000_000_000n);
-  await B.deposit("USDG", "1500");
-  await B.deposit("ETH", "0.05");
-  await S.deposit("TSLA", "2.5");
-  await S.deposit("ETH", "0.02");
-  await until("deposits spendable", async () => (await spendable(B, "USDG", 1500)()) && (await spendable(B, "ETH", 0.05)()) && (await spendable(S, "TSLA", 2.5)()) && (await spendable(S, "ETH", 0.02)()));
+  await asOperator(L.deployment.tokens.USDC, "function mint(address,uint256)", B.wallet, 2_000_000_000n);
+  await B.deposit("USDC", "1500");
+  await B.deposit("HYPE", "0.05");
+  await S.deposit("UETH", "2.5");
+  await S.deposit("HYPE", "0.02");
+  await until("deposits spendable", async () => (await spendable(B, "USDC", 1500)()) && (await spendable(B, "HYPE", 0.05)()) && (await spendable(S, "UETH", 2.5)()) && (await spendable(S, "HYPE", 0.02)()));
   // withdrawals and orders prove their deposit is in the screened set: the fee label and the four deposits
   await until("deposits screened into the association set", async () => (await associationLabels()).length >= 5);
-  expect(balance(S, "ETH")).toBeCloseTo(0.02);
+  expect(balance(S, "HYPE")).toBeCloseTo(0.02);
   await B.prepareFeeNote();
   expect(B.notes.filter((n) => !n.spent && n.asset === 0n && n.amount > 0n).length).toBeGreaterThanOrEqual(2);
 }, 180_000);
 
 test("a CLOSE auction clears at one p* inside the band; a cancel before the call refunds the lock", async () => {
   const d = L.deployment;
-  const a = await schedule(d.tokens.TSLA, KIND.CLOSE, 900);
+  const a = await schedule(d.tokens.UETH, KIND.CLOSE, 900);
   await until("auction indexed", async () => (await indexed(B, a.id)()) && (await indexed(S, a.id)()));
-  const r = await ref("TSLA");
+  const r = await ref("UETH");
   await B.placeOrder({ auctionId: a.id, side: "buy", sizeText: "1", limitText: (r * 1.02).toFixed(2), roll: false }); // relayed
   await S.placeOrder({ auctionId: a.id, side: "sell", sizeText: "1", limitText: (r * 0.98).toFixed(2), roll: false, selfSubmit: true });
   await until("both orders seen", async () => (await B.sync(), await S.sync(), ordersIn(B, a.id).length === 1 && ordersIn(S, a.id).length === 1));
-  await until("seller change in the tree", spendable(S, "TSLA", 1.4));
-  // a sell above the market that rolls into the next TSLA auction
+  await until("seller change in the tree", spendable(S, "UETH", 1.4));
+  // a sell above the market that rolls into the next UETH auction
   await S.placeOrder({ auctionId: a.id, side: "sell", sizeText: "0.5", limitText: (r * 1.2).toFixed(2), roll: true, selfSubmit: true });
-  await until("buyer change in the tree", spendable(B, "USDG", 100));
+  await until("buyer change in the tree", spendable(B, "USDC", 100));
   await B.placeOrder({ auctionId: a.id, side: "buy", sizeText: "0.2", limitText: (r * 0.5).toFixed(2), roll: false, selfSubmit: true });
   const low = await until("cancellable order", async () => (await B.sync(), ordersIn(B, a.id).find((o) => o.size === "0.2" && o.status === "open")));
   await B.cancel(low.id);
@@ -169,7 +169,7 @@ test("a CLOSE auction clears at one p* inside the band; a cancel before the call
   expect(ordersIn(B, a.id).find((o) => o.status === "settled")!.filled).toBe("1.0");
   const sells = ordersIn(S, a.id);
   expect(sells.some((o) => o.filled === "1.0")).toBe(true);
-  // the unfilled 0.5 rolled: its remainder rests in a later TSLA auction
+  // the unfilled 0.5 rolled: its remainder rests in a later UETH auction
   expect(sells.find((o) => o.size === "0.5")!.rolled).toBe(true);
   await until("rolled order seen", async () => (await S.sync(), S.view().orders.some((o) => o.auctionId !== a.id && o.size === "0.5" && o.status === "open")));
 
@@ -181,42 +181,42 @@ test("a CLOSE auction clears at one p* inside the band; a cancel before the call
   }
 }, 300_000);
 
-test("withdrawals: a token to the wallet, ETH through the relayer, and a ragequit", async () => {
-  await until("bought TSLA spendable", spendable(B, "TSLA", 1));
-  const token = new Contract(L.deployment.tokens.TSLA, ["function balanceOf(address) view returns (uint256)"], L.chain);
+test("withdrawals: a token to the wallet, HYPE through the relayer, and a ragequit", async () => {
+  await until("bought UETH spendable", spendable(B, "UETH", 1));
+  const token = new Contract(L.deployment.tokens.UETH, ["function balanceOf(address) view returns (uint256)"], L.chain);
   const before = await token.getFunction("balanceOf")(B.wallet);
-  await B.withdraw("TSLA", "1", B.wallet, true);
+  await B.withdraw("UETH", "1", B.wallet, true);
   expect((await token.getFunction("balanceOf")(B.wallet)) - before).toBe(parseUnits("1", 18));
 
   const to = Wallet.createRandom().address;
-  await B.withdraw("ETH", "0.001", to); // relayed
+  await B.withdraw("HYPE", "0.001", to); // relayed
   await until("relayed withdrawal mined", async () => (await L.chain.getBalance(to)) === parseUnits("0.001", 18));
 
   const wallet = await L.chain.getBalance(S.wallet);
-  await S.ragequit("ETH", "0.005");
+  await S.ragequit("HYPE", "0.005");
   expect(await L.chain.getBalance(S.wallet)).toBeGreaterThan(wallet);
 }, 180_000);
 
 test("an RFQ block settles whole at the reference", async () => {
   const { newSession, readIntents, sendIntent } = app.client;
   const [bs, ss] = [newSession(), newSession()];
-  const request = { kind: "request" as const, asset: L.deployment.tokens.TSLA, side: "buy" as const, qty: "500000", nonce: String(BigInt(keccak256(toUtf8Bytes(String(Date.now())))) >> 8n) };
+  const request = { kind: "request" as const, asset: L.deployment.tokens.UETH, side: "buy" as const, qty: "500000", nonce: String(BigInt(keccak256(toUtf8Bytes(String(Date.now())))) >> 8n) };
   await sendIntent(bs, ss.pub, request);
   const got = await until("seller reads the request", async () => (await readIntents(ss)).find((m) => m.intent.nonce === request.nonce));
-  await S.openRfq("TSLA", 600);
+  await S.openRfq("UETH", 600);
   const block = await until("RFQ auction indexed", async () => {
     await S.sync();
     return [...S.auctions.values()].filter((a) => a.kind === "RFQ" && !a.pinned && !a.settled && !a.voided).sort((a, b) => b.id - a.id)[0];
   });
   await sendIntent(ss, got.from, { ...request, kind: "accept", side: "sell", auctionId: block.id });
-  const rfq = S.rfqCommitmentOf({ symbol: "TSLA", qty: request.qty, buyerPub: bs.pub, sellerPub: ss.pub, nonce: request.nonce });
-  await until("seller TSLA spendable", spendable(S, "TSLA", 0.5));
+  const rfq = S.rfqCommitmentOf({ symbol: "UETH", qty: request.qty, buyerPub: bs.pub, sellerPub: ss.pub, nonce: request.nonce });
+  await until("seller UETH spendable", spendable(S, "UETH", 0.5));
   await S.placeOrder({ auctionId: block.id, side: "sell", sizeText: "0.5", limitText: "", rfq, selfSubmit: true });
   const accepted = await until("buyer reads the accept", async () => (await readIntents(bs)).find((m) => m.intent.kind === "accept"));
-  const rfqB = B.rfqCommitmentOf({ symbol: "TSLA", qty: accepted.intent.qty, buyerPub: bs.pub, sellerPub: accepted.from, nonce: accepted.intent.nonce });
+  const rfqB = B.rfqCommitmentOf({ symbol: "UETH", qty: accepted.intent.qty, buyerPub: bs.pub, sellerPub: accepted.from, nonce: accepted.intent.nonce });
   expect(rfqB).toBe(rfq);
   await until("buyer indexed the block", indexed(B, block.id));
-  const r = await ref("TSLA");
+  const r = await ref("UETH");
   await B.placeOrder({ auctionId: block.id, side: "buy", sizeText: "0.5", limitText: "", lockText: (0.5 * r * 1.05).toFixed(6), rfq: rfqB, selfSubmit: true });
   await until("both block orders seen", async () => (await B.sync(), ordersIn(B, block.id).length === 1));
   await warpTo(block.callTime);
@@ -225,20 +225,20 @@ test("an RFQ block settles whole at the reference", async () => {
 }, 300_000);
 
 test("split, private transfer and merge", async () => {
-  const usdg = BigInt(L.deployment.tokens.USDG);
+  const usdg = BigInt(L.deployment.tokens.USDC);
   await until("tree queue drained", async () => (await B.sync(), B.config.tree.queued === B.config.tree.size));
   const notesOf = (acc: Account) => acc.notes.filter((n) => !n.spent && n.amount > 0n && n.asset === usdg && n.index < acc.config.tree.size);
   const total = (acc: Account) => notesOf(acc).reduce((s, n) => s + n.amount, 0n);
   await S.sync();
   const [b0, s0, n0] = [total(B), total(S), notesOf(B).length];
-  await B.split("USDG", "10.5", true);
+  await B.split("USDC", "10.5", true);
   await until("split in the tree", async () => (await B.sync(), notesOf(B).length === n0 + 1));
   expect(total(B)).toBe(b0);
-  await B.transfer("USDG", "5", S.shieldedAddress(), true);
+  await B.transfer("USDC", "5", S.shieldedAddress(), true);
   await until("transfer received", async () => (await S.sync(), total(S) === s0 + 5_000_000n));
   await until("sender change in the tree", async () => (await B.sync(), total(B) === b0 - 5_000_000n));
   const n1 = notesOf(B).length;
-  await B.merge("USDG", true);
+  await B.merge("USDC", true);
   await until("merge in the tree", async () => (await B.sync(), notesOf(B).length === n1 - 1));
   expect(total(B)).toBe(b0 - 5_000_000n);
 }, 180_000);
@@ -260,10 +260,10 @@ test("an auditor rebuilds the account from a disclosure grant", async () => {
 }, 120_000);
 
 test("an order sealed to the wrong key is left out of the settlement and its lock reclaimed", async () => {
-  await until("buyer USDG spendable", spendable(B, "USDG", 40));
-  const a = await schedule(L.deployment.tokens.TSLA, KIND.CLOSE, 900);
+  await until("buyer USDC spendable", spendable(B, "USDC", 40));
+  const a = await schedule(L.deployment.tokens.UETH, KIND.CLOSE, 900);
   await until("auction indexed", indexed(B, a.id));
-  const r = await ref("TSLA");
+  const r = await ref("UETH");
   let cfg = B.config;
   Object.defineProperty(B, "config", { configurable: true, get: () => ({ ...cfg, sealPublic: Wallet.createRandom().signingKey.compressedPublicKey }), set: (v) => (cfg = v) });
   try {
@@ -286,11 +286,11 @@ test("committee mode: orders open only from members' partials, posted after the 
   const c = committeeOf(2, members, dealings);
   process.env["COMMITTEE"] = JSON.stringify(c);
   try {
-    await until("fresh notes", async () => (await spendable(B, "USDG", 100)()) && (await spendable(S, "TSLA", 0.3)()));
-    const a = await schedule(L.deployment.tokens.TSLA, KIND.CLOSE, 900);
+    await until("fresh notes", async () => (await spendable(B, "USDC", 100)()) && (await spendable(S, "UETH", 0.3)()));
+    const a = await schedule(L.deployment.tokens.UETH, KIND.CLOSE, 900);
     await until("auction indexed", async () => (await indexed(B, a.id)()) && (await indexed(S, a.id)()));
     expect(B.config.sealPublic).toBe(c.groupKey);
-    const r = await ref("TSLA");
+    const r = await ref("UETH");
     await B.placeOrder({ auctionId: a.id, side: "buy", sizeText: "0.3", limitText: (r * 1.02).toFixed(2), roll: false, selfSubmit: true });
     await S.placeOrder({ auctionId: a.id, side: "sell", sizeText: "0.3", limitText: (r * 0.98).toFixed(2), roll: false, selfSubmit: true });
     await until("orders seen", async () => (await B.sync(), await S.sync(), ordersIn(B, a.id).length === 1 && ordersIn(S, a.id).length === 1));
@@ -306,8 +306,8 @@ test("committee mode: orders open only from members' partials, posted after the 
     expect(app.committee.partialable("0x" + "ff".repeat(80))).toBe(false);
     // a victim's order rests in a later auction; someone copies its ciphertext into this one, which pins first, hoping the
     // members' partials for the copy open the victim's order before its own call
-    const later = await schedule(L.deployment.tokens.TSLA, KIND.CLOSE, 1800);
-    await until("buyer USDG for the victim order", spendable(B, "USDG", 30));
+    const later = await schedule(L.deployment.tokens.UETH, KIND.CLOSE, 1800);
+    await until("buyer USDC for the victim order", spendable(B, "USDC", 30));
     await until("later auction indexed", indexed(B, later.id));
     await B.placeOrder({ auctionId: later.id, side: "buy", sizeText: "0.2", limitText: (r * 0.5).toFixed(2), roll: false, selfSubmit: true });
     const resting = await app.contract.pool().queryFilter(app.contract.pool().filters["OrderResting"]!(later.id));
@@ -353,7 +353,7 @@ test("committee mode: orders open only from members' partials, posted after the 
     expect(p.crossedQty).toBe("300000");
     expect(BigInt(await app.contract.pool().getFunction("excludedSlots")(a.id))).toBe(12n); // slots 2 and 3: the junk order and the copy
     // the copy cost the victim nothing: once its own auction pins, the original is served and opens
-    for (const token of [L.deployment.tokens.TSLA, L.deployment.tokens.USDG]) {
+    for (const token of [L.deployment.tokens.UETH, L.deployment.tokens.USDC]) {
       const feed = (await app.contract.pool().getFunction("markets")(token))[0] as string; // no one pushes the mocks: keep them fresh
       const [, answer] = await new Contract(feed, ["function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)"], L.chain).getFunction("latestRoundData")();
       await asOperator(feed, "function push(int256)", answer);
@@ -389,7 +389,7 @@ test("the relayer refuses malformed, underpaid and replayed calls", async () => 
     [{ kind: "transact", proof, transaction: { ...tx, nullifiers: [h32("22")] } }, /two values/],
     [{ kind: "transact", proof, transaction: { ...tx, released: "-1" } }, /decimal string/],
     [{ kind: "transact", proof, transaction: { ...tx, to: "nowhere" } }, /must be an address/],
-    [{ kind: "transact", proof, transaction: { ...tx, asset: L.deployment.tokens.USDG } }, /ETH transactions only/],
+    [{ kind: "transact", proof, transaction: { ...tx, asset: L.deployment.tokens.USDC } }, /HYPE transactions only/],
     [{ kind: "transact", proof, transaction: { ...tx, to: L.deployment.AuctionPool } }, /plain account/],
     [{ kind: "transact", proof, transaction: { ...tx, relayer: B.wallet } }, /relayer must be/],
     [{ kind: "transact", proof, transaction: tx }, /relayer fee below/],
@@ -473,24 +473,22 @@ test("a sanctioned depositor is kept out of the association set, and can still r
   const w = new Wallet(account(4).privateKey);
   L.sanctioned.add(w.address.toLowerCase());
   const X = await app.client.ShieldedAccount.open(eth(w, L.chain));
-  await X.deposit("ETH", "0.01");
-  await until("deposit spendable", spendable(X, "ETH", 0.01));
+  await X.deposit("HYPE", "0.01");
+  await until("deposit spendable", spendable(X, "HYPE", 0.01));
   const labels = await until("the publisher screened it", async () => {
     const st = await app.db.rpc<Record<string, { ok: boolean }> | null>("lum_pool_get_state", { p_name: "screening" });
     return st?.[w.address.toLowerCase()] && (await associationLabels());
   });
   const label = String(X.notes.find((n) => !n.spent && n.amount > 0n)!.label);
   expect(labels).not.toContain(label);
-  await expect(X.withdraw("ETH", "0.005", Wallet.createRandom().address, true)).rejects.toThrow(/association set/);
+  await expect(X.withdraw("HYPE", "0.005", Wallet.createRandom().address, true)).rejects.toThrow(/association set/);
   const before = await L.chain.getBalance(w.address);
-  await X.ragequit("ETH", "0.005"); // the exit no screening can stop (studio rule P1)
+  await X.ragequit("HYPE", "0.005"); // the exit no screening can stop (studio rule P1)
   expect(await L.chain.getBalance(w.address)).toBeGreaterThan(before);
 }, 180_000);
 
-test("status, calendar and the public read routes answer", async () => {
-  const status = await api<Record<string, unknown>>("/api/status");
-  expect(status).toBeTruthy();
-  const cal = await api<{ days?: unknown[] }>(`/api/calendar?from=${new Date().toISOString().slice(0, 10)}`);
-  expect(cal).toBeTruthy();
+test("status and the public read routes answer", async () => {
+  const status = await api<{ operator: { hype: string } }>("/api/status");
+  expect(Number(status.operator.hype)).toBeGreaterThan(0);
   expect(errors.filter((e) => !/waiting/.test(e))).toEqual([]);
 }, 60_000);

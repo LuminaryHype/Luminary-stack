@@ -1,6 +1,6 @@
 // Relayer: submits users' shielded transactions and orders from the operator wallet, so neither a withdrawal's recipient
 // nor an order is linked to the wallet that deposited. Every proof binds its relayer and fee, so the relayer can only
-// forward it. Fees are ETH: transactions of ETH notes, and orders (fee from a separate ETH note).
+// forward it. Fees are HYPE: transactions of HYPE notes, and orders (fee from a separate HYPE note).
 import { Interface, ZeroAddress, getAddress, isHexString, keccak256, solidityPacked } from "ethers";
 import { provider } from "../chain";
 import { rpc } from "../db";
@@ -225,7 +225,7 @@ export async function relay(body: Record<string, unknown>) {
       to: address(t["to"], "to"),
       relayer: address(t["relayer"], "relayer"),
     };
-    if (transaction.asset !== ZeroAddress) throw new UserError("the relayer takes ETH transactions only (its fee is paid in the note's asset)");
+    if (transaction.asset !== ZeroAddress) throw new UserError("the relayer takes HYPE transactions only (its fee is paid in the note's asset)");
     // the pool forwards all gas to `to`; a contract there could burn the relayer's gas, so relayed payouts go to plain accounts
     if (transaction.released !== 0n && (await provider().getCode(transaction.to)) !== "0x") {
       throw new UserError("The relayer pays out only to a plain account (no contract code). Withdraw to another address, or submit from your wallet.");

@@ -1,4 +1,4 @@
-// A local Luminary for the end-to-end test: anvil (chain 4663) with the contracts deployed behind a verifier that
+// A local Luminary for the end-to-end test: anvil (chain 99901) with the contracts deployed behind a verifier that
 // accepts every proof, the Supabase schema in PGlite behind a fake `postgres` driver, and the API routes answering the
 // client's fetch() in-process. Proving runs prove.ts for real up to the witness (so every circuit's constraints are
 // checked on the inputs the app builds); only bb.js's proof itself is faked. The real proofs are checked in forge
@@ -67,9 +67,9 @@ export async function startLocal(): Promise<Local> {
   if (build.status !== 0) throw Error(`forge build failed: ${build.stderr}`);
 
   const port = 18_545 + Math.floor(Math.random() * 1000);
-  const anvil: ChildProcess = spawn(foundry("anvil"), ["--port", String(port), "--chain-id", "4663", "--silent", "--code-size-limit", "100000"], { stdio: "ignore" });
+  const anvil: ChildProcess = spawn(foundry("anvil"), ["--port", String(port), "--chain-id", "99901", "--silent", "--code-size-limit", "100000"], { stdio: "ignore" });
   const url = `http://127.0.0.1:${port}`;
-  const chain = new JsonRpcProvider(url, 4663, { staticNetwork: true, pollingInterval: 50, cacheTimeout: -1 });
+  const chain = new JsonRpcProvider(url, 99901, { staticNetwork: true, pollingInterval: 50, cacheTimeout: -1 });
   for (let i = 0; ; i++) {
     if (await chain.getBlockNumber().then(() => true, () => false)) break;
     if (i > 100) throw Error("anvil did not start");
@@ -109,28 +109,32 @@ export async function startLocal(): Promise<Local> {
   // executor, standing in for the Safe
   const timelock = await deploy("TimelockController.sol", "TimelockController", 0, [opAddress], [opAddress], opAddress);
 
-  const usdg = await deploy("MockUSDG.sol", "MockUSDG");
-  await send(usdg, "setMinter", opAddress);
-  const PRICES = { ETH: 2_500e8, USDG: 1e8, TSLA: 250e8, AMZN: 200e8, AMD: 150e8, PLTR: 30e8 } as const;
+  const usdc = await deploy("MockUSDG.sol", "MockUSDG"); // a mintable 6-decimal dollar token
+  await send(usdc, "setMinter", opAddress);
+  // the pool reads these stand-ins for the mirrored Chainlink feeds directly
+  const PRICES: Record<string, number> = { USDC: 1e8, UBTC: 60_000e8, UETH: 250e8, USOL: 72e8, WHYPE: 30e8 };
   const feeds: Record<string, string> = {};
-  const tokens: Record<string, string> = { USDG: await usdg.getAddress() };
+  const tokens: Record<string, string> = { USDC: await usdc.getAddress() };
   for (const [symbol, price] of Object.entries(PRICES)) {
     const feed = await deploy("MockAggregator.sol", "MockAggregator", `${symbol} / USD`, opAddress, BigInt(price));
     feeds[symbol] = await feed.getAddress();
-    if (symbol === "ETH") continue;
-    if (symbol === "USDG") {
-      await send(pool, "setMarket", tokens["USDG"], feeds[symbol], 1, false, 0, 25 * 3_600);
-      await send(pool, "setMinLock", tokens["USDG"], 25_000_000);
+    if (symbol === "USDC") {
+      await send(pool, "setMarket", tokens["USDC"], feeds[symbol], 1, false, 0, 25 * 3_600);
+      await send(pool, "setMinLock", tokens["USDC"], 25_000_000);
       continue;
     }
-    const stock = await deploy("AuctionPool.t.sol", "MockStock");
-    tokens[symbol] = await stock.getAddress();
-    await send(pool, "setMarket", tokens[symbol], feeds[symbol], 10n ** 12n, true, 500, 3_600);
+    const decimals = realConfig.ASSETS.find((a) => a.symbol === symbol)!.decimals;
+    const token = await deploy("MockToken.sol", "MockToken", symbol, decimals);
+    tokens[symbol] = await token.getAddress();
+    await send(pool, "setMarket", tokens[symbol], feeds[symbol], 10n ** BigInt(decimals - 6), true, 500, 3_600);
     await send(pool, "setMinLock", tokens[symbol], 50_000);
   }
+  // the price relay step reads feeds() of PriceRelay (HyperEVM) and PriceMirror (Elysium): here one relay over the same
+  // stand-ins answers for both, so every round is already "mirrored" and the step stays idle
+  const relay = await deploy("PriceFeeds.sol", "PriceRelay", await (await deploy("PriceFeeds.t.sol", "MockInbox")).getAddress(), opAddress, [...realConfig.MARKETS, "USDC"].map((s) => feeds[s]!));
 
   const deployment: Deployment = {
-    chainId: 4663,
+    chainId: 99901,
     deployBlock,
     operator: opAddress,
     deployer: opAddress,
@@ -142,14 +146,17 @@ export async function startLocal(): Promise<Local> {
     RfqDesk: await desk.getAddress(),
     ScreeningGate: await gate.getAddress(),
     DisclosureRegistry: await disclosure.getAddress(),
-    feeds: feeds as Deployment["feeds"],
-    tokens: tokens as Deployment["tokens"],
+    PriceMirror: await relay.getAddress(),
+    PriceRelay: await relay.getAddress(),
+    feeds,
+    tokens,
   };
 
   const db = await database();
   const seal = Wallet.createRandom();
   Object.assign(process.env, {
     RPC_URL: url,
+    RELAY_RPC_URL: url,
     CHAINALYSIS_API_KEY: "local-key",
     DATABASE_URL: "postgres://local:5432/luminary",
     OPERATOR_PRIVATE_KEY: account(0).privateKey,

@@ -16,7 +16,6 @@ import { Route as ProtocolRouteImport } from './routes/protocol'
 import { Route as TechnologyRouteImport } from './routes/technology'
 import { Route as VisionRouteImport } from './routes/vision'
 import { Route as ApiAuctionsRouteImport } from './routes/api/auctions'
-import { Route as ApiCalendarRouteImport } from './routes/api/calendar'
 import { Route as ApiMarksRouteImport } from './routes/api/marks'
 import { Route as ApiPoolRouteImport } from './routes/api/pool'
 import { Route as ApiPrintsRouteImport } from './routes/api/prints'
@@ -67,11 +66,6 @@ const VisionRoute = VisionRouteImport.update({
 const ApiAuctionsRoute = ApiAuctionsRouteImport.update({
   id: '/api/auctions',
   path: '/api/auctions',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiCalendarRoute = ApiCalendarRouteImport.update({
-  id: '/api/calendar',
-  path: '/api/calendar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMarksRoute = ApiMarksRouteImport.update({
@@ -163,7 +157,6 @@ export interface FileRoutesByFullPath {
   '/technology': typeof TechnologyRoute
   '/vision': typeof VisionRoute
   '/api/auctions': typeof ApiAuctionsRoute
-  '/api/calendar': typeof ApiCalendarRoute
   '/api/marks': typeof ApiMarksRoute
   '/api/pool': typeof ApiPoolRoute
   '/api/prints': typeof ApiPrintsRoute
@@ -189,7 +182,6 @@ export interface FileRoutesByTo {
   '/technology': typeof TechnologyRoute
   '/vision': typeof VisionRoute
   '/api/auctions': typeof ApiAuctionsRoute
-  '/api/calendar': typeof ApiCalendarRoute
   '/api/marks': typeof ApiMarksRoute
   '/api/pool': typeof ApiPoolRoute
   '/api/prints': typeof ApiPrintsRoute
@@ -216,7 +208,6 @@ export interface FileRoutesById {
   '/technology': typeof TechnologyRoute
   '/vision': typeof VisionRoute
   '/api/auctions': typeof ApiAuctionsRoute
-  '/api/calendar': typeof ApiCalendarRoute
   '/api/marks': typeof ApiMarksRoute
   '/api/pool': typeof ApiPoolRoute
   '/api/prints': typeof ApiPrintsRoute
@@ -244,7 +235,6 @@ export interface FileRouteTypes {
     | '/technology'
     | '/vision'
     | '/api/auctions'
-    | '/api/calendar'
     | '/api/marks'
     | '/api/pool'
     | '/api/prints'
@@ -270,7 +260,6 @@ export interface FileRouteTypes {
     | '/technology'
     | '/vision'
     | '/api/auctions'
-    | '/api/calendar'
     | '/api/marks'
     | '/api/pool'
     | '/api/prints'
@@ -296,7 +285,6 @@ export interface FileRouteTypes {
     | '/technology'
     | '/vision'
     | '/api/auctions'
-    | '/api/calendar'
     | '/api/marks'
     | '/api/pool'
     | '/api/prints'
@@ -323,7 +311,6 @@ export interface RootRouteChildren {
   TechnologyRoute: typeof TechnologyRoute
   VisionRoute: typeof VisionRoute
   ApiAuctionsRoute: typeof ApiAuctionsRoute
-  ApiCalendarRoute: typeof ApiCalendarRoute
   ApiMarksRoute: typeof ApiMarksRoute
   ApiPoolRoute: typeof ApiPoolRoute
   ApiPrintsRoute: typeof ApiPrintsRoute
@@ -391,13 +378,6 @@ declare module '@tanstack/react-router' {
       path: '/api/auctions'
       fullPath: '/api/auctions'
       preLoaderRoute: typeof ApiAuctionsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/calendar': {
-      id: '/api/calendar'
-      path: '/api/calendar'
-      fullPath: '/api/calendar'
-      preLoaderRoute: typeof ApiCalendarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/marks': {
@@ -523,7 +503,6 @@ const rootRouteChildren: RootRouteChildren = {
   TechnologyRoute: TechnologyRoute,
   VisionRoute: VisionRoute,
   ApiAuctionsRoute: ApiAuctionsRoute,
-  ApiCalendarRoute: ApiCalendarRoute,
   ApiMarksRoute: ApiMarksRoute,
   ApiPoolRoute: ApiPoolRoute,
   ApiPrintsRoute: ApiPrintsRoute,

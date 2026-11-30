@@ -49,7 +49,7 @@ export default function PageTransition(){
  },[pathname]);
  return <><div className="page-transition" data-phase={scene.phase} aria-hidden="true" onAnimationEnd={event=>{if((phase.current==='intro'||phase.current==='reveal')&&event.animationName==='transit-release'){show('idle')}}}>
   <div className="transit-panels">{[0,1,2,3,4].map(i=><div key={i} className="transit-panel" style={{'--panel':i} as CSSProperties}><i/></div>)}</div>
-  <div className="transit-label"><span className="transit-index">{t("LUMINARY")} / 4663</span><strong className="calligraphy">{t(scene.title)}</strong><span className="transit-line"/></div>
+  <div className="transit-label"><span className="transit-index">{t("LUMINARY")} / 99901</span><strong className="calligraphy">{t(scene.title)}</strong><span className="transit-line"/></div>
   <div className="transit-scan"/>
  </div><span className="sr-only" role="status" aria-live="polite">{scene.phase==='cover'?`${t('Opening')} ${t(scene.title)}`:''}</span></>;
 }

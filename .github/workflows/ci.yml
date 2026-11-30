@@ -71,7 +71,8 @@ jobs:
       - run: forge build --sizes
       - run: forge test -vv # includes the stateful invariants: 256 runs x 500 calls each
         env:
-          FORK_RPC_URL: https://rpc.mainnet.chain.robinhood.com # Fork.t.sol: the live tokens, Chainlink feeds and Safe factory on 4663
+          FORK_RPC_URL: https://rpc.elysium.kinetiq.xyz # Fork.t.sol: the live tokens and Safe factory on Elysium (99901)
+          RELAY_FORK_RPC_URL: https://rpc.hyperliquid.xyz/evm # Fork.t.sol: the Chainlink feeds and Elysium Inbox on HyperEVM (999)
       # coverage builds unoptimized bytecode, so the bytecode-equality test of PostDeployCheck only runs in forge test
       - run: forge coverage --report summary --no-match-coverage "(test|script|mocks|verifiers)/" --no-match-contract PostDeployCheckTest
         env:

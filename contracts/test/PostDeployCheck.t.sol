@@ -7,9 +7,9 @@ import {Deploy} from "../script/Deploy.s.sol";
 import {PostDeployCheck} from "../script/PostDeployCheck.s.sol";
 import {AuctionPool} from "../src/AuctionPool.sol";
 import {ScreeningGate} from "../src/ScreeningGate.sol";
-import {MockAggregator} from "./mocks/MockAggregator.sol";
-import {MockUSDG} from "./mocks/MockUSDG.sol";
-import {MockStock} from "./AuctionPool.t.sol";
+import {Market, Markets} from "../script/Markets.sol";
+import {MirroredFeed, PriceMirror, PriceRelay} from "../src/PriceFeeds.sol";
+import {MockToken} from "./mocks/MockToken.sol";
 
 /// Stands in for a Safe: its owners and threshold.
 contract MockSafe {
@@ -35,8 +35,9 @@ contract MockSafe {
     }
 }
 
-/// Deploy.s.sol's own `deploy` (the mainnet tokens and feeds replaced by local stand-ins at the same addresses) passes
-/// the post-deploy check, and planted misconfigurations fail it.
+/// Deploy.s.sol's own `deploy` (the Elysium tokens replaced by local stand-ins at the same addresses, a first relayed
+/// round delivered) passes the post-deploy check, and planted misconfigurations fail it. The HyperEVM side (PriceRelay
+/// over stand-in Chainlink feeds and Inbox) passes the relay check.
 contract PostDeployCheckTest is Test {
     PostDeployCheck checker;
     Deploy deployer;
@@ -44,22 +45,19 @@ contract PostDeployCheckTest is Test {
     MockSafe safe;
     string json;
     address operator = makeAddr("operator");
+    address relayDeployer = makeAddr("relayDeployer");
     address[] signers;
 
-    address[4] tokens = [0x322F0929c4625eD5bAd873c95208D54E1c003b2d, 0x12f190a9F9d7D37a250758b26824B97CE941bF54, 0x86923f96303D656E4aa86D9d42D1e57ad2023fdC, 0x894E1EC2D74FFE5AEF8Dc8A9e84686acCB964F2A];
-    address[4] feeds = [0x4A1166a659A55625345e9515b32adECea5547C38, 0xD5a1508ceD74c084eBf3cBe853e2C968fB2a651C, 0x943A29E7ae51A4798823ca9eEd2ed533B2A22C72, 0x820ABedFF239034956B7A9d2F0a331f9F075eB4c];
-    string[4] symbols = ["TSLA", "AMZN", "AMD", "PLTR"];
-    address constant USDG = 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168;
-    address constant FEED_USDG = 0x61B7e5650328764B076A108EFF5fa7282a1B9aD2;
+    Market[] m;
 
     function setUp() public {
         vm.warp(1_790_000_000);
-        for (uint256 i; i < 4; i++) {
-            deployCodeTo("AuctionPool.t.sol:MockStock", "", tokens[i]);
-            deployCodeTo("MockAggregator.sol:MockAggregator", abi.encode("stock / USD", address(this), int256(100e8)), feeds[i]);
+        Market[] memory list = Markets.list();
+        for (uint256 i; i < list.length; i++) {
+            m.push(list[i]);
+            deployCodeTo("MockToken.sol:MockToken", abi.encode(list[i].symbol, list[i].decimals), list[i].token);
         }
-        deployCodeTo("MockUSDG.sol:MockUSDG", "", USDG);
-        deployCodeTo("MockAggregator.sol:MockAggregator", abi.encode("USDG / USD", address(this), int256(1e8)), FEED_USDG);
+        deployCodeTo("MockToken.sol:MockToken", abi.encode("USDC", uint8(6)), Markets.USDC);
         signers = [makeAddr("signer1"), makeAddr("signer2"), makeAddr("signer3")];
         safe = new MockSafe(signers, 2);
 
@@ -70,16 +68,19 @@ contract PostDeployCheckTest is Test {
         c.operator = operator;
         c.feeOwner = bytes32(uint256(1));
         c.safe = address(safe);
+        c.relay = vm.computeCreateAddress(relayDeployer, 0);
         d = deployer.deploy(c);
+        _deliverRound(100e8);
 
         string memory f;
         string memory t;
-        for (uint256 i; i < 4; i++) {
-            f = vm.serializeAddress("feeds", symbols[i], feeds[i]);
-            t = vm.serializeAddress("tokens", symbols[i], tokens[i]);
+        MirroredFeed[] memory feeds = d.mirror.feeds();
+        for (uint256 i; i < m.length; i++) {
+            f = vm.serializeAddress("feeds", m[i].symbol, address(feeds[i]));
+            t = vm.serializeAddress("tokens", m[i].symbol, m[i].token);
         }
-        f = vm.serializeAddress("feeds", "USDG", FEED_USDG);
-        t = vm.serializeAddress("tokens", "USDG", USDG);
+        f = vm.serializeAddress("feeds", "USDC", address(feeds[m.length]));
+        t = vm.serializeAddress("tokens", "USDC", Markets.USDC);
         vm.serializeAddress("d", "operator", operator);
         vm.serializeAddress("d", "deployer", address(deployer));
         vm.serializeBytes32("d", "feeOwner", c.feeOwner);
@@ -91,8 +92,53 @@ contract PostDeployCheckTest is Test {
         vm.serializeAddress("d", "RfqDesk", address(d.desk));
         vm.serializeAddress("d", "ScreeningGate", address(d.gate));
         vm.serializeAddress("d", "DisclosureRegistry", address(d.disclosure));
+        vm.serializeAddress("d", "PriceMirror", address(d.mirror));
+        vm.serializeAddress("d", "PriceRelay", d.relay);
         vm.serializeString("d", "feeds", f);
         json = vm.serializeString("d", "tokens", t);
+    }
+
+    /// A relayed round for every feed, as the relay's ticket delivers it.
+    function _deliverRound(int256 answer) internal {
+        uint256 n = d.mirror.feeds().length;
+        int256[] memory a = new int256[](n);
+        uint256[] memory at = new uint256[](n);
+        for (uint256 i; i < n; i++) (a[i], at[i]) = (answer, block.timestamp);
+        address sender = d.mirror.relayAlias();
+        vm.prank(sender);
+        d.mirror.update(a, at);
+    }
+
+    function test_the_relay_passes_its_check() public {
+        (address[] memory feeds, string[] memory names) = Markets.relayed();
+        for (uint256 i; i < feeds.length; i++) {
+            deployCodeTo("MockAggregator.sol:MockAggregator", abi.encode(names[i], address(this), int256(100e8)), feeds[i]);
+        }
+        deployCodeTo("PriceFeeds.t.sol:MockInbox", "", address(Markets.INBOX));
+        vm.prank(relayDeployer);
+        PriceRelay relay = new PriceRelay(Markets.INBOX, address(d.mirror), feeds);
+        assertEq(address(relay), d.relay, "the mirror trusts the relay's address before it exists");
+        checker.checkRelay(json);
+
+        vm.prank(relayDeployer);
+        new PriceRelay(Markets.INBOX, makeAddr("elsewhere"), feeds); // the deployer's next relay is not the trusted one
+        string memory other = vm.serializeAddress("d", "PriceRelay", vm.computeCreateAddress(relayDeployer, 1));
+        vm.expectRevert(bytes("relay check FAILED: 1 problem(s)"));
+        checker.checkRelay(other);
+    }
+
+    function test_a_mirror_without_a_round_fails() public {
+        Deploy.Config memory c;
+        c.deployer = address(deployer);
+        c.operator = operator;
+        c.feeOwner = bytes32(uint256(1));
+        c.safe = address(safe);
+        c.relay = makeAddr("relay");
+        PriceMirror fresh = deployer.deploy(c).mirror;
+        assertEq(fresh.feeds().length, m.length + 1);
+        MirroredFeed first = fresh.feeds()[0];
+        vm.expectRevert(MirroredFeed.NoPrice.selector);
+        first.latestRoundData();
     }
 
     function test_the_deploy_script_passes_the_check() public {
@@ -152,8 +198,9 @@ contract PostDeployCheckTest is Test {
 
     function test_a_stale_limit_or_delisted_market_fails() public {
         vm.startPrank(address(d.timelock));
-        d.pool.setMarket(tokens[0], feeds[0], 1e12, false, 500, 25 hours); // delisted
-        d.pool.setMarket(USDG, FEED_USDG, 1, false, 0, 1 hours); // a 24-hour-heartbeat feed under a 1-hour limit
+        MirroredFeed[] memory feeds = d.mirror.feeds();
+        d.pool.setMarket(m[0].token, address(feeds[0]), Markets.unitOf(m[0].decimals), false, 500, Markets.MAX_AGE); // delisted
+        d.pool.setMarket(Markets.USDC, address(feeds[m.length]), 1, false, 0, 1 hours); // a 24-hour-heartbeat feed under a 1-hour limit
         vm.stopPrank();
         vm.expectRevert(bytes("post-deploy check FAILED: 2 problem(s)"));
         checker.check(json);
@@ -170,7 +217,7 @@ contract PostDeployCheckTest is Test {
         vm.startPrank(address(d.timelock));
         d.pool.setFee(bytes32(uint256(2)), 5); // fee notes to another key
         d.pool.setDepositFee(makeAddr("stranger"), 1); // paid to someone other than the operator
-        d.pool.setMinLock(tokens[0], 1); // below Deploy.s.sol's
+        d.pool.setMinLock(m[0].token, 1); // below Deploy.s.sol's
         address[] memory who = new address[](1);
         who[0] = operator;
         d.gate.setBlocked(who, true);

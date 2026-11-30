@@ -6,9 +6,10 @@ import { pinAuctions, scheduleAuctions, settleAuctions } from "@/server/luminary
 import { indexPool } from "@/server/luminary/pool/indexer";
 import { tendSends } from "@/server/luminary/pool/sends";
 import { advancePoolTree } from "@/server/luminary/pool/tree";
+import { relayPrices } from "@/server/luminary/prices";
 
 // Every minute (Supabase pg_cron → pg_net): tend operator sends, index the chain, append queued commitments, put the
-// calendar's auctions on chain, pin auctions at their call, clear + prove + settle pinned ones, publish the association set.
+// calendar's auctions on chain, relay newer Chainlink rounds from HyperEVM, pin auctions at their call, clear + prove + settle pinned ones, publish the association set.
 export const Route = createFileRoute("/api/cron/tick")({
   server: {
     handlers: {
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/api/cron/tick")({
               index: indexPool,
               tree: advancePoolTree,
               schedule: scheduleAuctions,
+              prices: relayPrices,
               pin: pinAuctions,
               settle: settleAuctions,
               association: publishAssociation,

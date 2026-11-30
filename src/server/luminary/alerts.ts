@@ -4,8 +4,10 @@
 // the pool, when the operator wallet runs low on gas, when an auction holding orders is voided (a stale price, a
 // halted or re-scaled token, or nobody settled it), or when a worker step has stalled. The runbook for each alert is
 // in SECURITY.md. Without ALERT_WEBHOOK_URL it only logs.
+import { assetOf } from "@/lib/luminary-config";
+import { unitOf } from "@/shielded/protocol";
 import { Interface, formatEther } from "ethers";
-import { provider } from "./chain";
+import { provider, relayProvider } from "./chain";
 import { rpc } from "./db";
 import { deployment, operator, pool } from "./pool/contract";
 
@@ -43,7 +45,8 @@ const GOVERNANCE = new Interface([
 const VOIDED = new Interface(["event AuctionVoided(uint256 indexed id)"]);
 const OUTFLOW = new Interface(["event Transacted(bytes32 indexed nullifier0, bytes32 indexed nullifier1, address indexed asset, address to, uint256 released, address relayer, uint256 fee, bytes memo)"]);
 
-const LOW_GAS_WEI = 2_000_000_000_000_000n; // 0.002 ETH: about a day of settlements
+const LOW_GAS_WEI = 20_000_000_000_000_000n; // 0.02 HYPE on Elysium: a few days of scheduling, pins and settlements
+const LOW_RELAY_GAS_WEI = 5_000_000_000_000_000n; // 0.005 HYPE on HyperEVM: a few days of price relays
 const LARGE_OUTFLOW_UNITS = 10n ** 6n * 10_000n; // 10,000 tokens of a 6-decimal asset; 18-decimal assets scale below
 const MAX_RANGE = 50_000;
 
@@ -94,7 +97,8 @@ export async function watchAlerts() {
     for (const l of outs) {
       const e = OUTFLOW.parseLog(l)!;
       const asset = String(e.args[2]).toLowerCase();
-      const scale = asset === "0x0000000000000000000000000000000000000000" || Object.entries(d.tokens).some(([s, t]) => t.toLowerCase() === asset && s !== "USDG") ? 10n ** 12n : 1n;
+      const symbol = Object.entries(d.tokens).find(([, t]) => t.toLowerCase() === asset)?.[0];
+      const scale = asset === "0x0000000000000000000000000000000000000000" ? 10n ** 12n : unitOf(assetOf(symbol ?? "")?.decimals ?? 6); // base units per micro-unit
       const out = BigInt(e.args[4]) + BigInt(e.args[6]);
       if (out >= LARGE_OUTFLOW_UNITS * scale) lines.push(`large outflow: ${out} base units of ${asset} to ${e.args[3]} in tx ${l.transactionHash}`);
     }
@@ -108,9 +112,13 @@ export async function watchAlerts() {
     }
   }
 
-  const wei = await p.getBalance(operator().address);
-  const low = wei < LOW_GAS_WEI;
-  if (low && !state.lowGasSent) lines.push(`operator ${operator().address} holds ${formatEther(wei)} ETH (below ${formatEther(LOW_GAS_WEI)}): top it up, or relays, pins and settlements stop`);
+  const [wei, relayWei] = await Promise.all([p.getBalance(operator().address), relayProvider().getBalance(operator().address)]);
+  const low = wei < LOW_GAS_WEI || relayWei < LOW_RELAY_GAS_WEI;
+  if (low && !state.lowGasSent) {
+    lines.push(
+      `operator ${operator().address} holds ${formatEther(wei)} HYPE on Elysium (alert below ${formatEther(LOW_GAS_WEI)}) and ${formatEther(relayWei)} HYPE on HyperEVM (alert below ${formatEther(LOW_RELAY_GAS_WEI)}): top it up, or relays, price updates, pins and settlements stop`,
+    );
+  }
 
   const cron = await rpc<Record<string, Record<string, { status: string; at: string }>>>("lum_cron_status", {});
   for (const [job, steps] of Object.entries(cron ?? {})) {

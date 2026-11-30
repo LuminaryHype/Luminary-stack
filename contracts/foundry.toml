@@ -8,7 +8,7 @@ script = "script"
 libs = ["lib"]
 remappings = ["forge-std/=lib/forge-std/src/", "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/"]
 solc_version = "0.8.28"
-evm_version = "cancun" # Robinhood Chain mainnet runs PUSH0, TSTORE/TLOAD and MCOPY (checked 2026-10-19)
+evm_version = "cancun" # Elysium (ArbOS 61) and HyperEVM run PUSH0, TSTORE/TLOAD and MCOPY
 optimizer = true
 optimizer_runs = 200
 via_ir = false
@@ -20,7 +20,8 @@ fs_permissions = [{ access = "read", path = "out" }, { access = "read", path = "
 runs = 1000
 
 [rpc_endpoints]
-robinhood = "${ROBINHOOD_RPC_URL}" # mainnet 4663; default public RPC: https://rpc.mainnet.chain.robinhood.com
+elysium = "${ELYSIUM_RPC_URL}" # mainnet 99901; public RPC: https://rpc.elysium.kinetiq.xyz
+hyperevm = "${HYPEREVM_RPC_URL}" # mainnet 999 (the relay side); public RPC: https://rpc.hyperliquid.xyz/evm
 
 [lint]
 lint_on_build = false

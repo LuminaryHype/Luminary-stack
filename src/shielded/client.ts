@@ -1,13 +1,13 @@
 // Shielded account in the browser. Keys come from one wallet signature; the whole state is rebuilt from public pool
 // events on every sync (ledger.ts); proofs are made here with noir_js + bb.js in a web worker. The server sees only
 // public data and sealed ciphertexts, and Merkle paths are built locally so nobody learns which note is being spent.
-// ETH transactions and every order go through the relayer by default, so the connected wallet is only ever linked to
+// HYPE transactions and every order go through the relayer by default, so the connected wallet is only ever linked to
 // its own deposits. Every note carries its deposit's label: withdrawals prove that label is in the association set.
 //
-// Orders rest in AuctionPool auctions: a buy locks the auction's quote token (USDG), a sell locks the stock. A
-// relayed order pays its ETH relayer fee from a separate ETH note.
+// Orders rest in AuctionPool auctions: a buy locks the auction's quote token (USDC), a sell locks the asset. A
+// relayed order pays its HYPE relayer fee from a separate HYPE note.
 import { AbiCoder, Interface, ZeroAddress, formatUnits, getAddress, hexlify, isHexString, keccak256, toUtf8Bytes } from "ethers";
-import { CHAIN_HEX, CONFIG, DEPLOYMENT } from "@/lib/luminary-config";
+import { CHAIN_HEX, CONFIG, DEPLOYMENT, NATIVE, QUOTE } from "@/lib/luminary-config";
 import { orderKeyContext, proveEphemeral } from "./committee";
 import { KEY_MESSAGE, keysFromSignature, parseShieldedAddress, seal, sealKeyed, shieldedAddress, type ShieldedKeys } from "./crypto";
 import { DEPOSIT_DOMAIN, loadPool, memoOpener, rebuild, type Activity, type Grant, type MyOrder, type Note, type Opener, type OrderMemo, type PoolAuction, type PoolEvent, type PoolSnapshot, type TransactMemo } from "./ledger";
@@ -29,7 +29,7 @@ export interface Market {
   token: string;
   decimals: number;
   unit: string | number; // base units per micro-unit
-  kind: "stock" | "quote";
+  kind: "asset" | "quote";
   feed: string | null;
 }
 
@@ -84,7 +84,7 @@ const ERC20 = new Interface([
 const CHAIN = {
   chainId: CHAIN_HEX,
   chainName: CONFIG.chainName,
-  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  nativeCurrency: { name: NATIVE, symbol: NATIVE, decimals: 18 },
   rpcUrls: [CONFIG.rpcUrl],
   blockExplorerUrls: [CONFIG.explorer],
 };
@@ -340,9 +340,9 @@ export class ShieldedAccount {
     return hex(rfqCommitment({ asset: BigInt(this.marketBySymbol(b.symbol).token), qty: BigInt(b.qty), buyerPub: b.buyerPub, sellerPub: b.sellerPub, nonce: BigInt(b.nonce) }));
   }
 
-  symbol = (asset: bigint) => (asset === ETH ? "ETH" : this.market(asset).symbol);
+  symbol = (asset: bigint) => (asset === ETH ? "HYPE" : this.market(asset).symbol);
   unit = (asset: bigint) => (asset === ETH ? ETH_UNIT : BigInt(String(this.market(asset).unit)));
-  private assetOf = (symbol: string) => (symbol === "ETH" ? ETH : BigInt(this.marketBySymbol(symbol).token));
+  private assetOf = (symbol: string) => (symbol === "HYPE" ? ETH : BigInt(this.marketBySymbol(symbol).token));
   private decimalsOf = (asset: bigint) => (asset === ETH ? 18 : this.market(asset).decimals);
 
   private pool = "";
@@ -465,7 +465,7 @@ export class ShieldedAccount {
     return (await this.eth.request({ method: "eth_call", params: [{ to, data }, "latest"] })) as string;
   }
 
-  /** Switches the wallet to Robinhood Chain, adding it when the wallet does not know it. */
+  /** Switches the wallet to Elysium, adding it when the wallet does not know it. */
   async ensureChain() {
     try {
       await this.eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN.chainId }] });
@@ -500,7 +500,7 @@ export class ShieldedAccount {
     await this.send(token, ERC20.encodeFunctionData("approve", [spender, amount]));
   }
 
-  /** Deposit ETH ("ETH") or a market's token from the connected wallet into a new note, plus the pool's deposit fee. */
+  /** Deposit HYPE ("HYPE") or a market's token from the connected wallet into a new note, plus the pool's deposit fee. */
   async deposit(symbol: string, amountText: string, progress: (s: string) => void = () => {}) {
     await this.sync();
     const asset = this.assetOf(symbol);
@@ -532,7 +532,7 @@ export class ShieldedAccount {
 
   /**
    * One TransactProof: spend `ins` (one or two notes of `asset` with one label), create `outs` (amounts, owned by this
-   * account), release `released` to `to`. ETH goes through the relayer (its fee comes out of the notes) unless
+   * account), release `released` to `to`. HYPE goes through the relayer (its fee comes out of the notes) unless
    * `selfSubmit`; tokens are always self-submitted. Releasing funds proves the label is in the association set.
    * With `recipient`, the first output is made out to their owner key instead: a private transfer.
    */
@@ -561,7 +561,7 @@ export class ShieldedAccount {
     const outAmounts = [outs[0] ?? 0n, outs[1] ?? 0n];
     const available = ins.reduce((s, n) => s + n.amount, 0n);
     const change = available - released - fee - outAmounts[0]! - outAmounts[1]!;
-    if (change < 0n) throw Error(relayed ? `Not enough in these notes to cover the relayer fee of ${formatUnits(fee, 18)} ETH.` : "Not enough in these notes.");
+    if (change < 0n) throw Error(relayed ? `Not enough in these notes to cover the relayer fee of ${formatUnits(fee, 18)} HYPE.` : "Not enough in these notes.");
     outAmounts[1] = outAmounts[1]! + change; // whatever is left returns in the second output
     const outBlindings = [0n, 1n].map((k) => blind(secret, (first + 11n + k) % FIELD));
     const outOwners = [recipient?.owner ?? owner, owner]; // a transfer's change always comes back here
@@ -707,7 +707,7 @@ export class ShieldedAccount {
 
   /**
    * Seal an order into collecting auction `t.auctionId`. A buy locks quote tokens (up to `lockText`, or enough for the
-   * limit plus fee); a sell locks `sizeText` tokens. Relayed by default: the relayer fee comes from a separate ETH note,
+   * limit plus fee); a sell locks `sizeText` tokens. Relayed by default: the relayer fee comes from a separate HYPE note,
    * so neither the wallet nor the fee says anything about the order.
    */
   async placeOrder(t: OrderTicket, progress: (s: string) => void = () => {}) {
@@ -754,12 +754,12 @@ export class ShieldedAccount {
       feeNote = this.spendableNotes(ETH, [n!]).reverse().find((x) => x.amount >= fee && treeOf(x.index).base === treeOf(n!.index).base);
       if (!feeNote) {
         if (this.notes.some((x) => !x.spent && x.asset === ETH && x.amount >= fee && x.index >= this.config.tree.size)) {
-          throw Error("An ETH note that can pay the relayer fee is still joining the pool tree. Place the order again in about a minute.");
+          throw Error("A HYPE note that can pay the relayer fee is still joining the pool tree. Place the order again in about a minute.");
         }
         const { amountEth, costEth } = this.feeNoteQuote();
         throw Object.assign(
           Error(
-            `A relayed order pays its ${formatUnits(fee, 18)} ETH relayer fee from a separate shielded ETH note, and you have none. Deposit a little ETH, prepare a fee note (${amountEth} ETH, split off for ${costEth} ETH), or submit the order from your wallet.`,
+            `A relayed order pays its ${formatUnits(fee, 18)} HYPE relayer fee from a separate shielded HYPE note, and you have none. Deposit a little HYPE, prepare a fee note (${amountEth} HYPE, split off for ${costEth} HYPE), or submit the order from your wallet.`,
           ),
           { code: "needs-fee-note" },
         );
@@ -898,13 +898,13 @@ export class ShieldedAccount {
     return { size, amountEth: formatUnits(size, 18), costEth: formatUnits(BigInt(this.config.relayFees.transactWei), 18) };
   }
 
-  /** Split a separate ETH note off for relayed order fees, through the relayer, then wait until it is spendable. */
+  /** Split a separate HYPE note off for relayed order fees, through the relayer, then wait until it is spendable. */
   async prepareFeeNote(progress: (s: string) => void = () => {}) {
     await this.sync();
     const { size, amountEth } = this.feeNoteQuote();
     const cost = BigInt(this.config.relayFees.transactWei);
     const source = feeNoteSource(this.spendableNotes(ETH), size, cost, 0n);
-    if (!source) throw Error(`Not enough spendable shielded ETH to split off a ${amountEth} ETH fee note. Deposit a little more ETH, or submit orders from your wallet.`);
+    if (!source) throw Error(`Not enough spendable shielded HYPE to split off a ${amountEth} HYPE fee note. Deposit a little more HYPE, or submit orders from your wallet.`);
     const tx = await this.transact(ETH, [source], [size], 0n, ZeroAddress, false, progress);
     for (const started = Date.now(); Date.now() - started < 6 * 60_000; ) {
       progress("Fee note sent. Waiting for it to join the pool tree, usually a minute or two…");
@@ -965,22 +965,22 @@ export class ShieldedAccount {
     return this.send(this.config.pool, POOL.encodeFunctionData("reclaim", [o.auctionId, o.slot, hex(spent), hex(refund), proof]));
   }
 
-  /** Opens an RFQ auction of `symbol` against USDG on RfqDesk, called after `delaySec` (60 to 3600); returns the tx hash. */
+  /** Opens an RFQ auction of `symbol` against USDC on RfqDesk, called after `delaySec` (60 to 3600); returns the tx hash. */
   async openRfq(symbol: string, delaySec = 600, progress: (s: string) => void = () => {}) {
     await this.sync();
     if (!DEPLOYMENT) throw Error("No deployment.");
     progress("Open the RFQ auction in your wallet…");
-    return this.send(DEPLOYMENT.RfqDesk, DESK.encodeFunctionData("open", [this.marketBySymbol(symbol).token, this.marketBySymbol("USDG").token, delaySec]));
+    return this.send(DEPLOYMENT.RfqDesk, DESK.encodeFunctionData("open", [this.marketBySymbol(symbol).token, this.marketBySymbol(QUOTE.symbol).token, delaySec]));
   }
 
-  /** The wallet's own (public) balances: ETH and every market token, formatted. */
+  /** The wallet's own (public) balances: HYPE and every market token, formatted. */
   async walletBalances() {
     await this.ensureChain();
     const eth = BigInt(await this.eth.request({ method: "eth_getBalance", params: [this.wallet, "latest"] }));
     const tokens = await Promise.all(
       this.config.markets.map(async (m) => ({ symbol: m.symbol, amount: formatUnits(BigInt(await this.call(m.token, ERC20.encodeFunctionData("balanceOf", [this.wallet]))), m.decimals) })),
     );
-    return [{ symbol: "ETH", amount: formatUnits(eth, 18) }, ...tokens];
+    return [{ symbol: "HYPE", amount: formatUnits(eth, 18) }, ...tokens];
   }
 
   /**

@@ -63,7 +63,7 @@ export const FEED_ABI = new Interface(["function latestRoundData() view returns 
 
 /** The deployment, or an error a worker step reports as waiting. */
 export function deployment(): Deployment {
-  if (!DEPLOYMENT) throw new Error("no deployment for chain 4663 (contracts/deployments/4663.json)");
+  if (!DEPLOYMENT) throw new Error("no deployment for chain 99901 (contracts/deployments/99901.json)");
   return DEPLOYMENT;
 }
 

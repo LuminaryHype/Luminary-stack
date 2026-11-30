@@ -7,7 +7,7 @@
 // that pins earlier would open the original; with it, only the sealer's own order can be served. A rolled order rests
 // without a ciphertext on chain, so members skip it; the settlement leaves it out and its owner reclaims the lock.
 // Run one per member, on a host the operator does not control:
-//   MEMBER=<index> KEY_SHARE=<0x… from the DKG> RPC_URL=<your own Robinhood Chain RPC> BASE_URL=https://luminariesrh.com \
+//   MEMBER=<index> KEY_SHARE=<0x… from the DKG> RPC_URL=<your own Elysium RPC> BASE_URL=https://luminariesrh.com \
 //     bun scripts/committee-member.ts [--once]
 import { Contract, JsonRpcProvider } from "ethers";
 import { DEPLOYMENT } from "@/lib/luminary-config";

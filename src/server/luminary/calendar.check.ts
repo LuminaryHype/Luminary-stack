@@ -1,57 +1,29 @@
 // bun src/server/luminary/calendar.check.ts
-// DST switch days, NYSE holidays and early closes, and the Ex-Date pause.
+// Three UTC calls a day, every day (weekends included), only after `from`, with unique keys.
 import assert from "node:assert/strict";
-import { nyDate, nyTime, planAuctions, type MarketDay } from "./calendar";
+import { planAuctions } from "./calendar";
 
 const iso = (d: Date) => d.toISOString().slice(0, 16);
 
-// DST: spring forward Sunday 2026-03-08, fall back Sunday 2026-11-01
-assert.equal(iso(nyTime("2026-03-06", 9, 30)), "2026-03-06T14:30"); // EST
-assert.equal(iso(nyTime("2026-03-09", 9, 30)), "2026-03-09T13:30"); // EDT
-assert.equal(iso(nyTime("2026-03-08", 9, 30)), "2026-03-08T13:30"); // the switch day itself, after 02:00
-assert.equal(iso(nyTime("2026-10-30", 16, 0)), "2026-10-30T20:00"); // EDT
-assert.equal(iso(nyTime("2026-11-02", 16, 0)), "2026-11-02T21:00"); // EST
-assert.equal(nyDate(new Date("2026-11-03T03:30:00Z")), "2026-11-02");
-
-const calendar: MarketDay[] = [
-  { day: "2026-11-26", kind: "holiday", closeTime: null },
-  { day: "2026-11-27", kind: "early_close", closeTime: "13:00:00" },
-];
-
-// a week with Thanksgiving: no auctions on the holiday or the weekend, an early CLOSE on Friday
+// a week from Saturday 00:00: 7 days of 3 calls, the weekend included, less the call at `from` itself
 {
-  const plan = planAuctions(["TSLA"], new Date("2026-11-22T23:00:00Z"), 6, calendar, []);
-  const days = [...new Set(plan.map((p) => p.tradingDay))];
-  assert.deepEqual(days, ["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-27"]);
-  const friday = plan.filter((p) => p.tradingDay === "2026-11-27").map((p) => `${p.kind}@${iso(p.callTime)}`);
-  assert.deepEqual(friday, ["MIDNIGHT@2026-11-27T00:00", "OPEN@2026-11-27T14:30", "CLOSE@2026-11-27T18:00"]);
-  assert.equal(plan.length, 12);
-}
-
-// the DST switch week: Friday in EST offsets, Monday in EDT
-{
-  const plan = planAuctions(["AMD"], new Date("2026-03-06T00:00:00Z"), 4, [], []);
+  const plan = planAuctions(["UBTC"], new Date("2026-11-28T00:00:00Z"), 6);
+  assert.equal(plan.length, 20);
+  assert.equal(plan[0]!.kind, "OPEN");
+  assert.deepEqual([...new Set(plan.map((p) => p.tradingDay))].slice(0, 2), ["2026-11-28", "2026-11-29"]);
   assert.deepEqual(
-    plan.filter((p) => p.kind === "OPEN").map((p) => iso(p.callTime)),
-    ["2026-03-06T14:30", "2026-03-09T13:30"],
+    plan.filter((p) => p.tradingDay === "2026-11-29").map((p) => `${p.kind}@${iso(p.callTime)}`),
+    ["MIDNIGHT@2026-11-29T00:00", "OPEN@2026-11-29T08:00", "CLOSE@2026-11-29T16:00"],
   );
-}
-
-// Ex-Date: TSLA pauses on 2026-10-14, AMZN does not
-{
-  const plan = planAuctions(["TSLA", "AMZN"], new Date("2026-10-13T12:00:00Z"), 2, [], [{ symbol: "TSLA", exDate: "2026-10-14" }]);
-  assert.equal(plan.filter((p) => p.symbol === "TSLA" && p.tradingDay === "2026-10-14").length, 0);
-  assert.equal(plan.filter((p) => p.symbol === "AMZN" && p.tradingDay === "2026-10-14").length, 3);
-  assert.equal(plan.filter((p) => p.symbol === "TSLA" && p.tradingDay === "2026-10-15").length, 3);
 }
 
 // only calls after `from`; keys are unique
 {
-  const from = new Date("2026-10-13T15:00:00Z"); // after Tuesday's open
-  const plan = planAuctions(["TSLA"], from, 0, [], []);
-  assert.deepEqual(plan.map((p) => p.kind), ["CLOSE"]);
-  const many = planAuctions(["TSLA", "AMZN", "AMD", "PLTR", "NFLX"], from, 30, [], []);
+  const from = new Date("2026-10-13T09:00:00Z"); // after the 08:00 call
+  assert.deepEqual(planAuctions(["UBTC"], from, 0).map((p) => p.kind), ["CLOSE"]);
+  const many = planAuctions(["UBTC", "UETH", "WHYPE", "USOL"], from, 30);
   assert.equal(new Set(many.map((p) => p.key)).size, many.length);
+  assert.ok(many.every((p, i) => i === 0 || p.callTime >= many[i - 1]!.callTime));
 }
 
 console.log("calendar: ok");

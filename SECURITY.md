@@ -1,7 +1,8 @@
 # Security
 
-Luminary runs on Robinhood Chain **mainnet** (chain 4663) and holds real value. This file lists who can do what, what
-we accept and why, how we watch the system, and what we do when something goes wrong.
+Luminary runs on Elysium **mainnet** (chain 99901, an Arbitrum Orbit L2 settling to Hyperliquid's HyperEVM, chain 999)
+and holds real value; its price relay runs on HyperEVM. This file lists who can do what, what we accept and why, how
+we watch the system, and what we do when something goes wrong.
 
 ## Reporting a vulnerability
 
@@ -19,8 +20,10 @@ out of scope. Each audit run's grade and findings are in `.audit-grade/`.
 
 ## Privileged roles
 
-Nothing is upgradeable: no proxies, no `delegatecall`, no initializers. `contracts/deployments/4663.json` lists the
-addresses; `contracts/deployments/4663-readback.txt` is the latest dated read-only check of them on chain.
+Nothing is upgradeable: no proxies, no `delegatecall`, no initializers. `contracts/deployments/99901.json` lists the
+addresses (the core contracts sit at the same addresses as the retired 4663 deployment: same deployer key and
+nonces). `PostDeployCheck.s.sol` is the read-only check of them on chain (`--sig "runRelay()"` on HyperEVM for the
+relay).
 
 - **Owner** of AuctionPool and ScreeningGate: an OpenZeppelin `TimelockController` with a **48-hour** minimum delay.
   It is its own admin, so its roles and its delay change only through the same 48 hours.
@@ -37,10 +40,10 @@ addresses; `contracts/deployments/4663-readback.txt` is the latest dated read-on
 | AuctionPool | `setScheduler` | owner (48 h) | who schedules calendar auctions | — |
 | AuctionPool | `setDesk` | owner | the RfqDesk | **once** (done at deploy); never replaceable |
 | AuctionPool | `setFee` | owner (48 h) | settlement fee, for auctions scheduled afterwards; the fee-note owner, read at settlement, so it also applies to auctions already scheduled | ≤ 1% |
-| AuctionPool | `setDepositFee` | owner (48 h) | ETH fee per deposit | ≤ 0.001 ETH |
+| AuctionPool | `setDepositFee` | owner (48 h) | native-coin (HYPE) fee per deposit | ≤ 0.001 HYPE |
 | AuctionPool | `setDepositsPaused` | owner (48 h) | pause or resume deposits | deposits only; every exit stays open |
 | AuctionPool | `setGuardian` | owner (48 h) | who may stop deposits or a market at once | — |
-| AuctionPool | `pauseDeposits`, `haltMarket` | guardian (the Safe), owner | stop deposits / delist one stock market **at once** | stops only; resuming needs the owner. The quote (USDG) is never listed, so `haltMarket(USDG)` reverts: for a USDG problem, halt every stock market |
+| AuctionPool | `pauseDeposits`, `haltMarket` | guardian (the Safe), owner | stop deposits / delist one market **at once** | stops only; resuming needs the owner. The quote (USDC) is never listed, so `haltMarket(USDC)` reverts: for a USDC problem, halt every market |
 | AuctionPool | `setGate` | owner (48 h) | the screening gate | the ragequit never calls it |
 | AuctionPool | `transferOwnership` / `acceptOwnership` | owner → new owner | two-step ownership move | — |
 | AuctionPool | `schedule` (non-RFQ) | scheduler (operator) | create calendar auctions | listed market, future call |
@@ -52,13 +55,16 @@ addresses; `contracts/deployments/4663-readback.txt` is the latest dated read-on
 | ScreeningGate | `setPoster`, ownership | owner (48 h) | who posts roots | — |
 | TimelockController | `schedule`, `execute`, `cancel` | the Safe | queue an owner call, run it after 48 h, cancel it | delay ≥ 48 h |
 | PrintRegistry | `setWriter` | deployer, once | wire the AuctionPool | once (done at deploy) |
+| PriceRelay (HyperEVM) | `relay` | anyone (the operator in practice) | send every Chainlink feed's latest round to the PriceMirror in one retryable ticket, paid by the caller | no owner, no settings; forwards only what the feeds return; unused fees refunded on Elysium |
+| PriceMirror (Elysium) | `update` | only the PriceRelay's aliased (L1→L2) address | store relayed rounds in the MirroredFeeds | no owner; a round older than or as old as the one held, or non-positive, is skipped |
 
 Off chain the operator also holds `SEAL_KEY` (opens sealed orders), `FEE_SECRET` (fee-note blindings), the database
 credentials, `CRON_SECRET` and `CHAINALYSIS_API_KEY`.
 
 **What no role can do:** move a user's notes, mint notes (the desk is fixed and settles only with a proof), change a
-clearing away from the published rule, set a price (the pool reads Chainlink), block a cancel before the call, a
-reclaim of a voided or left-out order, an abandon after the settle deadline, or a ragequit.
+clearing away from the published rule, set a price (the mirror holds only rounds the relay read from Chainlink, and
+never rolls one back), block a cancel before the call, a reclaim of a voided or left-out order, an abandon after the
+settle deadline, or a ragequit.
 
 ## Ownership as deployed
 
@@ -70,8 +76,11 @@ reclaim of a voided or left-out order, an abandon after the settle deadline, or 
 3. The hot operator key keeps only operational roles: AuctionPool `scheduler` and ScreeningGate `poster`. A leaked
    operator key can schedule auctions and post association roots, both watched (see Monitoring); removing it takes
    the timelock.
-4. Prices come from the Chainlink feeds on Robinhood Chain (each updates on a 0.5% move and at least every 24 hours);
-   each market's staleness limit is the heartbeat plus an hour, 25 hours.
+4. Prices come from the Chainlink feeds on HyperEVM (each updates on a 0.5% move and at least every 24 hours),
+   carried to Elysium by `PriceRelay` (HyperEVM) and `PriceMirror` (Elysium, one `MirroredFeed` per market and one for
+   USDC). The mirror trusts the relay's address before it exists (the deployer's CREATE address at its HyperEVM nonce
+   0); `DeployRelay.s.sol` deploys the relay there. Each market's staleness limit is the heartbeat plus an hour for
+   the relay, 25 hours.
 5. The Safe is the guardian: it can pause deposits or halt a market immediately; resuming waits 48 hours.
 
 Next: move each Safe signer to its own hardware wallet (Safe → Settings → swap owner; no redeploy), and switch the
@@ -95,8 +104,8 @@ These are known, documented and accepted at launch. Each names what would change
    next settlement and its owner reclaims the lock (rolls work again once the roll re-seals on chain).
 2. **Some actions are linked to the user's wallet** (`zk-privacy|src/shielded/client.ts|wallet-linked-submissions`).
    Token withdrawals, reclaims, ragequits and RFQ opens are sent from the user's wallet, because the relayer is paid
-   in ETH only. They reveal that this wallet acted, not what it holds. Deposits are public by nature. Relayed ETH
-   transactions and orders are not linked. Changes when the relayer accepts token fees.
+   in the native coin (HYPE) only. They reveal that this wallet acted, not what it holds. Deposits are public by
+   nature. Relayed HYPE transactions and orders are not linked. Changes when the relayer accepts token fees.
 3. **The Safe's three signer keys start on one machine** (`deploy-verification|contracts/script/deploy.s.sol|safe-signers-colocated`).
    At launch the 2-of-3 Safe's keys were generated together and are kept on one computer, so one compromise of that
    machine gives an attacker a quorum. What bounds it: whoever controls the Safe still waits 48 hours for every owner power, each
@@ -104,31 +113,36 @@ These are known, documented and accepted at launch. Each names what would change
    can only stop deposits or halt markets (the guardian powers). Changes when each signer moves to its own hardware
    wallet.
 4. **Screening depends on an outside API** (`offchain-backend|src/server/luminary/pool/association.ts|screening-api-dependency`).
-   Robinhood Chain has no on-chain sanctions oracle, so the association publisher screens depositors with Chainalysis's
+   Elysium has no on-chain sanctions oracle, so the association publisher screens depositors with Chainalysis's
    free sanctions API. It fails closed (an unscreened depositor is not approved and can only ragequit) and re-checks
    every 24 hours; an outage delays approvals. A depositor sanctioned after approval stays approved until the next
    successful check (an API error keeps the last verdict, so through an outage longer than a day), and a label
    removed from the set still proves against the gate's previous roots (it keeps the last eight) until newer roots
    replace them, which happens only when the set changes. The gate's blocklist (owner, 48 h) is the on-chain backstop.
-5. **An issuer burn from the pool makes it short** (`rwa-tokenized-stocks|contracts/src/auctionpool.sol|forced-burn-insolvency`, Low).
-   The stock issuer can `adminBurn` from any address. The pool cannot prevent it and does not reconcile balances, so
-   the last withdrawers of that asset would bear it. Runbook below: halt the market at once.
-6. **Ex-date pauses are entered by hand** (`rwa-tokenized-stocks|src/server/luminary/calendar.ts|exdate-pause-gaps`, Low).
-   The calendar's corporate-action table is manual. The pool itself voids any auction whose token's share multiplier
-   is not one or changes before settlement, so a missed entry voids auctions instead of mispricing them.
+5. **The tokens are only as good as the bridge** (was `rwa-tokenized-stocks|contracts/src/auctionpool.sol|forced-burn-insolvency`, Low).
+   UBTC, UETH, USOL, WHYPE and USDC on Elysium are the canonical bridge's (Arbitrum gateway) tokens of HyperEVM
+   assets; USDC is bridged Circle USDC, not Circle-native on Elysium. A bridge failure, or a problem with the asset
+   behind a token on HyperEVM, leaves the pool's balance of it under-backed; the pool cannot detect or undo that and
+   does not reconcile balances, so the last withdrawers of that asset would bear it. Runbook below: halt the market at
+   once. (The finding was about the stock issuer's `adminBurn` on the retired 4663 deployment.)
+6. ~~**Ex-date pauses are entered by hand**~~ (`rwa-tokenized-stocks|src/server/luminary/calendar.ts|exdate-pause-gaps`).
+   Closed with the move to Elysium: crypto markets have no ex-dates or corporate actions, and the calendar and
+   corporate-action tables are dropped (`supabase/migrations/0008_luminary_elysium.sql`). The pool still voids an
+   auction whose token reports a share multiplier that is not one, but the bridged tokens do not implement one.
 7. **Filling an auction still costs only capital** (`evm-stack|contracts/src/auctionpool.sol|per-asset-order-cap-dos`;
-   the id is older than the code: the limit is per auction, 64 orders, and per RFQ block, 2). Cancelled slots are reused, each order locks at least the market minimum (0.05 share or 25 USDG), and the operator
+   the id is older than the code: the limit is per auction, 64 orders, and per RFQ block, 2). Cancelled slots are reused, each order locks at least the market minimum (0.001 UBTC, 0.02 UETH, 0.5 USOL, 0.5 WHYPE, or 25 USDC), and the operator
    rolls leftovers into the next auction only while they take at most half its slots (otherwise every leftover is
    refunded). Holding one auction's 64 slots still takes 64 placements (a proof and a transaction each) and about
    $1,600 locked, all of it refundable, and the attacker can cancel before the call so the auction voids. A flooded
    roll target also turns the operator's rolls into refunds. No funds are lost and exits stay open. Raising the minimums
    (`setMinLock`, 48 h) raises the cost; a fee per placement kept on cancel would close it but needs a new pool.
-8. **An issuer freeze is caught off chain after the pin**
-   (`rwa-tokenized-stocks|contracts/src/auctionpool.sol|issuer-freeze-no-halt`). `pin` voids an auction of a paused
-   token on chain. A pause that lands between pin and settlement, or a registry block on the pool address, is caught by
-   the operator: before settling it checks that both tokens can still leave the pool (a zero transfer from the pool),
-   and if not it does not settle, so the auction is abandoned and every lock reclaimed. A third party holding every
-   opening could still settle such an auction; the runbook halts the market.
+8. **A frozen token is caught off chain**
+   (`rwa-tokenized-stocks|contracts/src/auctionpool.sol|issuer-freeze-no-halt`). `pin` voids an auction of a token
+   that reports `paused()`, but the bridged tokens do not implement it, so on Elysium the check never fires. A token
+   that stops moving (a bridge or token-contract problem) is caught by the operator: before settling it checks that
+   both tokens can still leave the pool (a zero transfer from the pool), and if not it does not settle, so the auction
+   is abandoned and every lock reclaimed. A third party holding every opening could still settle such an auction; the
+   runbook halts the market.
 9. **Orders placed while their deposit was approved keep trading after it is removed**
    (`evm-stack|contracts/src/auctionpool.sol|association-bypass-via-auction`, Low). Association is proven at placement;
    a resting or rolling order is not re-checked. Each cross moves at most the band (5%) of its notional to a
@@ -146,10 +160,19 @@ These are known, documented and accepted at launch. Each names what would change
     padded to 512-byte blocks, so an order opening falls in one of two sizes
     (`zk-privacy|src/shielded/orders.ts|ciphertext-length-leak`); Lovable's own packages are exempt from the 3-day
     release cooldown (`supply-chain-ci|bunfig.toml|install-controls-partial`).
+13. **Prices cross a bridge** (new with the Elysium move). Elysium has no oracle, so Chainlink's rounds on HyperEVM
+    reach the pool through `PriceRelay` → Arbitrum retryable ticket → `PriceMirror`. The relay only forwards what the
+    Chainlink feeds return and the bridge proves the message came from it (the mirror accepts only the relay's
+    aliased address), so nobody can make the mirror hold a price Chainlink did not publish. The sequencer could delay
+    or reorder tickets: the mirror keeps only newer rounds, and the pool's 25-hour staleness limit counts Chainlink's
+    own `updatedAt`, so a delay voids auctions rather than misprices them. The operator runs the relay
+    (`src/server/luminary/prices.ts`) but cannot set a price; anyone can call `relay()` or redeem a ticket. Until the
+    first round lands the mirrored feeds revert and every auction voids. Changes if Chainlink publishes feeds on
+    Elysium itself.
 
-Closed with the mainnet deploy: the hot-EOA owner that also priced the market (now a 48-hour timelock under the
-Safe, and Chainlink prices) and the note tree's 2^20-leaf limit (trees now roll over; every root of a full tree stays
-valid).
+Closed with the 2026-10-19 mainnet deploy (on the retired 4663 chain): the hot-EOA owner that also priced the
+market (now a 48-hour timelock under the Safe, and Chainlink prices) and the note tree's 2^20-leaf limit (trees now
+roll over; every root of a full tree stays valid).
 
 ## Leaked secret record
 
@@ -172,9 +195,10 @@ bot in production; without it alerts go to the function log):
 - any admin event on AuctionPool, ScreeningGate or RfqDesk (ownership, markets and halts, minimum locks, fees, pause,
   guardian, gate, desk, scheduler, association requirement, poster, sanctions, blocklist);
 - a single outflow of 10,000 tokens or more;
-- the operator's ETH below 0.002 (relays, pins and settlements stop without gas);
-- an auction voided while holding orders: its price was older than its market's limit, its token was halted, paused
-  or re-scaled, or nobody settled it in time;
+- the operator's HYPE below 0.02 on Elysium (relayed transactions, pins and settlements stop without gas) or below
+  0.005 on HyperEVM (price relays stop);
+- an auction voided while holding orders: its price was older than its market's limit (also before the first relayed
+  round lands), its market was halted, or nobody settled it in time;
 - a worker step that has not run for 15 minutes.
 
 `/api/status` shows every worker step (including screening errors), the operator balance and the latest errors
@@ -189,10 +213,11 @@ from one place.
 | --- | --- | --- |
 | Suspected contract bug | From the Safe: `pauseDeposits()` and `haltMarket(token)` for each market (immediate) | Exits stay open by design. Fix, redeploy, and tell users to withdraw or ragequit from the old pool |
 | A call you did not expect is queued on the timelock | From the Safe: `cancel(id)` on the timelock | Find out who signed it; rotate the Safe signers |
-| Operator key leaked | Rotate `OPERATOR_PRIVATE_KEY` in Vercel, sweep the old key's ETH | Queue `setScheduler(old, false)` and `setPoster(new)` through the Safe → timelock; meanwhile watch for unexpected association roots and auctions |
+| Operator key leaked | Rotate `OPERATOR_PRIVATE_KEY` in Vercel, sweep the old key's HYPE on Elysium and HyperEVM | Queue `setScheduler(old, false)` and `setPoster(new)` through the Safe → timelock; meanwhile watch for unexpected association roots and auctions |
 | `SEAL_KEY` leaked | Orders are readable by the leaker; nothing can be stolen with it | Deploy a new sealing key (`SEAL_PUBLIC`), tell users resting orders were exposed |
 | Price feed wrong or stale | Stale rounds void auctions by themselves; for a wrong price, `haltMarket(token)` from the Safe | Queue a `setMarket` with a corrected feed through the timelock |
-| Issuer pauses, blocks the pool or burns from it | `haltMarket(token)` from the Safe: no new orders, pins void | Tell holders; withdrawals of that token revert until the issuer lifts it |
+| Price relay stalled | Check `/api/status` and the operator's HYPE on HyperEVM; anyone can call `PriceRelay.relay()` or redeem a pending ticket on Elysium | Auctions void until a fresh round lands; nothing is at risk |
+| Bridge or token problem (a bridged token stops moving, loses its backing, or USDC depegs) | `haltMarket(token)` from the Safe (for USDC, every market): no new orders, pins void | Tell holders; withdrawals of a token that cannot move revert until it does |
 | Screening API down or key missing | Nothing is lost: new depositors wait (ragequit stays open) | Check `/api/status`; renew `CHAINALYSIS_API_KEY` |
 | Workers down | Nothing is at risk: auctions void or are abandoned after an hour and every lock is reclaimable | Check `/api/status`, Vercel logs, Supabase `pg_cron` |
 

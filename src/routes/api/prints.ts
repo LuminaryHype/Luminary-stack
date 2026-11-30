@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { rpc } from "@/server/luminary/db";
 import { handle, ok } from "@/server/luminary/http";
 
-// GET ?symbol=TSLA&limit=100: the public print tape (p*, crossed volume, settle tx), newest first.
+// GET ?symbol=UETH&limit=100: the public print tape (p*, crossed volume, settle tx), newest first.
 export const Route = createFileRoute("/api/prints")({
   server: {
     handlers: {

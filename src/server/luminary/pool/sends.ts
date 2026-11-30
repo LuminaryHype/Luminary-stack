@@ -30,7 +30,7 @@ interface ActiveSend {
 }
 
 // The chain charges only the base fee; 1.5× base + 0.01 gwei covers a base-fee jump between estimate and inclusion.
-// Legacy (type 0) because Robinhood Chain rejects ethers' EIP-1559 defaults when the base fee moves.
+// Legacy (type 0): Arbitrum Orbit chains reject ethers' EIP-1559 defaults when the base fee moves.
 const priceOf = (block: Block | null) => ((block?.baseFeePerGas ?? 0n) * 3n) / 2n + 10_000_000n;
 
 async function sign(op: Wallet, s: { to: string; data: string; nonce: number; gasLimit: bigint; gasPrice: bigint }) {

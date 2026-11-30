@@ -16,7 +16,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CHAIN_ID, DEPLOYMENT, STOCKS, addressUrl, txUrl } from "@/lib/luminary-config";
+import { CHAIN_ID, DEPLOYMENT, MARKETS, NATIVE, QUOTE, addressUrl, assetOf, txUrl, type Market } from "@/lib/luminary-config";
 import { injectedWallet, loadLive, micro, type Live, type LiveAuction, type LivePrint } from "@/lib/luminary-client";
 import { ShieldedAccount, newSession, preloadProver, readIntents, sendIntent, type RfqIntent, type RfqSession } from "@/shielded/client";
 
@@ -28,10 +28,11 @@ const views = [
   { id: "rfq", label: "RFQ desk", icon: Handshake },
   { id: "treasury", label: "Treasury", icon: Wallet },
 ];
-const NAMES: Record<string, string> = { TSLA: "Tesla", AMZN: "Amazon", AMD: "AMD", PLTR: "Palantir" };
-const COLORS: Record<string, string> = { TSLA: "#ff704b", AMZN: "#c2cdd3", AMD: "#a7c7dd", PLTR: "#8cb5d1" };
 const KIND_LABEL: Record<string, string> = { OPEN: "Opening call", CLOSE: "Closing call", MIDNIGHT: "Midnight call", RFQ: "RFQ block" };
-const ASSETS = ["ETH", "USDG", ...STOCKS];
+const BALANCES = [NATIVE, QUOTE.symbol, ...MARKETS];
+const nameOf = (s: string) => assetOf(s)?.name ?? "";
+// the market tokens are prefixed U (bridged) or W (wrapped): the badge shows the asset's own letter
+const letterOf = (s: string) => s.charAt(1);
 type Modal = "wallet" | "funds" | "review" | "feenote" | "proof" | null;
 type Snapshot = ReturnType<ShieldedAccount["view"]>;
 type FundAction = "shield" | "unshield" | "feenote";
@@ -93,7 +94,7 @@ function Navigation({ view, onNavigate, onProtocol }: { view: string; onNavigate
       <SidebarFooter>
         <button className="sidebar-help" onClick={onProtocol}><BookOpen size={16} />{t(" Inside the protocol ")}<ArrowUpRight size={14} /></button>
         <Socials />
-        <div className="chain-status"><i />{t(" ROBINHOOD CHAIN ")}<span>{t("MAINNET")} {CHAIN_ID}</span></div>
+        <div className="chain-status"><i />{t(" ELYSIUM ")}<span>{t("MAINNET")} {CHAIN_ID}</span></div>
       </SidebarFooter>
     </Sidebar>
   );
@@ -132,7 +133,7 @@ export default function Dashboard() {
   const [modal, setModal] = useState<Modal>(null);
   const [clock, setClock] = useState<Date | null>(null);
   // order ticket
-  const [symbol, setSymbol] = useState<string>("TSLA");
+  const [symbol, setSymbol] = useState<string>(MARKETS[0]!);
   const [side, setSide] = useState("buy");
   const [kind, setKind] = useState("limit");
   const [qty, setQty] = useState("1");
@@ -147,13 +148,13 @@ export default function Dashboard() {
   const [proof, setProof] = useState<LivePrint | null>(null);
   // treasury
   const [fundAction, setFundAction] = useState<FundAction>("shield");
-  const [fundAsset, setFundAsset] = useState("USDG");
+  const [fundAsset, setFundAsset] = useState<string>(QUOTE.symbol);
   const [amount, setAmount] = useState("1000");
   // rfq
   const [session, setSession] = useState<RfqSession | null>(null);
   const [peer, setPeer] = useState("");
   const [rfqSide, setRfqSide] = useState("buy");
-  const [rfqSymbol, setRfqSymbol] = useState<string>("TSLA");
+  const [rfqSymbol, setRfqSymbol] = useState<string>(MARKETS[0]!);
   const [rfqQty, setRfqQty] = useState("1");
   const [rfqLimit, setRfqLimit] = useState("");
   const [inbox, setInbox] = useState<{ id: number; from: string; intent: RfqIntent; mine?: boolean }[]>([]);
@@ -231,7 +232,7 @@ export default function Dashboard() {
     const id = toast.loading(t("Sign the key message in your wallet. It is free and sends no transaction."));
     try {
       const acc = await ShieldedAccount.open(eth);
-      await acc.ensureChain().catch(() => toast.warning(t("Switch your wallet to Robinhood Chain (4663) before sending transactions.")));
+      await acc.ensureChain().catch(() => toast.warning(t("Switch your wallet to Elysium (99901) before sending transactions.")));
       setAccount(acc);
       setSnap(acc.view());
       setWalletBal(await acc.walletBalances().catch(() => []));
@@ -259,7 +260,7 @@ export default function Dashboard() {
   const auctions = useMemo(() => live?.auctions ?? [], [live]);
   const refOf = (s: string) => micro(live?.marks?.prices[s]?.usd);
   const balance = (s: string) => snap?.balances.find((b) => b.symbol === s);
-  const shares = (n: number) => `${fmtQty(n, locale)}${t(n === 1 ? " share" : " shares")}`;
+  const units = (n: number, s?: string | null) => `${fmtQty(n, locale)}${s ? ` ${s}` : ""}`;
   const upcoming = auctions.filter((a) => (a.status === "scheduled" || a.status === "collecting") && Date.parse(a.callTime) > now);
   const nextEvent = upcoming[0];
   const remaining = nextEvent ? Math.max(0, Date.parse(nextEvent.callTime) - now) : 0;
@@ -277,14 +278,14 @@ export default function Dashboard() {
   const limitNum = Number(limit || ref.toFixed(2));
   const pricing = kind === "limit" ? limitNum : ref;
   const estimate = validQty ? qtyNum * pricing : 0;
-  // a buy locks the auction's quote token, USDG: the limit (or 5% over the reference at auction) plus the fee
-  const quoteSym = quoteOf(chosen?.id ?? null) ?? "USDG";
+  // a buy locks the auction's quote token, USDC: the limit (or 5% over the reference at auction) plus the fee
+  const quoteSym = quoteOf(chosen?.id ?? null) ?? QUOTE.symbol;
   const lockQuote = side === "buy" ? qtyNum * (kind === "limit" ? limitNum : ref * 1.05) * 1.001 : 0;
   const validTicket = validQty && !!chosen && (kind === "auction" || limitNum > 0);
   const orders = snap?.orders ?? [];
   const openOrders = orders.filter((o) => o.status === "open" || o.status === "pinned");
-  // dollar cash for buys: USDG
-  const cash = (k: "spendable" | "inOrders") => Number(balance("USDG")?.[k] ?? 0);
+  // dollar cash for buys: USDC
+  const cash = (k: "spendable" | "inOrders") => Number(balance(QUOTE.symbol)?.[k] ?? 0);
   const filteredOrders = orders.filter((o) => {
     const group = o.status === "open" || o.status === "pinned" ? "sealed" : o.status === "settled" ? "filled" : "cancelled";
     return (filter === "all" || group === filter) && o.symbol.toLowerCase().includes(search.toLowerCase());
@@ -322,14 +323,14 @@ export default function Dashboard() {
         description: "Fill the visible order ticket and open review. Does not submit anything.",
         inputSchema: {
           type: "object",
-          properties: { symbol: { type: "string", enum: [...STOCKS] }, quantity: { type: "number", minimum: 0.001, maximum: 10000 }, side: { type: "string", enum: ["buy", "sell"] } },
+          properties: { symbol: { type: "string", enum: [...MARKETS] }, quantity: { type: "number", minimum: 0.001, maximum: 10000 }, side: { type: "string", enum: ["buy", "sell"] } },
           required: ["symbol", "quantity"],
           additionalProperties: false,
         },
         annotations: { readOnlyHint: false },
         execute: async (input: unknown) => {
           const p = input as { symbol: string; quantity: number; side?: string };
-          if (!STOCKS.includes(p.symbol as (typeof STOCKS)[number]) || !(p.quantity >= 0.001)) throw new Error("Invalid market or quantity.");
+          if (!MARKETS.includes(p.symbol as Market) || !(p.quantity >= 0.001)) throw new Error("Invalid market or quantity.");
           setSymbol(p.symbol);
           setQty(String(p.quantity));
           setSide(p.side === "sell" ? "sell" : "buy");
@@ -391,7 +392,7 @@ export default function Dashboard() {
     if (!account) return;
     const ok = await run(async (progress) => {
       if (fundAction === "shield") return account.deposit(fundAsset, amount, progress);
-      if (fundAction === "unshield") return account.withdraw(fundAsset, amount, account.wallet, fundAsset !== "ETH", progress);
+      if (fundAction === "unshield") return account.withdraw(fundAsset, amount, account.wallet, fundAsset !== NATIVE, progress);
       return account.prepareFeeNote(progress);
     }, fundAction === "shield" ? "Deposited. Your note joins the pool tree within a minute or two." : "Done.");
     if (ok) setModal(null);
@@ -416,7 +417,7 @@ export default function Dashboard() {
   function calendarFile() {
     if (!nextEvent) return;
     const start = nextEvent.callTime.replace(/[-:]/g, "").replace(/\.\d+/, "").replace(/\+00:?00$/, "Z");
-    const body = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Luminary//Calendar//EN\r\nBEGIN:VEVENT\r\nUID:${nextEvent.key}@luminary\r\nDTSTAMP:${start}\r\nDTSTART:${start}\r\nSUMMARY:Luminary ${KIND_LABEL[nextEvent.kind]}\r\nDESCRIPTION:Robinhood Chain call auction\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+    const body = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Luminary//Calendar//EN\r\nBEGIN:VEVENT\r\nUID:${nextEvent.key}@luminary\r\nDTSTAMP:${start}\r\nDTSTART:${start}\r\nSUMMARY:Luminary ${KIND_LABEL[nextEvent.kind]}\r\nDESCRIPTION:Elysium call auction\r\nEND:VEVENT\r\nEND:VCALENDAR`;
     const url = URL.createObjectURL(new Blob([body], { type: "text/calendar" }));
     const a = document.createElement("a");
     a.href = url;
@@ -549,7 +550,7 @@ export default function Dashboard() {
           {rows.map((o) => (
             <TableRow key={o.id}>
               <TableCell><strong>{o.symbol}</strong><small className={o.side === "BUY" ? "positive" : "orange"}>{t(o.side)}</small></TableCell>
-              <TableCell>{shares(Number(o.size))}{o.status === "settled" && <small className="muted"> · {t("filled")} {fmtQty(Number(o.filled), locale)}</small>}</TableCell>
+              <TableCell>{units(Number(o.size), o.symbol)}{o.status === "settled" && <small className="muted"> · {t("filled")} {fmtQty(Number(o.filled), locale)}</small>}</TableCell>
               <TableCell>{o.limit ? formatMoney(Number(o.limit)) : t("At auction")}</TableCell>
               <TableCell>{t(KIND_LABEL[o.kind ?? ""] ?? "Auction")} #{o.auctionId}{o.callTime && <small className="muted"> · {utc(o.callTime)}</small>}</TableCell>
               <TableCell>
@@ -591,7 +592,7 @@ export default function Dashboard() {
             <TableRow key={p.auctionId}>
               <TableCell><strong>{p.symbol}</strong><small className="muted">#{p.auctionId}</small></TableCell>
               <TableCell>{formatMoney(micro(p.pStar))}</TableCell>
-              <TableCell>{shares(micro(p.crossedQty))}</TableCell>
+              <TableCell>{units(micro(p.crossedQty), p.symbol)}</TableCell>
               <TableCell>{t(KIND_LABEL[p.kind ?? ""] ?? "Auction")}</TableCell>
               <TableCell>{utc(p.at)}</TableCell>
               <TableCell><button className="proof-link" onClick={() => { setProof(p); setModal("proof"); }}><ShieldCheck size={15} />{t(" View ")}<ArrowUpRight size={13} /></button></TableCell>
@@ -608,13 +609,13 @@ export default function Dashboard() {
       <div className="panel-title"><div><LockKeyhole size={17} /><h2>{t("Sealed order")}</h2></div><span className="tiny-label">{t("PRIVATE")}</span></div>
       <Tabs value={side} onValueChange={setSide} className="side-tabs"><TabsList><TabsTrigger value="buy">{t("Buy")}</TabsTrigger><TabsTrigger value="sell">{t("Sell")}</TabsTrigger></TabsList></Tabs>
       <div className="ticket-fields">
-        <label>{t("Asset")}<Pick value={symbol} onChange={selectMarket} label="Order asset" options={STOCKS.map((s) => ({ value: s, label: `${s} · ${NAMES[s]}` }))} /></label>
+        <label>{t("Asset")}<Pick value={symbol} onChange={selectMarket} label="Order asset" options={MARKETS.map((s) => ({ value: s, label: `${s} · ${nameOf(s)}` }))} /></label>
         <div className="form-row">
           <label>{t("Order type")}<Pick value={kind} onChange={setKind} label="Order type" options={[{ value: "limit", label: "Limit order" }, { value: "auction", label: "At auction price" }]} /></label>
           <label>{t("Auction")}<Pick value={chosen ? String(chosen.id) : ""} onChange={setAuctionId} label="Auction" options={ticketAuctions.map((a) => ({ value: String(a.id), label: `${t(KIND_LABEL[a.kind])} · ${utc(a.callTime).slice(5)} UTC` }))} /></label>
         </div>
         <div className="form-row">
-          <label>{t("Quantity")}<div className="input-unit"><Input type="number" min="0.001" step="0.001" value={qty} onChange={(e) => setQty(e.target.value)} aria-label={t("Order quantity")} /><span>{t("shares")}</span></div></label>
+          <label>{t("Quantity")}<div className="input-unit"><Input type="number" min="0.001" step="0.001" value={qty} onChange={(e) => setQty(e.target.value)} aria-label={t("Order quantity")} /><span>{symbol}</span></div></label>
           <label>{t(kind === "limit" ? "Limit price" : "Reference price")}<div className="input-unit"><Input type="number" min="0.01" step="0.01" value={kind === "limit" ? limit || (ref ? ref.toFixed(2) : "") : ref.toFixed(2)} onChange={(e) => setLimit(e.target.value)} disabled={kind === "auction"} aria-label={t("Limit price")} /><span>{t("USD")}</span></div></label>
         </div>
         <div className="roll-row"><div><span>{t("Roll unfilled orders")}</span><small>{t("Keep your intent in the next call.")}</small></div><Switch checked={roll} onCheckedChange={setRoll} aria-label={t("Roll unfilled orders")} /></div>
@@ -654,7 +655,7 @@ export default function Dashboard() {
         <main className="dashboard-content">
           <div className="demo-notice">
             <Info size={14} />
-            <span>{t("Robinhood Chain mainnet. Buys lock USDG, and reference prices come from Chainlink feeds on Robinhood Chain.")}</span>
+            <span>{t("Elysium mainnet. Buys lock USDC, and reference prices are Chainlink feeds on HyperEVM, relayed to Elysium.")}</span>
             <a href="/legal/risks">{t("Risk & eligibility ")}<ArrowUpRight size={12} /></a>
           </div>
           {error && <div role="alert" className="error-notice">{t(error)}<Button variant="outline" size="sm" onClick={() => void load()}>{t("Retry")}</Button></div>}
@@ -666,7 +667,7 @@ export default function Dashboard() {
                 <button className="icon-button" aria-label={t("Refresh")} disabled={busy} onClick={() => void run(async () => {}, "Refreshed.")}><RefreshCw className={busy ? "animate-spin" : ""} size={18} /></button>
               </section>
               <div className="dashboard-stats">
-                <div><span>{t("Shielded collateral ")}<Wallet size={14} /></span><strong>{connected ? formatMoney(cash("spendable")) : "—"}</strong><small>{t("USDG · cash for buys")}</small></div>
+                <div><span>{t("Shielded collateral ")}<Wallet size={14} /></span><strong>{connected ? formatMoney(cash("spendable")) : "—"}</strong><small>{t("USDC · cash for buys")}</small></div>
                 <div><span>{t("Sealed orders ")}<LockKeyhole size={14} /></span><strong>{connected ? String(openOrders.length).padStart(2, "0") : "00"}<em>{connected ? formatMoney(cash("inOrders")) : "$0.00"}{t(" reserved")}</em></strong><small>{t("Your orders, visible to you and the operator")}</small></div>
                 <div><span>{t("Next auction ")}<Clock3 size={14} /></span><strong className="countdown">{countdown}</strong><small>{t(nextEvent ? KIND_LABEL[nextEvent.kind] : "Finding the next call")}{t(" · UTC")}</small></div>
               </div>
@@ -678,15 +679,15 @@ export default function Dashboard() {
                     <span className="banner-index">{t("LUMINARY / 001")}</span>
                   </section>
                   <section className="panel markets-panel">
-                    <div className="panel-title"><div><h2>{t("Markets")}</h2><span className="small-label">{t("REFERENCE")}</span></div><span className="muted text-sm">{STOCKS.length}{t(" assets")}</span></div>
+                    <div className="panel-title"><div><h2>{t("Markets")}</h2><span className="small-label">{t("REFERENCE")}</span></div><span className="muted text-sm">{MARKETS.length}{t(" assets")}</span></div>
                     <Table>
                       <TableHeader><TableRow><TableHead>{t("Asset")}</TableHead><TableHead>{t("Reference")}</TableHead><TableHead>{t("Source")}</TableHead><TableHead>{t("Updated")}</TableHead><TableHead /></TableRow></TableHeader>
                       <TableBody>
-                        {STOCKS.map((s) => {
+                        {MARKETS.map((s) => {
                           const m = live?.marks?.prices[s];
                           return (
                             <TableRow key={s} data-selected={symbol === s}>
-                              <TableCell><div className="asset-name"><span className="asset-letter" style={{ color: COLORS[s] }}>{s[0]}</span><div><strong>{s}</strong><small>{NAMES[s]}</small></div></div></TableCell>
+                              <TableCell><div className="asset-name"><span className="asset-letter" style={{ color: assetOf(s)?.color }}>{letterOf(s)}</span><div><strong>{s}</strong><small>{nameOf(s)}</small></div></div></TableCell>
                               <TableCell>{m ? formatMoney(micro(m.usd)) : "—"}</TableCell>
                               <TableCell><small className="muted">{m ? "Chainlink" : "—"}</small></TableCell>
                               <TableCell><small className="muted">{m ? new Date(m.at).toISOString().slice(11, 16) : "—"}</small></TableCell>
@@ -747,7 +748,7 @@ export default function Dashboard() {
                 })}
                 {!calls.length && <Empty title="No upcoming calls yet." description="The scheduler plans a week ahead and puts auctions on chain up to 36 hours before their call." />}
               </section>
-              <p className="footnote">{t("New York trading days with daylight saving handled. NYSE holidays and early closes are skipped, and an asset pauses on its Ex-Date.")}</p>
+              <p className="footnote">{t("Three calls every day, weekends included: 00:00, 08:00 and 16:00 UTC. A call is voided if its relayed reference price is more than 25 hours old.")}</p>
             </>
           )}
 
@@ -756,7 +757,7 @@ export default function Dashboard() {
               <PageHeading kicker="AN OPEN RECORD" title="Public prints" description="A clearing price and crossed volume. Nothing about your identity." action={<Button variant="outline" onClick={() => exportData(filteredPrints as unknown as Record<string, unknown>[], "public-prints")}><Download size={16} />{t(" Export prints")}</Button>} />
               <div className="print-summary"><ScanLine size={34} /><div><span>{t("Transparency at the outcome.")}</span><p>{t("Each settled call publishes one uniform price, in the same transaction that verifies its clearing proof. Individual orders stay private.")}</p></div><span className="demo-pill">{t("ON CHAIN")}</span></div>
               <div className="toolbar">
-                <Tabs value={filter} onValueChange={setFilter}><TabsList><TabsTrigger value="all">{t("All assets")}</TabsTrigger>{STOCKS.map((s) => <TabsTrigger value={s} key={s}>{s}</TabsTrigger>)}</TabsList></Tabs>
+                <Tabs value={filter} onValueChange={setFilter}><TabsList><TabsTrigger value="all">{t("All assets")}</TabsTrigger>{MARKETS.map((s) => <TabsTrigger value={s} key={s}>{s}</TabsTrigger>)}</TabsList></Tabs>
                 <SearchField value={search} onChange={setSearch} />
               </div>
               <section className="panel">{printsTable(filteredPrints)}</section>
@@ -777,9 +778,9 @@ export default function Dashboard() {
                     </label>
                     <label>{t("Counterparty key")}<Input value={peer} onChange={(e) => setPeer(e.target.value)} placeholder="0x02…" aria-label={t("Counterparty key")} /></label>
                     <Tabs value={rfqSide} onValueChange={setRfqSide} className="side-tabs"><TabsList><TabsTrigger value="buy">{t("Buy")}</TabsTrigger><TabsTrigger value="sell">{t("Sell")}</TabsTrigger></TabsList></Tabs>
-                    <label>{t("Asset")}<Pick value={rfqSymbol} onChange={setRfqSymbol} label="RFQ asset" options={STOCKS.map((s) => ({ value: s, label: `${s} · ${NAMES[s]}` }))} /></label>
+                    <label>{t("Asset")}<Pick value={rfqSymbol} onChange={setRfqSymbol} label="RFQ asset" options={MARKETS.map((s) => ({ value: s, label: `${s} · ${nameOf(s)}` }))} /></label>
                     <div className="form-row">
-                      <label>{t("Block size")}<div className="input-unit"><Input value={rfqQty} onChange={(e) => setRfqQty(e.target.value)} type="number" min="0.001" step="0.001" aria-label={t("RFQ quantity")} /><span>{t("shares")}</span></div></label>
+                      <label>{t("Block size")}<div className="input-unit"><Input value={rfqQty} onChange={(e) => setRfqQty(e.target.value)} type="number" min="0.001" step="0.001" aria-label={t("RFQ quantity")} /><span>{rfqSymbol}</span></div></label>
                       <label>{t("Limit (optional)")}<div className="input-unit"><Input value={rfqLimit} onChange={(e) => setRfqLimit(e.target.value)} type="number" min="0" step="0.01" aria-label={t("RFQ limit")} /><span>{t("USD")}</span></div></label>
                     </div>
                     <div className="ticket-summary"><div><span>{t("Reference price")}</span><strong>{formatMoney(refOf(rfqSymbol))}</strong></div><div><span>{t("Indicative value")}</span><span>{formatMoney(Number(rfqQty) * refOf(rfqSymbol) || 0)}</span></div></div>
@@ -808,23 +809,23 @@ export default function Dashboard() {
 
           {view === "treasury" && (
             <>
-              <PageHeading kicker="THE FOUNDATION" title="Your treasury" description="A balance with purpose. Collateral for your next moment." action={<Button disabled={busy} onClick={() => { setFundAction("shield"); setFundAsset("USDG"); setModal(connected ? "funds" : "wallet"); }}><Plus size={16} />{t(" Add funds")}</Button>} />
+              <PageHeading kicker="THE FOUNDATION" title="Your treasury" description="A balance with purpose. Collateral for your next moment." action={<Button disabled={busy} onClick={() => { setFundAction("shield"); setFundAsset(QUOTE.symbol); setModal(connected ? "funds" : "wallet"); }}><Plus size={16} />{t(" Add funds")}</Button>} />
               <div className="treasury-grid">
                 <section className="treasury-balance">
                   <p className="eyebrow">{t("SHIELDED COLLATERAL")}</p>
                   <h2>{connected ? formatMoney(cash("spendable")) : "—"}</h2>
-                  <span>{t("USDG · DOLLAR STABLECOIN")}</span>
+                  <span>{t("USDC · BRIDGED DOLLAR STABLECOIN")}</span>
                   <div>
-                    <p>{t("Spendable ")}<strong>{connected ? fmtQty(Number(balance("USDG")?.spendable ?? 0), locale) : "—"} USDG</strong></p>
-                    <p>{t("Reserved in orders ")}<strong>{connected ? fmtQty(Number(balance("USDG")?.inOrders ?? 0), locale) : "—"} USDG</strong></p>
+                    <p>{t("Spendable ")}<strong>{connected ? fmtQty(Number(balance(QUOTE.symbol)?.spendable ?? 0), locale) : "—"} {QUOTE.symbol}</strong></p>
+                    <p>{t("Reserved in orders ")}<strong>{connected ? fmtQty(Number(balance(QUOTE.symbol)?.inOrders ?? 0), locale) : "—"} {QUOTE.symbol}</strong></p>
                   </div>
-                  <Button variant="outline" disabled={!connected} onClick={() => { setFundAction("unshield"); setFundAsset("USDG"); setModal("funds"); }}>{t("Withdraw funds ")}<ArrowUpRight size={15} /></Button>
+                  <Button variant="outline" disabled={!connected} onClick={() => { setFundAction("unshield"); setFundAsset(QUOTE.symbol); setModal("funds"); }}>{t("Withdraw funds ")}<ArrowUpRight size={15} /></Button>
                 </section>
                 <section className="treasury-explainer">
                   <Coins size={30} />
                   <h3>{t("One dollar token,")}<br />{t("from deposit to fill.")}</h3>
-                  <p>{t("Buys lock USDG, a dollar stablecoin, until the call. Whatever is not filled comes back as a note you can spend again.")}</p>
-                  <small>{t("Add funds shields USDG from your wallet into the pool as buy collateral.")}</small>
+                  <p>{t("Buys lock USDC, a dollar stablecoin bridged from HyperEVM, until the call. Whatever is not filled comes back as a note you can spend again.")}</p>
+                  <small>{t("Add funds shields USDC from your wallet into the pool as buy collateral.")}</small>
                   <button className="text-link" onClick={() => setProtocol(true)}>{t("Understand settlement ")}<ArrowUpRight size={15} /></button>
                 </section>
               </div>
@@ -833,11 +834,11 @@ export default function Dashboard() {
                 <Table>
                   <TableHeader><TableRow><TableHead>{t("Asset")}</TableHead><TableHead>{t("Wallet")}</TableHead><TableHead>{t("Shielded")}</TableHead><TableHead>{t("Joining the pool")}</TableHead><TableHead>{t("In orders")}</TableHead><TableHead /></TableRow></TableHeader>
                   <TableBody>
-                    {ASSETS.map((s) => {
+                    {BALANCES.map((s) => {
                       const b = balance(s);
                       return (
                         <TableRow key={s}>
-                          <TableCell><strong>{s}</strong><small>{NAMES[s] ?? t(s === "USDG" ? "Dollar stablecoin" : "Ether")}</small></TableCell>
+                          <TableCell><strong>{s}</strong><small>{s === NATIVE ? t("Gas coin") : nameOf(s)}</small></TableCell>
                           <TableCell>{connected ? fmtQty(Number(walletBal.find((w) => w.symbol === s)?.amount ?? 0), locale) : "—"}</TableCell>
                           <TableCell>{connected ? fmtQty(Number(b?.spendable ?? 0), locale) : "—"}</TableCell>
                           <TableCell>{connected ? fmtQty(Number(b?.pending ?? 0), locale) : "—"}</TableCell>
@@ -876,15 +877,15 @@ export default function Dashboard() {
               <img className="modal-emblem" src="/art/emblem.webp" alt="" />
               <p className="eyebrow orange">{t("YOUR PRIVATE WORKSPACE")}</p>
               <DialogTitle>{t(connected ? "Your wallet" : "Enter the auction.")}</DialogTitle>
-              <DialogDescription>{t(connected ? "Your shielded account is derived from one signature and rebuilt from public chain data on any device." : "Connect a wallet on Robinhood Chain. You sign one message to derive your private keys; no transaction is sent.")}</DialogDescription>
+              <DialogDescription>{t(connected ? "Your shielded account is derived from one signature and rebuilt from public chain data on any device." : "Connect a wallet on Elysium. You sign one message to derive your private keys; no transaction is sent.")}</DialogDescription>
               {connected ? (
                 <dl className="review-details">
                   <div><dt>{t("Wallet")}</dt><dd><a href={addressUrl(snap!.wallet)} target="_blank" rel="noreferrer">{snap!.wallet.slice(0, 10)}…{snap!.wallet.slice(-6)}</a></dd></div>
                   <div><dt>{t("Shielded address")}</dt><dd><button className="small-link" onClick={() => void navigator.clipboard.writeText(snap!.shieldedAddress).then(() => toast.success(t("Copied.")))}>{snap!.shieldedAddress.slice(0, 14)}… <Copy size={12} /></button></dd></div>
-                  <div><dt>{t("Relayer fee per order")}</dt><dd>{snap!.relayFees.orderEth} ETH</dd></div>
+                  <div><dt>{t("Relayer fee per order")}</dt><dd>{snap!.relayFees.orderEth} {NATIVE}</dd></div>
                 </dl>
               ) : (
-                <div className="modal-callout"><ShieldCheck size={19} /><p>{t("Bring ETH for gas, USDG for buys and stock tokens for sells to your wallet on Robinhood Chain.")}</p></div>
+                <div className="modal-callout"><ShieldCheck size={19} /><p>{t("Bring HYPE for gas, USDC for buys and the market tokens you sell to your wallet on Elysium.")}</p></div>
               )}
               <Button className="main-button" disabled={busy} onClick={() => (connected ? (setAccount(null), setSnap(null), setModal(null)) : void connect())}>
                 {busy ? <Loader2 className="animate-spin" /> : <Wallet size={16} />} {t(connected ? "Disconnect wallet" : "Connect wallet")}
@@ -897,13 +898,13 @@ export default function Dashboard() {
               <p className="eyebrow orange">{t("ONE LAST LOOK")}</p>
               <DialogTitle>{t("Seal your intent.")}</DialogTitle>
               <DialogDescription>{t("Your browser proves the order and seals it to the clearing key. The operator alone holds that key today, so it can read orders; nobody else can before the call.")}</DialogDescription>
-              <div className="review-asset"><span className="asset-letter">{symbol[0]}</span><div><h3>{t(side === "buy" ? "Buy" : "Sell")} {qty} {symbol}</h3><p>{NAMES[symbol]}{t(" · Tokenized stock")}</p></div><LockKeyhole size={24} /></div>
+              <div className="review-asset"><span className="asset-letter">{letterOf(symbol)}</span><div><h3>{t(side === "buy" ? "Buy" : "Sell")} {qty} {symbol}</h3><p>{nameOf(symbol)}{t(" · Token on Elysium")}</p></div><LockKeyhole size={24} /></div>
               <dl className="review-details">
                 <div><dt>{t("Order type")}</dt><dd>{t(kind === "limit" ? "Limit order" : "At auction price")}</dd></div>
                 <div><dt>{t("Price")}</dt><dd>{kind === "limit" ? formatMoney(limitNum) : t("Uniform auction price")}</dd></div>
                 <div><dt>{t("Auction")}</dt><dd>{chosen ? `${t(KIND_LABEL[chosen.kind])} #${chosen.id} · ${utc(chosen.callTime)}` : "—"}</dd></div>
                 <div><dt>{t("Unfilled orders")}</dt><dd>{t(roll ? "Roll to next call" : "Refund after call")}</dd></div>
-                <div><dt>{t(side === "buy" ? "Collateral locked" : "Shares locked")}</dt><dd>{side === "buy" ? `${fmtQty(lockQuote, locale)} ${quoteSym}` : `${qty} ${symbol}`}</dd></div>
+                <div><dt>{t(side === "buy" ? "Collateral locked" : "Tokens locked")}</dt><dd>{side === "buy" ? `${fmtQty(lockQuote, locale)} ${quoteSym}` : `${qty} ${symbol}`}</dd></div>
                 <div><dt>{t("Submitted by")}</dt><dd>{t(relayed ? "The relayer (private)" : "Your wallet")}</dd></div>
               </dl>
               {kind === "auction" && side === "buy" && <p className="footnote">{t("An at-auction buy locks 5% over the reference; whatever it does not spend comes back to you.")}</p>}
@@ -915,7 +916,7 @@ export default function Dashboard() {
             <>
               <p className="eyebrow orange">{t("RELAYER FEE")}</p>
               <DialogTitle>{t("A fee note keeps the relay private.")}</DialogTitle>
-              <DialogDescription>{t("A relayed order pays its ETH fee from a separate shielded ETH note, so nothing links the fee to your order. Prepare one from your shielded ETH, or submit this order from your wallet instead.")}</DialogDescription>
+              <DialogDescription>{t("A relayed order pays its HYPE fee from a separate shielded HYPE note, so nothing links the fee to your order. Prepare one from your shielded HYPE, or submit this order from your wallet instead.")}</DialogDescription>
               <Button className="main-button" disabled={busy} onClick={() => void run((p) => account!.prepareFeeNote(p), "Fee note ready. Seal your order again.").then((ok) => ok && setModal("review"))}>{t("Prepare a fee note")}</Button>
               <Button variant="outline" disabled={busy} onClick={() => void placeOrder(true)}>{t("Submit from my wallet instead")}</Button>
             </>
@@ -925,21 +926,21 @@ export default function Dashboard() {
             <>
               <p className="eyebrow orange">{t("TREASURY / FUNDS")}</p>
               <DialogTitle>{t("Move funds.")}</DialogTitle>
-              <DialogDescription>{t("Shield USDG into the pool as buy collateral, or stock tokens to sell, and withdraw them back to your wallet.")}</DialogDescription>
+              <DialogDescription>{t("Shield USDC into the pool as buy collateral, or market tokens to sell, and withdraw them back to your wallet.")}</DialogDescription>
               <label className="modal-label">{t("Action")}
                 <Pick value={fundAction} onChange={(v) => setFundAction(v as FundAction)} label="Action" options={[
                   { value: "shield", label: "Shield into the pool" },
                   { value: "unshield", label: "Withdraw to my wallet" },
-                  { value: "feenote", label: "Prepare a relayer fee note (ETH)" },
+                  { value: "feenote", label: "Prepare a relayer fee note (HYPE)" },
                 ]} />
               </label>
               {(fundAction === "shield" || fundAction === "unshield") && (
-                <label className="modal-label">{t("Asset")}<Pick value={fundAsset} onChange={setFundAsset} label="Asset" options={ASSETS.map((s) => ({ value: s, label: s }))} /></label>
+                <label className="modal-label">{t("Asset")}<Pick value={fundAsset} onChange={setFundAsset} label="Asset" options={BALANCES.map((s) => ({ value: s, label: s }))} /></label>
               )}
               {fundAction !== "feenote" && (
                 <label className="modal-label">{t("Amount")}<Input type="number" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t("Amount")} /></label>
               )}
-              {fundAction === "unshield" && fundAsset !== "ETH" && <p className="footnote">{t("Token withdrawals are sent from your wallet; ETH withdrawals go through the relayer.")}</p>}
+              {fundAction === "unshield" && fundAsset !== NATIVE && <p className="footnote">{t("Token withdrawals are sent from your wallet; HYPE withdrawals go through the relayer.")}</p>}
               <Button className="main-button" disabled={busy || (fundAction !== "feenote" && !(Number(amount) > 0))} onClick={() => void fund()}>{busy ? <Loader2 className="animate-spin" /> : <Plus size={16} />} {t("Continue")}</Button>
             </>
           )}
@@ -951,7 +952,7 @@ export default function Dashboard() {
               <DialogDescription>{t("Printed in the settlement transaction that verified the auction's clearing proof. No individual order or identity is published.")}</DialogDescription>
               <dl className="review-details">
                 <div><dt>{t("Auction")}</dt><dd>#{proof.auctionId} · {t(KIND_LABEL[proof.kind ?? ""] ?? "Auction")}</dd></div>
-                <div><dt>{t("Crossed volume")}</dt><dd>{shares(micro(proof.crossedQty))}</dd></div>
+                <div><dt>{t("Crossed volume")}</dt><dd>{units(micro(proof.crossedQty), proof.symbol)}</dd></div>
                 <div><dt>{t("Reference at the call")}</dt><dd>{proof.refUsd ? formatMoney(micro(proof.refUsd)) : "—"}</dd></div>
                 <div><dt>{t("Block")}</dt><dd>{proof.block}</dd></div>
                 <div><dt>{t("Published")}</dt><dd>{utc(proof.at)}{t(" UTC")}</dd></div>

@@ -12,7 +12,7 @@ interface Asset {
   address: string;
   feed: string | null;
   decimals: number;
-  kind: "stock" | "quote";
+  kind: "asset" | "quote";
 }
 
 // Public pool configuration for the browser client: contracts, the key to seal orders to, relayer, markets, tree.
