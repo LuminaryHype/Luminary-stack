@@ -8,8 +8,10 @@ import { UserError } from "../http";
 import { operator } from "./contract";
 import { GasCapError, sendPool } from "./sends";
 
-// Gas each relayed call uses, Orbit L1 data included (measured on the forge flow: placeOrder ~3.8M, transact ~3.7M).
-const RELAY_GAS = { transact: 4_000_000n, order: 4_200_000n } as const;
+// The most gas a relayed call may use (a call estimated above it is refused, and its fee is quoted for it). Elysium
+// prices the Honk proof check about 1.2M gas above a plain EVM: the live verifiers estimate 3.77M (order) and 3.67M
+// (transact) for the proof alone, against 2.55M on an EVM fork, so placeOrder needs about 4.0M and transact 3.9M there.
+const RELAY_GAS = { transact: 5_000_000n, order: 5_200_000n } as const;
 export type RelayKind = keyof typeof RELAY_GAS;
 
 /** Minimum relayer fee in wei: the call's gas at the current base fee (what the chain charges) + 0.01 gwei, plus 30%. */
