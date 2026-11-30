@@ -5,7 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {DisclosureRegistry} from "../src/DisclosureRegistry.sol";
 import {PrintRegistry} from "../src/PrintRegistry.sol";
 import {ISanctionsList, ScreeningGate} from "../src/ScreeningGate.sol";
-import {MockUSDG} from "./mocks/MockUSDG.sol";
+import {MockUSDC} from "./mocks/MockUSDC.sol";
 
 contract SanctionsList is ISanctionsList {
     mapping(address => bool) public isSanctioned;

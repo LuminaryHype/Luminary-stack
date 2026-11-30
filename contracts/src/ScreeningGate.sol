@@ -9,7 +9,7 @@ interface ISanctionsList {
 
 /// @title ScreeningGate
 /// @notice Screening for AuctionPool.
-///   Deposits: the owner keeps a blocklist (Robinhood Chain has no on-chain sanctions oracle; `setSanctions` plugs one
+///   Deposits: the owner keeps a blocklist (Elysium has no on-chain sanctions oracle; `setSanctions` plugs one
 ///   in if it appears, and both apply).
 ///   Withdrawals: an association set. The poster publishes the root of the approved deposit labels (every deposit whose
 ///   depositor is not blocked, plus settlement fees); a withdrawal proves its label is in a recent root without

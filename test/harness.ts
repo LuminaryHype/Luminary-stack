@@ -109,7 +109,7 @@ export async function startLocal(): Promise<Local> {
   // executor, standing in for the Safe
   const timelock = await deploy("TimelockController.sol", "TimelockController", 0, [opAddress], [opAddress], opAddress);
 
-  const usdc = await deploy("MockUSDG.sol", "MockUSDG"); // a mintable 6-decimal dollar token
+  const usdc = await deploy("MockUSDC.sol", "MockUSDC"); // a mintable 6-decimal dollar token
   await send(usdc, "setMinter", opAddress);
   // the pool reads these stand-ins for the mirrored Chainlink feeds directly
   const PRICES: Record<string, number> = { USDC: 1e8, UBTC: 60_000e8, UETH: 250e8, USOL: 72e8, WHYPE: 30e8 };

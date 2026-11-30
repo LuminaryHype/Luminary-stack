@@ -322,9 +322,9 @@ fn main(
     assert(fee_note == note(fee_owner, quote_token, fees * quote_unit, fee_blinding, FEE_LABEL));
 }
 
-// --- tests: TSLA at ref $250, cap 5% (band $237.50–$262.50), quote TQ at $1.00, fee 5 bps ---
+// --- tests: UETH at ref $250, cap 5% (band $237.50–$262.50), quote TQ at $1.00, fee 5 bps ---
 
-global TSLA: Field = 0xc9f9;
+global UETH: Field = 0xc9f9;
 global TQ: Field = 0x7e;
 global UNIT: u128 = 1000000000000;
 global REF: u128 = 250000000;
@@ -343,7 +343,7 @@ fn limit(owner: Field, salt: Field, buy: bool, qty: u128, limit_usd: u128, roll:
 }
 
 fn commit(o: Order) -> Field {
-    order(o.owner, TSLA, o.buy, o.qty, o.has_limit, o.limit_usd, o.roll, o.rolls_left, o.lock, o.salt, o.label, terms(o))
+    order(o.owner, UETH, o.buy, o.qty, o.has_limit, o.limit_usd, o.roll, o.rolls_left, o.lock, o.salt, o.label, terms(o))
 }
 
 /// Buy 3 @ $255 (lock $900), sell 2 @ $245 rolling, sell 2 at-auction. V is 3 at $245 and $255 with the same imbalance
@@ -361,15 +361,15 @@ fn scenario() -> ([Order; N], [Field; N], [Field; N], [Field; N], [bool; N], Fie
     let mut residuals = [0; N];
     let mut rolls = [false; N];
     // buyer: 3 at $245 = 735 TQ + 0.3675 fee from 900
-    fills[0] = note(11, TSLA, 3000000 * UNIT, blind(1, 0), 101);
+    fills[0] = note(11, UETH, 3000000 * UNIT, blind(1, 0), 101);
     residuals[0] = note(11, TQ, 164632500, blind(1, 1), 101);
     // $245 seller: 1 filled for 245 − 0.1225, 1 rolls with one roll fewer
     fills[1] = note(12, TQ, 244877500, blind(2, 0), 102);
-    residuals[1] = order(12, TSLA, false, 1000000, true, 245000000, true, 2, 1000000, blind(2, 2), 102, terms(orders[1]));
+    residuals[1] = order(12, UETH, false, 1000000, true, 245000000, true, 2, 1000000, blind(2, 2), 102, terms(orders[1]));
     rolls[1] = true;
     // at-auction seller: 2 filled for 490 − 0.245
     fills[2] = note(13, TQ, 489755000, blind(3, 0), 103);
-    residuals[2] = note(13, TSLA, 0, blind(3, 1), 103);
+    residuals[2] = note(13, UETH, 0, blind(3, 1), 103);
     let fee_note = note(FEE_OWNER, TQ, 735000, 777, 1);
     (orders, commitments, fills, residuals, rolls, fee_note)
 }
@@ -377,7 +377,7 @@ fn scenario() -> ([Order; N], [Field; N], [Field; N], [Field; N], [bool; N], Fie
 fn run(p_idx: u32, p_star: u128, crossed: u128) {
     let (orders, commitments, fills, residuals, rolls, fee_note) = scenario();
     main(
-        orders, p_idx, [false; N], [MAX, MAX], [0, 0], [false; N], [MAX, MAX], [0, 0], 777, TSLA, UNIT, TQ, 1, REF, 500,
+        orders, p_idx, [false; N], [MAX, MAX], [0, 0], [false; N], [MAX, MAX], [0, 0], 777, UETH, UNIT, TQ, 1, REF, 500,
         1000000, 5, p_star, crossed, commitments, fills, residuals, rolls, FEE_OWNER, fee_note, true,
     );
 }
@@ -419,14 +419,14 @@ fn nothing_crosses_without_overlap() {
     for i in 0..2 {
         commitments[i] = commit(orders[i]);
     }
-    fills[0] = note(11, TSLA, 0, blind(1, 0), 101);
+    fills[0] = note(11, UETH, 0, blind(1, 0), 101);
     residuals[0] = note(11, TQ, 900000000, blind(1, 1), 101);
     fills[1] = note(12, TQ, 0, blind(2, 0), 102);
-    residuals[1] = note(12, TSLA, 3000000 * UNIT, blind(2, 1), 102);
+    residuals[1] = note(12, UETH, 3000000 * UNIT, blind(2, 1), 102);
     // candidates: 237.5 (D3 S0), 240 (D3 S0), 260 (D0 S3), 262.5 (D0 S3): all imbalance 3; 240 and 260 are 10 from ref
     // but 237.5 / 262.5 are 12.5 away, so p* = 240 (lower of the two closest)
     main(
-        orders, 0, [false; N], [MAX, MAX], [0, 0], [false; N], [MAX, MAX], [0, 0], 777, TSLA, UNIT, TQ, 1, REF, 500, 1000000, 5,
+        orders, 0, [false; N], [MAX, MAX], [0, 0], [false; N], [MAX, MAX], [0, 0], 777, UETH, UNIT, TQ, 1, REF, 500, 1000000, 5,
         240000000, 0, commitments, fills, residuals, [false; N], FEE_OWNER, note(FEE_OWNER, TQ, 0, 777, 1), true,
     );
 }
@@ -434,9 +434,9 @@ fn nothing_crosses_without_overlap() {
 #[test]
 fn without_a_roll_target_the_rolling_leftover_is_refunded() {
     let (orders, commitments, fills, mut residuals, _, fee_note) = scenario();
-    residuals[1] = note(12, TSLA, 1000000 * UNIT, blind(2, 1), 102);
+    residuals[1] = note(12, UETH, 1000000 * UNIT, blind(2, 1), 102);
     main(
-        orders, 1, [false; N], [MAX, MAX], [0, 0], [false; N], [MAX, MAX], [0, 0], 777, TSLA, UNIT, TQ, 1, REF, 500,
+        orders, 1, [false; N], [MAX, MAX], [0, 0], [false; N], [MAX, MAX], [0, 0], 777, UETH, UNIT, TQ, 1, REF, 500,
         1000000, 5, 245000000, 3000000, commitments, fills, residuals, [false; N], FEE_OWNER, fee_note, false,
     );
 }
@@ -445,7 +445,7 @@ fn without_a_roll_target_the_rolling_leftover_is_refunded() {
 fn without_a_roll_target_nothing_rolls() {
     let (orders, commitments, fills, residuals, rolls, fee_note) = scenario();
     main(
-        orders, 1, [false; N], [MAX, MAX], [0, 0], [false; N], [MAX, MAX], [0, 0], 777, TSLA, UNIT, TQ, 1, REF, 500,
+        orders, 1, [false; N], [MAX, MAX], [0, 0], [false; N], [MAX, MAX], [0, 0], 777, UETH, UNIT, TQ, 1, REF, 500,
         1000000, 5, 245000000, 3000000, commitments, fills, residuals, rolls, FEE_OWNER, fee_note, false,
     );
 }

@@ -2,8 +2,8 @@
 pragma solidity 0.8.28;
 
 /// @title MockAggregator
-/// @notice Testnet price feed in the Chainlink AggregatorV3 shape (8 decimals). Robinhood Chain testnet has no Chainlink
-/// feeds, so the nav-watcher mirrors the mainnet feed into this one. Every push is a new round.
+/// @notice Test price feed in the Chainlink AggregatorV3 shape (8 decimals): its pusher sets each answer, and every push
+/// is a new round.
 contract MockAggregator {
     struct Round {
         int256 answer;

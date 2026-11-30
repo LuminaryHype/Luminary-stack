@@ -2,7 +2,7 @@
 -- calendar and corporate actions the schedule pauses around, and the price / NAV marks the nav-watcher mirrors.
 -- Every column is public information. Re-runnable.
 
--- Tokens the pool knows: the five stock tokens, the quote tokens (TQ, USDG).
+-- Tokens the pool knows: the market tokens and the quote tokens.
 create table if not exists lum_assets (
   symbol text primary key,
   address text not null unique,
@@ -71,7 +71,7 @@ create table if not exists lum_price_marks (
 
 create table if not exists lum_nav_marks (
   at timestamptz primary key,
-  nav numeric not null -- micro-USDG per TQ share
+  nav numeric not null -- micro-dollars per TQ share
 );
 
 -- ---------------------------------------------------------------------------

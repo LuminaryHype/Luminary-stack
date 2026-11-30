@@ -225,9 +225,9 @@ test("an RFQ block settles whole at the reference", async () => {
 }, 300_000);
 
 test("split, private transfer and merge", async () => {
-  const usdg = BigInt(L.deployment.tokens.USDC);
+  const usdc = BigInt(L.deployment.tokens.USDC);
   await until("tree queue drained", async () => (await B.sync(), B.config.tree.queued === B.config.tree.size));
-  const notesOf = (acc: Account) => acc.notes.filter((n) => !n.spent && n.amount > 0n && n.asset === usdg && n.index < acc.config.tree.size);
+  const notesOf = (acc: Account) => acc.notes.filter((n) => !n.spent && n.amount > 0n && n.asset === usdc && n.index < acc.config.tree.size);
   const total = (acc: Account) => notesOf(acc).reduce((s, n) => s + n.amount, 0n);
   await S.sync();
   const [b0, s0, n0] = [total(B), total(S), notesOf(B).length];

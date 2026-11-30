@@ -35,45 +35,45 @@ fn main(
     assert(refund == back);
 }
 
-global TSLA: Field = 0xc9f9;
+global UETH: Field = 0xc9f9;
 global TQ: Field = 0x7e;
 global UNIT: u128 = 1000000000000;
 
 #[test]
 fn owner_reclaims_a_buy_lock() {
     let owner = owner_pub(42);
-    let c = order(owner, TSLA, true, 3000000, false, 0, true, 11, 800000000, 5555, 7, PLAIN);
+    let c = order(owner, UETH, true, 3000000, false, 0, true, 11, 800000000, 5555, 7, PLAIN);
     let refund = note(owner, TQ, 800000000, blind(5555, 3), 7);
-    main(42, 7, true, 3000000, false, 0, true, 11, 800000000, 5555, TSLA, UNIT, TQ, 1, c, order_nullifier(42, c), refund, PLAIN);
+    main(42, 7, true, 3000000, false, 0, true, 11, 800000000, 5555, UETH, UNIT, TQ, 1, c, order_nullifier(42, c), refund, PLAIN);
 }
 
 #[test]
 fn owner_reclaims_a_sell_lock() {
     let owner = owner_pub(42);
-    let c = order(owner, TSLA, false, 2000000, false, 0, false, 0, 2000000, 6666, 7, PLAIN);
-    let refund = note(owner, TSLA, 2000000 * UNIT, blind(6666, 3), 7);
-    main(42, 7, false, 2000000, false, 0, false, 0, 2000000, 6666, TSLA, UNIT, TQ, 1, c, order_nullifier(42, c), refund, PLAIN);
+    let c = order(owner, UETH, false, 2000000, false, 0, false, 0, 2000000, 6666, 7, PLAIN);
+    let refund = note(owner, UETH, 2000000 * UNIT, blind(6666, 3), 7);
+    main(42, 7, false, 2000000, false, 0, false, 0, 2000000, 6666, UETH, UNIT, TQ, 1, c, order_nullifier(42, c), refund, PLAIN);
 }
 
 #[test(should_fail)]
 fn a_buy_refund_is_in_the_quote() {
     let owner = owner_pub(42);
-    let c = order(owner, TSLA, true, 3000000, false, 0, true, 11, 800000000, 5555, 7, PLAIN);
+    let c = order(owner, UETH, true, 3000000, false, 0, true, 11, 800000000, 5555, 7, PLAIN);
     let refund = note(owner, 0, 800000000, blind(5555, 3), 7);
-    main(42, 7, true, 3000000, false, 0, true, 11, 800000000, 5555, TSLA, UNIT, TQ, 1, c, order_nullifier(42, c), refund, PLAIN);
+    main(42, 7, true, 3000000, false, 0, true, 11, 800000000, 5555, UETH, UNIT, TQ, 1, c, order_nullifier(42, c), refund, PLAIN);
 }
 
 #[test(should_fail)]
 fn the_refund_keeps_the_label() {
     let owner = owner_pub(42);
-    let c = order(owner, TSLA, false, 2000000, false, 0, false, 0, 2000000, 6666, 7, PLAIN);
-    let refund = note(owner, TSLA, 2000000 * UNIT, blind(6666, 3), 8);
-    main(42, 7, false, 2000000, false, 0, false, 0, 2000000, 6666, TSLA, UNIT, TQ, 1, c, order_nullifier(42, c), refund, PLAIN);
+    let c = order(owner, UETH, false, 2000000, false, 0, false, 0, 2000000, 6666, 7, PLAIN);
+    let refund = note(owner, UETH, 2000000 * UNIT, blind(6666, 3), 8);
+    main(42, 7, false, 2000000, false, 0, false, 0, 2000000, 6666, UETH, UNIT, TQ, 1, c, order_nullifier(42, c), refund, PLAIN);
 }
 
 #[test(should_fail)]
 fn another_key_cannot_reclaim() {
-    let c = order(owner_pub(42), TSLA, true, 3000000, false, 0, true, 11, 800000000, 5555, 7, PLAIN);
+    let c = order(owner_pub(42), UETH, true, 3000000, false, 0, true, 11, 800000000, 5555, 7, PLAIN);
     let refund = note(owner_pub(43), TQ, 800000000, blind(5555, 3), 7);
-    main(43, 7, true, 3000000, false, 0, true, 11, 800000000, 5555, TSLA, UNIT, TQ, 1, c, order_nullifier(43, c), refund, PLAIN);
+    main(43, 7, true, 3000000, false, 0, true, 11, 800000000, 5555, UETH, UNIT, TQ, 1, c, order_nullifier(43, c), refund, PLAIN);
 }

@@ -48,7 +48,7 @@ const OUTFLOW = new Interface(["event Transacted(bytes32 indexed nullifier0, byt
 const LOW_GAS_WEI = 20_000_000_000_000_000n; // 0.02 HYPE on Elysium: a few days of scheduling, pins and settlements
 const LOW_RELAY_GAS_WEI = 5_000_000_000_000_000n; // 0.005 HYPE on HyperEVM: a few days of price relays
 const LARGE_OUTFLOW_UNITS = 10n ** 6n * 10_000n; // 10,000 tokens of a 6-decimal asset; 18-decimal assets scale below
-const MAX_RANGE = 50_000;
+const MAX_RANGE = 49_000; // under the RPC's 50,000-block eth_getLogs limit
 
 interface AlertState {
   block: number;

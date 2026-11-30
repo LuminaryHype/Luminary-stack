@@ -8,7 +8,7 @@ import {PrintRegistry} from "../src/PrintRegistry.sol";
 import {IPrintRegistry, IProofVerifier, IScreeningGate} from "../src/Interfaces.sol";
 import {ScreeningGate} from "../src/ScreeningGate.sol";
 import {MockAggregator} from "./mocks/MockAggregator.sol";
-import {MockUSDG} from "./mocks/MockUSDG.sol";
+import {MockUSDC} from "./mocks/MockUSDC.sol";
 import {ERC20} from "./mocks/ERC20.sol";
 
 /// Accepts (or rejects) every proof and records the public inputs it was asked to check. The real verifiers and proof
@@ -35,16 +35,16 @@ contract RecordingVerifier is IProofVerifier {
     }
 }
 
-contract MockStock is ERC20 {
-    constructor() ERC20("Tesla", "TSLA", 18) {}
+contract MockAsset is ERC20 {
+    constructor() ERC20("Mock Ether", "UETH", 18) {}
 
     function mint(address to, uint256 amount) external {
         _mint(to, amount);
     }
 }
 
-/// A Robinhood Chain stock token's issuer controls (ERC-8056 scaled UI amount): pause and the share multiplier.
-contract MockScaledStock is ERC20 {
+/// A token with issuer controls (ERC-8056 scaled UI amount): pause and the share multiplier.
+contract MockScaledToken is ERC20 {
     bool public paused;
     uint256 public uiMultiplier = 1e18;
     uint256 public newUIMultiplier = 1e18;
@@ -90,12 +90,12 @@ contract AuctionPoolTest is Test {
     RecordingVerifier clearV;
     RecordingVerifier reclaimV;
     RecordingVerifier rfqV;
-    MockStock tsla;
-    MockUSDG usdg;
-    MockUSDG tq; // a second quote token, auctionable (kind NAV in the tests)
+    MockAsset ueth;
+    MockUSDC usdc;
+    MockUSDC tq; // a second quote token, auctionable (kind NAV in the tests)
     MockAggregator tqFeed;
-    MockAggregator tslaFeed;
-    MockAggregator usdgFeed;
+    MockAggregator uethFeed;
+    MockAggregator usdcFeed;
 
     address operator = makeAddr("operator");
     address alice = makeAddr("alice");
@@ -125,22 +125,22 @@ contract AuctionPoolTest is Test {
         pool.setDesk(address(desk));
         pool.setScheduler(operator, true);
 
-        tsla = new MockStock();
-        usdg = new MockUSDG();
-        tq = new MockUSDG();
+        ueth = new MockAsset();
+        usdc = new MockUSDC();
+        tq = new MockUSDC();
         tqFeed = new MockAggregator("TQ / USD", operator, 1e8);
-        tslaFeed = new MockAggregator("TSLA / USD", operator, 250e8);
-        usdgFeed = new MockAggregator("USDG / USD", operator, 1e8);
-        pool.setMarket(address(tsla), address(tslaFeed), 1e12, true, 500, 1 hours);
+        uethFeed = new MockAggregator("UETH / USD", operator, 250e8);
+        usdcFeed = new MockAggregator("USDC / USD", operator, 1e8);
+        pool.setMarket(address(ueth), address(uethFeed), 1e12, true, 500, 1 hours);
         pool.setMarket(address(tq), address(tqFeed), 1, true, 100, 25 hours);
-        pool.setMarket(address(usdg), address(usdgFeed), 1, false, 0, 25 hours);
+        pool.setMarket(address(usdc), address(usdcFeed), 1, false, 0, 25 hours);
     }
 
     // --- helpers ---
 
     function _schedule(uint64 inSeconds) internal returns (uint256) {
         vm.prank(operator);
-        return pool.schedule(address(tsla), address(tq), AuctionPool.Kind.CLOSE, uint64(block.timestamp) + inSeconds);
+        return pool.schedule(address(ueth), address(tq), AuctionPool.Kind.CLOSE, uint64(block.timestamp) + inSeconds);
     }
 
     function _placement(bytes32 commitment, uint256 salt) internal pure returns (AuctionPool.Placement memory p) {
@@ -188,20 +188,20 @@ contract AuctionPoolTest is Test {
     // --- notes ---
 
     function test_deposit_token_queues_the_note() public {
-        tsla.mint(alice, 5e18);
+        ueth.mint(alice, 5e18);
         vm.startPrank(alice);
-        tsla.approve(address(pool), 5e18);
+        ueth.approve(address(pool), 5e18);
         uint256 label = pool.depositLabel(alice);
-        pool.deposit(address(tsla), 5e18, bytes32(uint256(77)), "");
+        pool.deposit(address(ueth), 5e18, bytes32(uint256(77)), "");
         vm.stopPrank();
         assertEq(pool.commitmentCount(), 1);
-        assertEq(tsla.balanceOf(address(pool)), 5e18);
+        assertEq(ueth.balanceOf(address(pool)), 5e18);
         assertEq(depositV.input(3), bytes32(label));
         assertTrue(pool.depositLabel(alice) != label, "label advances with the nonce");
     }
 
     function test_deposit_rejects_an_unknown_token() public {
-        MockStock other = new MockStock();
+        MockAsset other = new MockAsset();
         vm.expectRevert(AuctionPool.AssetNotAllowed.selector);
         pool.deposit(address(other), 1, bytes32(uint256(1)), "");
     }
@@ -218,20 +218,20 @@ contract AuctionPoolTest is Test {
 
     function test_only_schedulers_schedule_and_only_the_desk_opens_rfq() public {
         vm.expectRevert(AuctionPool.NotScheduler.selector);
-        pool.schedule(address(tsla), address(tq), AuctionPool.Kind.OPEN, uint64(block.timestamp + 60));
+        pool.schedule(address(ueth), address(tq), AuctionPool.Kind.OPEN, uint64(block.timestamp + 60));
         vm.prank(operator);
         vm.expectRevert(AuctionPool.NotScheduler.selector);
-        pool.schedule(address(tsla), address(tq), AuctionPool.Kind.RFQ, uint64(block.timestamp + 60));
+        pool.schedule(address(ueth), address(tq), AuctionPool.Kind.RFQ, uint64(block.timestamp + 60));
         vm.prank(operator);
         vm.expectRevert(AuctionPool.MarketNotListed.selector);
-        pool.schedule(address(usdg), address(tq), AuctionPool.Kind.OPEN, uint64(block.timestamp + 60));
+        pool.schedule(address(usdc), address(tq), AuctionPool.Kind.OPEN, uint64(block.timestamp + 60));
     }
 
     function test_placement_binds_the_auction_pair_and_context() public {
         uint256 id = _schedule(600);
         _place(id, bytes32(uint256(5)), 100);
         assertEq(orderV.count(), 15);
-        assertEq(orderV.input(5), bytes32(uint256(uint160(address(tsla)))));
+        assertEq(orderV.input(5), bytes32(uint256(uint160(address(ueth)))));
         assertEq(orderV.input(6), bytes32(uint256(1e12)));
         assertEq(orderV.input(7), bytes32(uint256(uint160(address(tq)))));
         assertEq(orderV.input(8), bytes32(uint256(1)));
@@ -275,7 +275,7 @@ contract AuctionPoolTest is Test {
     }
 
     function test_place_and_cancel_cannot_fill_an_rfq_block() public {
-        uint256 id = desk.open(address(tsla), address(tq), 5 minutes);
+        uint256 id = desk.open(address(ueth), address(tq), 5 minutes);
         for (uint256 i; i < 5; i++) {
             _place(id, bytes32(i + 1), 100 + 2 * i);
             pool.reclaim(id, 0, bytes32(uint256(55 + i)), bytes32(uint256(56)), "");
@@ -308,7 +308,7 @@ contract AuctionPoolTest is Test {
         pool.pin(id);
         vm.warp(block.timestamp + 600);
         vm.prank(operator);
-        tslaFeed.push(251e8);
+        uethFeed.push(251e8);
         vm.roll(777);
         pool.pin(id);
         AuctionPool.Auction memory a = pool.auctions(id);
@@ -335,11 +335,11 @@ contract AuctionPoolTest is Test {
 
     function test_quote_token_auction_uses_its_feed_as_reference() public {
         vm.prank(operator);
-        uint256 id = pool.schedule(address(tq), address(usdg), AuctionPool.Kind.NAV, uint64(block.timestamp + 600));
+        uint256 id = pool.schedule(address(tq), address(usdc), AuctionPool.Kind.NAV, uint64(block.timestamp + 600));
         _place(id, bytes32(uint256(5)), 100);
         vm.warp(block.timestamp + 600);
         vm.prank(operator);
-        usdgFeed.push(1e8);
+        usdcFeed.push(1e8);
         vm.prank(operator);
         tqFeed.push(1_004_000 * 100);
         pool.pin(id);
@@ -368,14 +368,14 @@ contract AuctionPoolTest is Test {
         pool.setDepositsPaused(false);
 
         vm.prank(operator);
-        uint256 id = pool.schedule(address(tsla), address(tq), AuctionPool.Kind.CLOSE, uint64(block.timestamp + 600));
+        uint256 id = pool.schedule(address(ueth), address(tq), AuctionPool.Kind.CLOSE, uint64(block.timestamp + 600));
         _place(id, bytes32(uint256(81)), 300);
         vm.prank(alice);
         vm.expectRevert(AuctionPool.NotGuardian.selector);
-        pool.haltMarket(address(tsla));
+        pool.haltMarket(address(ueth));
         vm.prank(guardian);
-        pool.haltMarket(address(tsla));
-        (, uint88 unit, bool listed,, uint32 maxAge) = pool.markets(address(tsla));
+        pool.haltMarket(address(ueth));
+        (, uint88 unit, bool listed,, uint32 maxAge) = pool.markets(address(ueth));
         assertTrue(!listed && unit == 1e12 && maxAge == 1 hours, "halted, nothing else changed");
         vm.expectRevert(AuctionPool.MarketNotListed.selector);
         pool.placeOrder(id, _placement(bytes32(uint256(82)), 310), "", "");
@@ -384,32 +384,32 @@ contract AuctionPoolTest is Test {
         assertTrue(pool.auctions(id).voided, "its auction voids, so every lock is reclaimable");
         vm.prank(guardian);
         vm.expectRevert(AuctionPool.MarketNotListed.selector);
-        pool.haltMarket(address(tsla));
+        pool.haltMarket(address(ueth));
 
         pool.setDepositsPaused(false);
-        pool.setMarket(address(tsla), address(tslaFeed), 1e12, true, 500, 1 hours);
+        pool.setMarket(address(ueth), address(uethFeed), 1e12, true, 500, 1 hours);
         assertFalse(pool.depositsPaused());
     }
 
     // --- per-market staleness ---
 
-    /// A daily-heartbeat quote feed (USDG/USD on mainnet) still prices an auction within its own limit, while a stock
+    /// A daily-heartbeat quote feed (USDC/USD on mainnet) still prices an auction within its own limit, while a stock
     /// round older than an hour voids it.
     function test_each_market_has_its_own_staleness_limit() public {
-        pool.setMarket(address(usdg), address(usdgFeed), 1, false, 0, 25 hours);
+        pool.setMarket(address(usdc), address(usdcFeed), 1, false, 0, 25 hours);
         vm.prank(operator);
-        uint256 id = pool.schedule(address(tsla), address(usdg), AuctionPool.Kind.CLOSE, uint64(block.timestamp + 600));
+        uint256 id = pool.schedule(address(ueth), address(usdc), AuctionPool.Kind.CLOSE, uint64(block.timestamp + 600));
         _place(id, bytes32(uint256(71)), 100);
         vm.warp(block.timestamp + 600);
         vm.prank(operator);
-        tslaFeed.push(250e8);
+        uethFeed.push(250e8);
         vm.warp(block.timestamp + 59 minutes); // the stock round is 59 min old, the quote round about 70 min
         pool.pin(id);
         assertFalse(pool.auctions(id).voided, "within both limits");
         assertEq(pool.auctions(id).quoteUsd, 1e6);
 
         vm.prank(operator);
-        uint256 id2 = pool.schedule(address(tsla), address(usdg), AuctionPool.Kind.CLOSE, uint64(block.timestamp + 600));
+        uint256 id2 = pool.schedule(address(ueth), address(usdc), AuctionPool.Kind.CLOSE, uint64(block.timestamp + 600));
         _place(id2, bytes32(uint256(72)), 200);
         vm.warp(block.timestamp + 600); // the stock round is now 69 min old
         pool.pin(id2);
@@ -484,7 +484,7 @@ contract AuctionPoolTest is Test {
         }
         vm.warp(block.timestamp + 600);
         vm.prank(operator);
-        tslaFeed.push(250e8);
+        uethFeed.push(250e8);
         pool.pin(id);
     }
 
@@ -507,7 +507,7 @@ contract AuctionPoolTest is Test {
         uint256 id = _pinned(2);
         pool.settleAuction(id, _clearing(2, false), 0, "", "");
         assertEq(clearV.count(), 13 + 4 * 64);
-        assertEq(clearV.input(0), bytes32(uint256(uint160(address(tsla)))));
+        assertEq(clearV.input(0), bytes32(uint256(uint160(address(ueth)))));
         assertEq(clearV.input(4), bytes32(uint256(250e6))); // ref
         assertEq(clearV.input(5), bytes32(uint256(500))); // cap
         assertEq(clearV.input(6), bytes32(uint256(1e6))); // quote price
@@ -551,7 +551,7 @@ contract AuctionPoolTest is Test {
     function test_rolls_cannot_go_into_another_pair_or_a_closed_auction() public {
         uint256 id = _pinned(1);
         vm.prank(operator);
-        uint256 nav = pool.schedule(address(tq), address(usdg), AuctionPool.Kind.NAV, uint64(block.timestamp + 600));
+        uint256 nav = pool.schedule(address(tq), address(usdc), AuctionPool.Kind.NAV, uint64(block.timestamp + 600));
         vm.expectRevert(AuctionPool.BadAuction.selector);
         pool.settleAuction(id, _clearing(1, true), nav, "", "");
         vm.expectRevert(AuctionPool.BadAuction.selector);
@@ -597,14 +597,14 @@ contract AuctionPoolTest is Test {
     // --- RFQ ---
 
     function test_rfq_block_settles_at_the_reference() public {
-        uint256 id = desk.open(address(tsla), address(tq), 5 minutes);
+        uint256 id = desk.open(address(ueth), address(tq), 5 minutes);
         _place(id, bytes32(uint256(1)), 100);
         _place(id, bytes32(uint256(2)), 102);
         vm.expectRevert(AuctionPool.AuctionFull.selector);
         _place(id, bytes32(uint256(3)), 104);
         vm.warp(block.timestamp + 5 minutes);
         vm.prank(operator);
-        tslaFeed.push(252e8);
+        uethFeed.push(252e8);
         pool.pin(id);
 
         vm.expectRevert(AuctionPool.BadAuction.selector);
@@ -618,7 +618,7 @@ contract AuctionPoolTest is Test {
         desk.settle(id, fills, refunds, bytes32(uint256(31)), 1e6, "", "");
         // every rfq_cross public input, in circuit order
         bytes32[16] memory want = [
-            bytes32(uint256(uint160(address(tsla)))), bytes32(uint256(1e12)), bytes32(uint256(uint160(address(tq)))),
+            bytes32(uint256(uint160(address(ueth)))), bytes32(uint256(1e12)), bytes32(uint256(uint160(address(tq)))),
             bytes32(uint256(1)), bytes32(uint256(252e6)), bytes32(uint256(1e6)), bytes32(uint256(5)), bytes32(uint256(1e6)),
             bytes32(uint256(1)), bytes32(uint256(2)), fills[0], fills[1], refunds[0], refunds[1], FEE_OWNER, bytes32(uint256(31))
         ];
@@ -642,12 +642,12 @@ contract AuctionPoolTest is Test {
 
     function test_only_the_pool_prints() public {
         vm.expectRevert(PrintRegistry.NotWriter.selector);
-        registry.record(0, address(tsla), 1, 1);
+        registry.record(0, address(ueth), 1, 1);
     }
 
-    function test_usdg_faucet_is_capped() public {
-        vm.expectRevert(MockUSDG.TooMuch.selector);
-        usdg.mint(alice, 10_001e6);
+    function test_usdc_faucet_is_capped() public {
+        vm.expectRevert(MockUSDC.TooMuch.selector);
+        usdc.mint(alice, 10_001e6);
     }
 
     // --- audit fixes: rolls, left-out orders, cancel cutoff ---
@@ -783,12 +783,12 @@ contract AuctionPoolTest is Test {
     function test_min_lock_is_owner_set_bounded_and_bound_into_the_proof() public {
         vm.prank(alice);
         vm.expectRevert(AuctionPool.NotOwner.selector);
-        pool.setMinLock(address(tsla), 1);
+        pool.setMinLock(address(ueth), 1);
         vm.expectRevert(AuctionPool.BadMarket.selector);
-        pool.setMinLock(address(tsla), 1 << 64);
+        pool.setMinLock(address(ueth), 1 << 64);
         vm.expectRevert(AuctionPool.BadMarket.selector);
         pool.setMinLock(makeAddr("unknown"), 1);
-        pool.setMinLock(address(tsla), 50_000);
+        pool.setMinLock(address(ueth), 50_000);
         pool.setMinLock(address(tq), 25e6);
         uint256 id = _schedule(600);
         _place(id, bytes32(uint256(5)), 100);
@@ -799,7 +799,7 @@ contract AuctionPoolTest is Test {
     function test_owner_setters_are_owner_only() public {
         vm.startPrank(alice);
         vm.expectRevert(AuctionPool.NotOwner.selector);
-        pool.setMarket(address(tsla), address(tslaFeed), 1e12, true, 500, 1 hours);
+        pool.setMarket(address(ueth), address(uethFeed), 1e12, true, 500, 1 hours);
         vm.expectRevert(AuctionPool.NotOwner.selector);
         pool.setScheduler(alice, true);
         vm.expectRevert(AuctionPool.NotOwner.selector);
@@ -819,17 +819,17 @@ contract AuctionPoolTest is Test {
 
     function test_owner_setters_are_bounded() public {
         vm.expectRevert(AuctionPool.BadMarket.selector);
-        pool.setMarket(address(tsla), address(tslaFeed), 1e6, true, 500, 1 hours); // a unit never changes
+        pool.setMarket(address(ueth), address(uethFeed), 1e6, true, 500, 1 hours); // a unit never changes
         vm.expectRevert(AuctionPool.BadMarket.selector);
-        pool.setMarket(address(tsla), address(tslaFeed), 1e12, true, 2001, 1 hours);
+        pool.setMarket(address(ueth), address(uethFeed), 1e12, true, 2001, 1 hours);
         vm.expectRevert(AuctionPool.BadMarket.selector);
-        pool.setMarket(address(tsla), address(tslaFeed), 1e12, true, 500, 0); // a market needs a staleness limit
+        pool.setMarket(address(ueth), address(uethFeed), 1e12, true, 500, 0); // a market needs a staleness limit
         vm.expectRevert(AuctionPool.BadMarket.selector);
-        pool.setMarket(address(tsla), address(tslaFeed), 1e12, true, 500, 26 hours + 1);
+        pool.setMarket(address(ueth), address(uethFeed), 1e12, true, 500, 26 hours + 1);
         vm.expectRevert(AuctionPool.BadMarket.selector);
-        pool.setMarket(address(0), address(tslaFeed), 1e12, true, 500, 1 hours);
+        pool.setMarket(address(0), address(uethFeed), 1e12, true, 500, 1 hours);
         vm.expectRevert(AuctionPool.BadMarket.selector);
-        pool.setMarket(address(tsla), address(0), 1e12, true, 500, 1 hours);
+        pool.setMarket(address(ueth), address(0), 1e12, true, 500, 1 hours);
         vm.expectRevert(AuctionPool.BadFee.selector);
         pool.setFee(FEE_OWNER, 101);
         vm.expectRevert(AuctionPool.BadFee.selector);
@@ -871,8 +871,8 @@ contract AuctionPoolTest is Test {
 
     // --- audit fixes: issuer controls and corporate actions ---
 
-    function _scaledAuction() internal returns (MockScaledStock s, uint256 id) {
-        s = new MockScaledStock();
+    function _scaledAuction() internal returns (MockScaledToken s, uint256 id) {
+        s = new MockScaledToken();
         MockAggregator feed = new MockAggregator("SCL / USD", operator, 100e8);
         pool.setMarket(address(s), address(feed), 1e12, true, 500, 1 hours);
         vm.prank(operator);
@@ -891,28 +891,28 @@ contract AuctionPoolTest is Test {
     }
 
     function test_an_issuer_pause_voids_the_auction_at_pin() public {
-        (MockScaledStock s, uint256 id) = _scaledAuction();
+        (MockScaledToken s, uint256 id) = _scaledAuction();
         s.setPaused(true);
         pool.pin(id);
         assertTrue(pool.auctions(id).voided);
     }
 
     function test_a_split_voids_the_auction_at_pin() public {
-        (MockScaledStock s, uint256 id) = _scaledAuction();
+        (MockScaledToken s, uint256 id) = _scaledAuction();
         s.updateMultiplier(10e18, block.timestamp);
         pool.pin(id);
         assertTrue(pool.auctions(id).voided);
     }
 
     function test_a_multiplier_change_due_before_settlement_voids_it() public {
-        (MockScaledStock s, uint256 id) = _scaledAuction();
+        (MockScaledToken s, uint256 id) = _scaledAuction();
         s.updateMultiplier(10e18, block.timestamp + 30 minutes);
         pool.pin(id);
         assertTrue(pool.auctions(id).voided);
     }
 
     function test_a_multiplier_change_after_settlement_does_not_void_it() public {
-        (MockScaledStock s, uint256 id) = _scaledAuction();
+        (MockScaledToken s, uint256 id) = _scaledAuction();
         s.updateMultiplier(10e18, block.timestamp + 2 days);
         pool.pin(id);
         assertFalse(pool.auctions(id).voided);
@@ -921,12 +921,12 @@ contract AuctionPoolTest is Test {
     function test_a_delisted_market_takes_no_orders_and_voids_at_pin() public {
         uint256 id = _schedule(600);
         _place(id, bytes32(uint256(5)), 100);
-        pool.setMarket(address(tsla), address(tslaFeed), 1e12, false, 500, 1 hours);
+        pool.setMarket(address(ueth), address(uethFeed), 1e12, false, 500, 1 hours);
         vm.expectRevert(AuctionPool.MarketNotListed.selector);
         _place(id, bytes32(uint256(6)), 102);
         vm.warp(block.timestamp + 600);
         vm.prank(operator);
-        tslaFeed.push(250e8);
+        uethFeed.push(250e8);
         pool.pin(id);
         assertTrue(pool.auctions(id).voided);
     }
@@ -1054,7 +1054,7 @@ contract AuctionPoolTest is Test {
         pool.abandon(id); // never pinned
         vm.warp(block.timestamp + 600);
         vm.prank(operator);
-        tslaFeed.push(250e8);
+        uethFeed.push(250e8);
         pool.pin(id);
         vm.expectRevert(AuctionPool.Voided.selector);
         pool.pin(id);
@@ -1067,20 +1067,20 @@ contract AuctionPoolTest is Test {
 
     function test_rfq_desk_rejects_bad_delays_and_other_auctions() public {
         vm.expectRevert(RfqDesk.BadDelay.selector);
-        desk.open(address(tsla), address(tq), 59);
+        desk.open(address(ueth), address(tq), 59);
         vm.expectRevert(RfqDesk.BadDelay.selector);
-        desk.open(address(tsla), address(tq), 1 hours + 1);
+        desk.open(address(ueth), address(tq), 1 hours + 1);
         uint256 id = _schedule(600);
         bytes32[2] memory z;
         vm.expectRevert(RfqDesk.NotRfq.selector);
         desk.settle(id, z, z, 0, 0, "", "");
-        uint256 rfq = desk.open(address(tsla), address(tq), 5 minutes);
+        uint256 rfq = desk.open(address(ueth), address(tq), 5 minutes);
         _place(rfq, bytes32(uint256(1)), 300);
         vm.expectRevert(AuctionPool.NotPinned.selector);
         desk.settle(rfq, z, z, 0, 0, "", "");
         vm.warp(block.timestamp + 5 minutes);
         vm.prank(operator);
-        tslaFeed.push(250e8);
+        uethFeed.push(250e8);
         pool.pin(rfq);
         bytes32[2] memory big = [bytes32(type(uint256).max), bytes32(0)];
         vm.expectRevert(RfqDesk.NotInField.selector);

@@ -21,7 +21,7 @@ out of scope. Each audit run's grade and findings are in `.audit-grade/`.
 ## Privileged roles
 
 Nothing is upgradeable: no proxies, no `delegatecall`, no initializers. `contracts/deployments/99901.json` lists the
-addresses (the core contracts sit at the same addresses as the retired 4663 deployment: same deployer key and
+addresses (the core contracts sit at the same addresses as the retired previous mainnet deployment: same deployer key and
 nonces). `PostDeployCheck.s.sol` is the read-only check of them on chain (`--sig "runRelay()"` on HyperEVM for the
 relay).
 
@@ -124,7 +124,7 @@ These are known, documented and accepted at launch. Each names what would change
    assets; USDC is bridged Circle USDC, not Circle-native on Elysium. A bridge failure, or a problem with the asset
    behind a token on HyperEVM, leaves the pool's balance of it under-backed; the pool cannot detect or undo that and
    does not reconcile balances, so the last withdrawers of that asset would bear it. Runbook below: halt the market at
-   once. (The finding was about the stock issuer's `adminBurn` on the retired 4663 deployment.)
+   once. (The finding was about a token issuer's `adminBurn` on the retired previous mainnet deployment.)
 6. ~~**Ex-date pauses are entered by hand**~~ (`rwa-tokenized-stocks|src/server/luminary/calendar.ts|exdate-pause-gaps`).
    Closed with the move to Elysium: crypto markets have no ex-dates or corporate actions, and the calendar and
    corporate-action tables are dropped (`supabase/migrations/0008_luminary_elysium.sql`). The pool still voids an
@@ -170,7 +170,7 @@ These are known, documented and accepted at launch. Each names what would change
     first round lands the mirrored feeds revert and every auction voids. Changes if Chainlink publishes feeds on
     Elysium itself.
 
-Closed with the 2026-10-19 mainnet deploy (on the retired 4663 chain): the hot-EOA owner that also priced the
+Closed with the 2026-10-19 mainnet deploy (on the retired previous chain): the hot-EOA owner that also priced the
 market (now a 48-hour timelock under the Safe, and Chainlink prices) and the note tree's 2^20-leaf limit (trees now
 roll over; every root of a full tree stays valid).
 

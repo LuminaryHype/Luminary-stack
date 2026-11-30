@@ -104,7 +104,7 @@ fn main(
     assert(fee_note == note(fee_owner, quote_token, fees * quote_unit, fee_blinding, FEE_LABEL));
 }
 
-global TSLA: Field = 0xc9f9;
+global UETH: Field = 0xc9f9;
 global TQ: Field = 0x7e;
 global UNIT: u128 = 1000000000000;
 global BLOCK: Field = 424242;
@@ -117,14 +117,14 @@ fn block_order(owner: Field, salt: Field, buy: bool, qty: u128, limit_usd: u128,
 }
 
 fn commit(o: Order) -> Field {
-    order(o.owner, TSLA, o.buy, o.qty, o.has_limit, o.limit_usd, o.roll, o.rolls_left, o.lock, o.salt, o.label, terms(o))
+    order(o.owner, UETH, o.buy, o.qty, o.has_limit, o.limit_usd, o.roll, o.rolls_left, o.lock, o.salt, o.label, terms(o))
 }
 
 /// A 10-share block at the $250 reference: the buyer pays 2500 TQ + 1.25 fee, the seller gets 2500 − 1.25.
 fn settle(seller_rfq: Field, crossed: u128, fills: [Field; 2], residuals: [Field; 2], fee: u128) {
     let orders = [block_order(11, 1, true, 10000000, 260000000, 3000000000, BLOCK), block_order(12, 2, false, 10000000, 0, 10000000, seller_rfq)];
     main(
-        orders, 9, TSLA, UNIT, TQ, 1, 250000000, 1000000, 5, crossed, [commit(orders[0]), commit(orders[1])], fills, residuals,
+        orders, 9, UETH, UNIT, TQ, 1, 250000000, 1000000, 5, crossed, [commit(orders[0]), commit(orders[1])], fills, residuals,
         424242, note(424242, TQ, fee, 9, FEE_LABEL),
     );
 }
@@ -134,8 +134,8 @@ fn a_block_crosses_whole_at_the_reference() {
     settle(
         BLOCK,
         10000000,
-        [note(11, TSLA, 10000000 * UNIT, blind(1, 0), 101), note(12, TQ, 2498750000, blind(2, 0), 102)],
-        [note(11, TQ, 498750000, blind(1, 1), 101), note(12, TSLA, 0, blind(2, 1), 102)],
+        [note(11, UETH, 10000000 * UNIT, blind(1, 0), 101), note(12, TQ, 2498750000, blind(2, 0), 102)],
+        [note(11, TQ, 498750000, blind(1, 1), 101), note(12, UETH, 0, blind(2, 1), 102)],
         2500000,
     );
 }
@@ -145,8 +145,8 @@ fn a_mismatched_block_refunds_both_sides() {
     settle(
         BLOCK + 1,
         0,
-        [note(11, TSLA, 0, blind(1, 0), 101), note(12, TQ, 0, blind(2, 0), 102)],
-        [note(11, TQ, 3000000000, blind(1, 1), 101), note(12, TSLA, 10000000 * UNIT, blind(2, 1), 102)],
+        [note(11, UETH, 0, blind(1, 0), 101), note(12, TQ, 0, blind(2, 0), 102)],
+        [note(11, TQ, 3000000000, blind(1, 1), 101), note(12, UETH, 10000000 * UNIT, blind(2, 1), 102)],
         0,
     );
 }
@@ -156,8 +156,8 @@ fn a_mismatched_block_cannot_claim_a_cross() {
     settle(
         BLOCK + 1,
         10000000,
-        [note(11, TSLA, 10000000 * UNIT, blind(1, 0), 101), note(12, TQ, 2498750000, blind(2, 0), 102)],
-        [note(11, TQ, 498750000, blind(1, 1), 101), note(12, TSLA, 0, blind(2, 1), 102)],
+        [note(11, UETH, 10000000 * UNIT, blind(1, 0), 101), note(12, TQ, 2498750000, blind(2, 0), 102)],
+        [note(11, TQ, 498750000, blind(1, 1), 101), note(12, UETH, 0, blind(2, 1), 102)],
         2500000,
     );
 }

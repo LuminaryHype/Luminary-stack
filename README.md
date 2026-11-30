@@ -153,7 +153,7 @@ flowchart LR
 | WHYPE | [`0xbA876237B0F021A6c6D852d6c26E107997cC5E81`](https://elysium.kinetiq.xyz/address/0xbA876237B0F021A6c6D852d6c26E107997cC5E81) | 18 | 0.5 |
 | USDC (quote, bridged) | [`0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65`](https://elysium.kinetiq.xyz/address/0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65) | 6 | 25 |
 
-The core contracts sit at the same addresses as the retired Robinhood Chain (4663) deployment because the same
+The core contracts sit at the same addresses as the retired previous mainnet deployment because the same
 deployer key and nonces were used; on Elysium they are a new deployment. The full manifest, including the mirrored
 feeds, is [`contracts/deployments/99901.json`](contracts/deployments/99901.json). `script/PostDeployCheck.s.sol`
 verifies, read-only, that the live bytecode is this build and that ownership, roles, markets, price feeds and

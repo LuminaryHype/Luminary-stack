@@ -8,7 +8,7 @@ import {AuctionPool} from "../src/AuctionPool.sol";
 import {PrintRegistry} from "../src/PrintRegistry.sol";
 import {IPrintRegistry} from "../src/Interfaces.sol";
 import {MockAggregator} from "./mocks/MockAggregator.sol";
-import {MockStock, RecordingVerifier} from "./AuctionPool.t.sol";
+import {MockAsset, RecordingVerifier} from "./AuctionPool.t.sol";
 
 /// Drives AuctionPool through random sequences of deposits, withdrawals, double-spend attempts, scheduling, placing
 /// (self-submitted and relayed), cancelling, pinning, settling (with rolls and left-out slots), abandoning and
@@ -19,10 +19,10 @@ contract PoolHandler is CommonBase, StdUtils {
     uint256 constant MAX_AUCTIONS = 12;
 
     AuctionPool public pool;
-    MockAggregator tslaFeed;
-    MockAggregator usdgFeed;
-    address tsla;
-    address usdg;
+    MockAggregator uethFeed;
+    MockAggregator usdcFeed;
+    address ueth;
+    address usdc;
     address operator;
     address[3] actors = [address(0xA11CE), address(0xB0B), address(0xCA401)];
 
@@ -36,12 +36,12 @@ contract PoolHandler is CommonBase, StdUtils {
     bytes32[] spentNullifiers;
     mapping(uint256 id => mapping(uint256 slot => bool)) reclaimed;
 
-    constructor(AuctionPool pool_, address tsla_, address usdg_, MockAggregator tslaFeed_, MockAggregator usdgFeed_, address operator_) {
+    constructor(AuctionPool pool_, address ueth_, address usdc_, MockAggregator uethFeed_, MockAggregator usdcFeed_, address operator_) {
         pool = pool_;
-        tsla = tsla_;
-        usdg = usdg_;
-        tslaFeed = tslaFeed_;
-        usdgFeed = usdgFeed_;
+        ueth = ueth_;
+        usdc = usdc_;
+        uethFeed = uethFeed_;
+        usdcFeed = usdcFeed_;
         operator = operator_;
     }
 
@@ -99,7 +99,7 @@ contract PoolHandler is CommonBase, StdUtils {
     function schedule(uint256 delaySeed) external {
         if (pool.auctionCount() >= MAX_AUCTIONS) return;
         vm.prank(operator);
-        pool.schedule(tsla, usdg, AuctionPool.Kind.CLOSE, uint64(block.timestamp + bound(delaySeed, 60, 2 hours)));
+        pool.schedule(ueth, usdc, AuctionPool.Kind.CLOSE, uint64(block.timestamp + bound(delaySeed, 60, 2 hours)));
     }
 
     function place(uint256 seed, bool relayed) external {
@@ -142,8 +142,8 @@ contract PoolHandler is CommonBase, StdUtils {
         (bool ok, uint256 id, AuctionPool.Auction memory a) = _auction(seed);
         if (!ok || block.timestamp < a.callTime || a.callBlock != 0 || a.voided) return;
         vm.startPrank(operator);
-        tslaFeed.push(250e8);
-        usdgFeed.push(1e8);
+        uethFeed.push(250e8);
+        usdcFeed.push(1e8);
         vm.stopPrank();
         pool.pin(id);
     }
@@ -213,13 +213,13 @@ contract AuctionPoolInvariants is Test {
         pool = new AuctionPool(address(this), AuctionPool.Verifiers(v, v, v, v, v, v), IPrintRegistry(address(registry)), bytes32(uint256(424242)), 5);
         registry.setWriter(address(pool));
         pool.setScheduler(operator, true);
-        MockStock tsla = new MockStock();
-        MockStock usdg = new MockStock();
-        MockAggregator tslaFeed = new MockAggregator("TSLA / USD", operator, 250e8);
-        MockAggregator usdgFeed = new MockAggregator("USDG / USD", operator, 1e8);
-        pool.setMarket(address(tsla), address(tslaFeed), 1e12, true, 500, 1 hours);
-        pool.setMarket(address(usdg), address(usdgFeed), 1, false, 0, 25 hours);
-        handler = new PoolHandler(pool, address(tsla), address(usdg), tslaFeed, usdgFeed, operator);
+        MockAsset ueth = new MockAsset();
+        MockAsset usdc = new MockAsset();
+        MockAggregator uethFeed = new MockAggregator("UETH / USD", operator, 250e8);
+        MockAggregator usdcFeed = new MockAggregator("USDC / USD", operator, 1e8);
+        pool.setMarket(address(ueth), address(uethFeed), 1e12, true, 500, 1 hours);
+        pool.setMarket(address(usdc), address(usdcFeed), 1, false, 0, 25 hours);
+        handler = new PoolHandler(pool, address(ueth), address(usdc), uethFeed, usdcFeed, operator);
         targetContract(address(handler));
     }
 

@@ -1,5 +1,5 @@
 // bun circuits/tests/auction.fixture.ts
-// Real proofs for contracts/test/AuctionFlow.t.sol. A buyer's TQ note and two sellers' TSLA notes are deposited and
+// Real proofs for contracts/test/AuctionFlow.t.sol. A buyer's TQ note and two sellers' UETH notes are deposited and
 // appended; a buy of 3 @ $255, a rolling sell of 2 @ $245 and an at-auction sell of 2 are placed in auction 0; it is
 // pinned at a $250 reference and settled with an AuctionClearProof built by src/shielded/settle.ts (the operator's
 // code) at p* = $245; the outputs are appended, the at-auction seller withdraws its TQ fill with a TransactProof, and
@@ -12,12 +12,12 @@ import { blind, depositLabel, DEPTH, FIELD, note, nullifier, orderNullifier, own
 import { DIR, fixtureJson, prove, type Value } from "./prove";
 
 const U = 1_000_000n;
-const UNIT = 10n ** 12n; // TSLA: 18 decimals
+const UNIT = 10n ** 12n; // UETH: 18 decimals
 
 // Must match the Foundry test (deployCodeTo addresses).
 const CHAIN_ID = 31337n;
 const POOL = "0x00000000000000000000000000000000000a0c71";
-const TSLA = 0x000000000000000000000000000000000000c9f9n;
+const UETH = 0x000000000000000000000000000000000000c9f9n;
 const TQ = 0x0000000000000000000000000000000000007e7en;
 const DEPOSITOR = "0x000000000000000000000000000000000000d0d0";
 const TO = "0x000000000000000000000000000000000000a11c";
@@ -38,8 +38,8 @@ const zeroPath = () => Array<bigint>(DEPTH).fill(0n);
 const plainTerms = { min_qty: 0n, display: 0n, peg: 0n, rfq: 0n } as unknown as Value;
 
 const buyer = { secret: 1001n, blinding: 11n, changeBlinding: 12n, amount: 1000n * U, asset: TQ };
-const sellerA = { secret: 2002n, blinding: 21n, changeBlinding: 22n, amount: 5n * 10n ** 18n, asset: TSLA };
-const sellerB = { secret: 3003n, blinding: 31n, changeBlinding: 32n, amount: 2n * 10n ** 18n, asset: TSLA };
+const sellerA = { secret: 2002n, blinding: 21n, changeBlinding: 22n, amount: 5n * 10n ** 18n, asset: UETH };
+const sellerB = { secret: 3003n, blinding: 31n, changeBlinding: 32n, amount: 2n * 10n ** 18n, asset: UETH };
 const label = (i: number) => depositLabel(CHAIN_ID, POOL, DEPOSITOR, BigInt(i)); // deposits 0, 1, 2 in that order
 const opening = (secret: bigint, o: Pick<OrderOpening, "salt" | "buy" | "qty" | "lock" | "roll" | "rollsLeft" | "label" | "hasLimit" | "limitUsd">): OrderOpening => ({
   owner: ownerPub(secret), viewPub: "0x", terms: PLAIN, ...o,
@@ -63,13 +63,13 @@ const place = (name: string, w: typeof buyer, index: number, o: OrderOpening) =>
   const unit = o.buy ? 1n : UNIT;
   const change = note(o.owner, w.asset, w.amount - o.lock * unit, w.changeBlinding, o.label);
   const spent = nullifier(w.secret, leaves[index]!, BigInt(index));
-  const commitment = commitmentOf(TSLA, o);
+  const commitment = commitmentOf(UETH, o);
   prove("order_validity", name, {
     secret: w.secret, label: o.label, blinding: w.blinding, note_amount: w.amount, leaf_index: BigInt(index), path: pathOf(leaves, index),
     change_blinding: w.changeBlinding, fee_label: 0n, fee_note_amount: 0n, fee_blinding: 0n, fee_index: 0n, fee_path: zeroPath(),
     fee_change_blinding: 0n, buy: o.buy, qty: o.qty, has_limit: o.hasLimit, limit_usd: o.limitUsd, roll: o.roll,
     rolls_left: BigInt(o.rollsLeft), lock: o.lock, salt: o.salt, root: root1, spent, fee_spent: 0n, change, fee_change: 0n,
-    asset: TSLA, unit: UNIT, quote_token: TQ, quote_unit: 1n, commitment, fee: 0n, context: placementContext(AUCTION, ZeroAddress, 0n),
+    asset: UETH, unit: UNIT, quote_token: TQ, quote_unit: 1n, commitment, fee: 0n, context: placementContext(AUCTION, ZeroAddress, 0n),
     terms: plainTerms, asp_index: 0n, asp_path: zeroPath(), fee_asp_index: 0n, fee_asp_path: zeroPath(), asp_root: 0n,
     min_lock: [MIN_LOCK_ASSET, MIN_LOCK_QUOTE],
   });
@@ -78,7 +78,7 @@ const place = (name: string, w: typeof buyer, index: number, o: OrderOpening) =>
 const placements = [place("flow_order_0", buyer, 0, buy), place("flow_order_1", sellerA, 1, sellA), place("flow_order_2", sellerB, 2, sellB)];
 
 // 3. settlement, exactly as the operator builds it
-const pinned: PinnedAuction = { asset: TSLA, unit: UNIT, quote: TQ, quoteUnit: 1n, refUsd: 250n * U, capBps: 500n, quoteUsd: U, feeBps: 5n, feeOwner: FEE_OWNER };
+const pinned: PinnedAuction = { asset: UETH, unit: UNIT, quote: TQ, quoteUnit: 1n, refUsd: 250n * U, capBps: 500n, quoteUsd: U, feeBps: 5n, feeOwner: FEE_OWNER };
 const s = settleAuction(pinned, [buy, sellA, sellB], 777n);
 const { orders, ...scalars } = s.inputs;
 const t0 = Date.now();
@@ -140,10 +140,10 @@ prove("transact", "flow_ragequit", {
 const rolled = s.results[1]!.rolled!;
 const rolledCommitment = s.results[1]!.residual;
 const cancelSpent = orderNullifier(sellerA.secret, rolledCommitment);
-const cancelRefund = note(rolled.owner, TSLA, rolled.lock * UNIT, blind(rolled.salt, 3n), rolled.label);
+const cancelRefund = note(rolled.owner, UETH, rolled.lock * UNIT, blind(rolled.salt, 3n), rolled.label);
 prove("reclaim", "flow_cancel", {
   secret: sellerA.secret, label: rolled.label, buy: false, qty: rolled.qty, has_limit: rolled.hasLimit, limit_usd: rolled.limitUsd,
-  roll: rolled.roll, rolls_left: BigInt(rolled.rollsLeft), lock: rolled.lock, salt: rolled.salt, asset: TSLA, unit: UNIT,
+  roll: rolled.roll, rolls_left: BigInt(rolled.rollsLeft), lock: rolled.lock, salt: rolled.salt, asset: UETH, unit: UNIT,
   quote_token: TQ, quote_unit: 1n, commitment: rolledCommitment, spent: cancelSpent, refund: cancelRefund, terms: plainTerms,
 });
 

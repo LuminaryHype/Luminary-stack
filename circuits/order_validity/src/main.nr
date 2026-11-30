@@ -105,7 +105,7 @@ fn main(
     let _ = context;
 }
 
-global TSLA: Field = 0xc9f9;
+global UETH: Field = 0xc9f9;
 global TQ: Field = 0x7e;
 global UNIT: u128 = 1000000000000;
 global QUNIT: u128 = 1;
@@ -129,7 +129,7 @@ fn tree(asset: Field, amount: u128, fee_amount: u128) -> (Field, [Field; DEPTH],
     (root, path, fee_path, mine, fee_note)
 }
 
-/// Places a buy (TQ note) or a sell (TSLA note), relayed with `fee` wei from the fee note when fee > 0.
+/// Places a buy (TQ note) or a sell (UETH note), relayed with `fee` wei from the fee note when fee > 0.
 fn place_with(buy: bool, note_asset: Field, note_amount: u128, lock: u128, qty: u128, fee: u128, fee_note_amount: u128, terms: OrderTerms) {
     let (root, path, fee_path, mine, fee_note) = tree(note_asset, note_amount, fee_note_amount);
     let owner = owner_pub(42);
@@ -141,10 +141,10 @@ fn place_with(buy: bool, note_asset: Field, note_amount: u128, lock: u128, qty: 
     } else {
         (nullifier(42, fee_note, 1), note(owner, 0, if fee_note_amount >= fee { fee_note_amount - fee } else { 0 }, 6, FL))
     };
-    let commitment = order(owner, TSLA, buy, qty, true, 250000000, true, 11, lock, 99, L, terms);
+    let commitment = order(owner, UETH, buy, qty, true, 250000000, true, 11, lock, 99, L, terms);
     main(
         42, L, 77, note_amount, 0, path, 5, FL, fee_note_amount, 88, 1, fee_path, 6, buy, qty, true, 250000000, true, 11, lock,
-        99, root, nullifier(42, mine, 0), fee_spent, change, fee_change, TSLA, UNIT, TQ, QUNIT, commitment, fee, 123, terms, 0, [0; DEPTH], 0, [0; DEPTH], 0,
+        99, root, nullifier(42, mine, 0), fee_spent, change, fee_change, UETH, UNIT, TQ, QUNIT, commitment, fee, 123, terms, 0, [0; DEPTH], 0, [0; DEPTH], 0,
         [0, 0],
     );
 }
@@ -155,12 +155,12 @@ fn place(buy: bool, note_asset: Field, note_amount: u128, lock: u128, qty: u128,
 
 #[test]
 fn places_a_self_submitted_buy_from_a_quote_note() {
-    place(true, TQ, 1000000000, 800000000, 3000000, 0, 0); // 3 TSLA, $800 of TQ locked
+    place(true, TQ, 1000000000, 800000000, 3000000, 0, 0); // 3 UETH, $800 of TQ locked
 }
 
 #[test]
 fn places_a_relayed_sell_paying_the_fee_from_an_eth_note() {
-    place(false, TSLA, 5000000000000000000, 2000000, 2000000, 400000000000000, 1000000000000000);
+    place(false, UETH, 5000000000000000000, 2000000, 2000000, 400000000000000, 1000000000000000);
 }
 
 #[test]
@@ -185,12 +185,12 @@ fn cannot_lock_more_than_the_note() {
 
 #[test(should_fail)]
 fn cannot_pay_more_fee_than_the_fee_note() {
-    place(false, TSLA, 5000000000000000000, 2000000, 2000000, 1000000000000001, 1000000000000000);
+    place(false, UETH, 5000000000000000000, 2000000, 2000000, 1000000000000001, 1000000000000000);
 }
 
 #[test(should_fail)]
 fn quantity_is_bounded() {
-    place(false, TSLA, 0xffffffffffffffffffffffffffffffff, MAX_QTY, MAX_QTY, 0, 0);
+    place(false, UETH, 0xffffffffffffffffffffffffffffffff, MAX_QTY, MAX_QTY, 0, 0);
 }
 
 #[test(should_fail)]
@@ -203,10 +203,10 @@ fn a_self_submitted_order_has_no_fee_note() {
     let (root, path, _, mine, fee_note) = tree(TQ, 1000000000, 1000000000000000);
     let owner = owner_pub(42);
     let change = note(owner, TQ, 200000000, 5, L);
-    let commitment = order(owner, TSLA, true, 3000000, true, 250000000, true, 11, 800000000, 99, L, PLAIN);
+    let commitment = order(owner, UETH, true, 3000000, true, 250000000, true, 11, 800000000, 99, L, PLAIN);
     main(
         42, L, 77, 1000000000, 0, path, 5, FL, 0, 0, 0, [0; DEPTH], 0, true, 3000000, true, 250000000, true, 11, 800000000, 99,
-        root, nullifier(42, mine, 0), nullifier(42, fee_note, 1), change, 0, TSLA, UNIT, TQ, QUNIT, commitment, 0, 123, PLAIN, 0, [0; DEPTH], 0, [0; DEPTH], 0,
+        root, nullifier(42, mine, 0), nullifier(42, fee_note, 1), change, 0, UETH, UNIT, TQ, QUNIT, commitment, 0, 123, PLAIN, 0, [0; DEPTH], 0, [0; DEPTH], 0,
         [0, 0],
     );
 }
@@ -216,10 +216,10 @@ fn the_order_keeps_the_notes_label() {
     let (root, path, _, mine, _) = tree(TQ, 1000000000, 0);
     let owner = owner_pub(42);
     let change = note(owner, TQ, 200000000, 5, L);
-    let commitment = order(owner, TSLA, true, 3000000, true, 250000000, true, 11, 800000000, 99, 9999, PLAIN);
+    let commitment = order(owner, UETH, true, 3000000, true, 250000000, true, 11, 800000000, 99, 9999, PLAIN);
     main(
         42, L, 77, 1000000000, 0, path, 5, FL, 0, 0, 0, [0; DEPTH], 0, true, 3000000, true, 250000000, true, 11, 800000000, 99,
-        root, nullifier(42, mine, 0), 0, change, 0, TSLA, UNIT, TQ, QUNIT, commitment, 0, 123, PLAIN, 0, [0; DEPTH], 0, [0; DEPTH], 0,
+        root, nullifier(42, mine, 0), 0, change, 0, UETH, UNIT, TQ, QUNIT, commitment, 0, 123, PLAIN, 0, [0; DEPTH], 0, [0; DEPTH], 0,
         [0, 0],
     );
 }
@@ -244,14 +244,14 @@ fn asp_set(label: Field, fee_label: Field) -> (Field, [Field; DEPTH], [Field; DE
 
 /// A relayed sell proving both labels against `asp_root`, with the market minimums `min_lock`.
 fn place_screened(asp_root: Field, path: [Field; DEPTH], fee_path: [Field; DEPTH], min_lock: [u128; 2]) {
-    let (root, note_path, note_fee_path, mine, fee_note) = tree(TSLA, 5000000000000000000, 1000000000000000);
+    let (root, note_path, note_fee_path, mine, fee_note) = tree(UETH, 5000000000000000000, 1000000000000000);
     let owner = owner_pub(42);
-    let change = note(owner, TSLA, 3000000000000000000, 5, L);
+    let change = note(owner, UETH, 3000000000000000000, 5, L);
     let fee_change = note(owner, 0, 600000000000000, 6, FL);
-    let commitment = order(owner, TSLA, false, 2000000, true, 250000000, true, 11, 2000000, 99, L, PLAIN);
+    let commitment = order(owner, UETH, false, 2000000, true, 250000000, true, 11, 2000000, 99, L, PLAIN);
     main(
         42, L, 77, 5000000000000000000, 0, note_path, 5, FL, 1000000000000000, 88, 1, note_fee_path, 6, false, 2000000, true,
-        250000000, true, 11, 2000000, 99, root, nullifier(42, mine, 0), nullifier(42, fee_note, 1), change, fee_change, TSLA,
+        250000000, true, 11, 2000000, 99, root, nullifier(42, mine, 0), nullifier(42, fee_note, 1), change, fee_change, UETH,
         UNIT, TQ, QUNIT, commitment, 400000000000000, 123, PLAIN, 1, path, 2, fee_path, asp_root, min_lock,
     );
 }

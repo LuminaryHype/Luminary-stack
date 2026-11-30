@@ -26,7 +26,7 @@ interface IDecimals {
 ///   forge script script/PostDeployCheck.s.sol --rpc-url hyperevm --sig "runRelay()"   (the HyperEVM side)
 /// Reads deployments/<chainId>.json (written by Deploy.s.sol). Every failed check is logged; any failure reverts.
 ///   1. bytecode: every contract, verifier (and each verifier's linked libraries) and the timelock match this build
-///      (immutable values and library addresses masked; the libraries are checked at the addresses linked in)
+///      (immutable values, library addresses and the compiler's metadata tail masked; the libraries are checked at the addresses linked in)
 ///   2. ownership: the pool and the gate are owned by the timelock, with no pending transfer; the timelock waits
 ///      48 hours, the Safe is its only proposer, canceller and executor, the deployer holds no role; the Safe is the
 ///      official SafeL2 with the manifest's signers and a threshold of 2
@@ -260,6 +260,7 @@ contract PostDeployCheck is Script {
             for (uint256 k = 1; k <= 20; k++) placeholder = placeholder && local[k] == 0;
             if (placeholder) for (uint256 k = 1; k <= 20; k++) live[k] = 0;
         }
+        _maskMetadata(live, local);
         _mask(art, ".deployedBytecode.immutableReferences", live, local);
         string[] memory files = _keys(art, ".deployedBytecode.linkReferences");
         for (uint256 i; i < files.length; i++) {
@@ -268,6 +269,19 @@ contract PostDeployCheck is Script {
             _mask(art, path, live, local);
         }
         _check(keccak256(live) == keccak256(local), string.concat(file, ": bytecode differs from this build"), a);
+    }
+
+    /// Zeroes, in both codes, the compiler's metadata tail (CBOR; its length is the last two bytes). It hashes the source
+    /// text, comments included, so a comment edit after a deploy changes it: only the executable code is compared.
+    function _maskMetadata(bytes memory live, bytes memory local) internal pure {
+        uint256 n = local.length;
+        if (n < 2) return;
+        uint256 len = (uint256(uint8(local[n - 2])) << 8) | uint8(local[n - 1]);
+        if (len + 2 > n) return;
+        for (uint256 k = n - len - 2; k < n; k++) {
+            live[k] = 0;
+            local[k] = 0;
+        }
     }
 
     /// Each library linked into `live` (read from its first link position) has this build's code. Libraries link nothing.
