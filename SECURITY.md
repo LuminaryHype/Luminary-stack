@@ -165,10 +165,16 @@ These are known, documented and accepted at launch. Each names what would change
     Chainlink feeds return and the bridge proves the message came from it (the mirror accepts only the relay's
     aliased address), so nobody can make the mirror hold a price Chainlink did not publish. The sequencer could delay
     or reorder tickets: the mirror keeps only newer rounds, and the pool's 25-hour staleness limit counts Chainlink's
-    own `updatedAt`, so a delay voids auctions rather than misprices them. The operator runs the relay
-    (`src/server/luminary/prices.ts`) but cannot set a price; anyone can call `relay()` or redeem a ticket. Until the
-    first round lands the mirrored feeds revert and every auction voids. Changes if Chainlink publishes feeds on
-    Elysium itself.
+    own `updatedAt`, so a round older than 25 hours voids the auction. A younger round is accepted even when Chainlink
+    has moved since: the mirror can lag Chainlink by one or more rounds (each round is a 0.5% move or the 24-hour
+    heartbeat), and an auction pinned in that window is priced from the older round. Calendar auctions stay inside
+    their ±5% band around it; an RFQ block has no band, only the parties' limits. The operator keeps the window small
+    (`src/server/luminary/prices.ts`): it relays whenever Chainlink is ahead and any auction calls within 15 minutes,
+    and it holds its own pins for up to 10 minutes while a feed of the auction still lags. `pin` is permissionless,
+    so someone else can still pin first: **RFQ parties should always set a limit price.** The operator runs the relay
+    but cannot set a price; anyone can call `relay()` or redeem a ticket. Until the first round lands the mirrored
+    feeds revert and every auction voids. Changes if Chainlink publishes feeds on Elysium itself, or with a redeploy
+    whose mirror records when each round arrived and whose pin voids on a late one.
 
 Closed with the 2026-10-19 mainnet deploy (on the retired previous chain): the hot-EOA owner that also priced the
 market (now a 48-hour timelock under the Safe, and Chainlink prices) and the note tree's 2^20-leaf limit (trees now

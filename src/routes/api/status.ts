@@ -5,7 +5,8 @@ import { rpc } from "@/server/luminary/db";
 import { handle, ok } from "@/server/luminary/http";
 import { operator } from "@/server/luminary/pool/contract";
 
-// Worker health: each cron step's last run and stall streak, and the operator wallet's gas balance.
+// Worker health: each cron step's last run and stall streak, the operator wallet's gas balance, and the build's source
+// commit (each public mirror commit names the source commit it was published from).
 export const Route = createFileRoute("/api/status")({
   server: {
     handlers: {
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/api/status")({
                   ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrub(x, inError || k === "error" || k === "errors")]))
                   : v;
           const redacted = scrub(cron, false);
-          return ok({ cron: redacted, operator: { address: operator().address, hype: formatEther(wei), hyperEvmHype: formatEther(relayWei) } });
+          return ok({ build: { commit: process.env.VERCEL_GIT_COMMIT_SHA ?? null }, cron: redacted, operator: { address: operator().address, hype: formatEther(wei), hyperEvmHype: formatEther(relayWei) } });
         }),
     },
   },

@@ -224,14 +224,14 @@ cd circuits && nargo test --workspace
 | Check | Result |
 | --- | --- |
 | Contract tests (Foundry) | 94 tests: 89 local, plus 5 fork tests that run against mainnet when `FORK_RPC_URL` (Elysium) and `RELAY_FORK_RPC_URL` (HyperEVM) are set |
-| Live deployment | `script/PostDeployCheck.s.sol`, read-only against Elysium (bytecode, owners, wiring, markets, feeds, fees); no dated readback of the Elysium deployment is published yet |
+| Live deployment | `script/PostDeployCheck.s.sol`, read-only against Elysium (bytecode, owners, wiring, markets, feeds, fees); dated readback in [`contracts/deployments/99901-readback.txt`](contracts/deployments/99901-readback.txt), deploy tag `elysium-v1` |
 | Stateful invariants | 4 invariants × 128,000 calls: conservation, single spend, slot consistency |
 | Contract line coverage | 98.6% (97.8% of functions), local tests |
 | Mutation testing (Gambit) | 90.4% of 893 mutants killed (pool, desk, gate, registries; `PriceFeeds.sol` not yet included) |
 | Symbolic checks (Halmos) | 7 properties proven for every input |
 | Circuit tests (nargo) | 53 tests, including failure cases for every constraint |
 | End-to-end (local chain) | 21 app tests: deposits, sealed orders, settlement, RFQ, withdrawals, ragequit, screening, committee, alerts |
-| Off-chain line coverage | 95.6% of the SDK, workers and API |
+| Off-chain line coverage | 95.2% of the SDK, workers and API |
 
 Every push runs the full suite in CI, together with Slither, Semgrep and a gitleaks secret scan; every Action is
 pinned to a commit.

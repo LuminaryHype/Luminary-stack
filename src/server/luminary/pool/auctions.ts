@@ -18,6 +18,7 @@ import { ORDERS, hex, ready } from "@/shielded/protocol";
 import { prove } from "@/shielded/prove";
 import { commitmentOf, feeBlindingOf, openingFromJson, openingToJson, settleAuction, settleRfq, type OrderOpening, type PinnedAuction, type SettledOrder } from "@/shielded/settle";
 import { planAuctions } from "../calendar";
+import { holdPin, laggingFeeds } from "../prices";
 import { provider } from "../chain";
 import { rpc } from "../db";
 import { env } from "../env";
@@ -95,13 +96,24 @@ export async function pinAuctions() {
   const due = open.filter((a) => !a.pinned && a.callTime <= now);
   if (due.length === 0) return { idle: true };
   const [c, busy] = [pool(), await inFlightKeys()];
+  // a feed whose newer Chainlink round is still crossing from HyperEVM: pinning now would price the auction from the
+  // round being replaced, so wait (up to PIN_HOLD_SEC) for the relay's ticket. Unknown lag (relay RPC down): pin.
+  const lagging = await laggingFeeds().catch(() => new Set<string>());
   const sent: string[] = [];
+  const held: number[] = [];
   const errors: string[] = [];
   for (const a of due) {
     if (busy.has(`pin:${a.id}`)) continue;
     try {
       const s = await c.getFunction("auctions")(a.id);
       if (s.callBlock !== 0n || s.voided || s.settled) continue; // the indexer has not caught up
+      if (lagging.size > 0) {
+        const feeds = await Promise.all([s.asset, s.quote].map(async (t: string) => ((await c.getFunction("markets")(t)) as { feed: string }).feed));
+        if (holdPin(feeds, lagging, a.callTime, now)) {
+          held.push(a.id);
+          continue;
+        }
+      }
       const tx = await sendPool("pin", [a.id], `pin:${a.id}`);
       if (!tx) break;
       sent.push(tx);
@@ -110,7 +122,7 @@ export async function pinAuctions() {
       errors.push(`${a.id}: ${String((e as Error)?.message ?? e).slice(0, 80)}`);
     }
   }
-  return { due: due.length, sent: sent.length, ...(errors.length ? { error: errors.join("; ") } : {}) };
+  return { due: due.length, sent: sent.length, ...(held.length ? { waiting: `price ticket for auction ${held.join(", ")}` } : {}), ...(errors.length ? { error: errors.join("; ") } : {}) };
 }
 
 async function settleOne(a: OpenAuction) {

@@ -1,0 +1,40 @@
+Live readback of the Elysium mainnet deployment (chain 99901) and its HyperEVM price relay (chain 999), read-only.
+Date (UTC):   2026-11-30T21:27:19Z
+Blocks:       Elysium 13992471, HyperEVM 52680586
+Deploy:       tag elysium-v1 (public commit 7d7e3cabf3baa259c33d882786af25fd1914925e); every runtime below matches a build
+              of that commit by CBOR metadata hash and length
+Toolchain:    forge Version: 1.5.1-stable
+RPC:          https://rpc.elysium.kinetiq.xyz and https://rpc.hyperliquid.xyz/evm (public)
+Reproduce:    cd contracts && forge build && forge script script/PostDeployCheck.s.sol --rpc-url https://rpc.elysium.kinetiq.xyz
+              forge script script/PostDeployCheck.s.sol --sig "runRelay()" --rpc-url https://rpc.hyperliquid.xyz/evm
+              FORK_RPC_URL=https://rpc.elysium.kinetiq.xyz RELAY_FORK_RPC_URL=https://rpc.hyperliquid.xyz/evm forge test --match-contract ForkTest
+
+== metadata hashes vs the elysium-v1 build ==
+MATCH  AuctionPool
+MATCH  RfqDesk
+MATCH  ScreeningGate
+MATCH  PrintRegistry
+MATCH  DisclosureRegistry
+MATCH  TimelockController
+MATCH  PriceMirror
+MATCH  MirroredFeed
+MATCH  PriceRelay (HyperEVM)
+
+== forge script script/PostDeployCheck.s.sol ==
+Script ran successfully.
+== Logs ==
+  post-deploy check PASSED on chain 99901
+
+== forge script script/PostDeployCheck.s.sol --sig "runRelay()" ==
+Script ran successfully.
+== Logs ==
+  relay check PASSED on chain 999
+
+== forge test --match-contract ForkTest ==
+[PASS] test_an_auction_of_a_live_token_pins_at_the_mirrored_price() (gas: 8092735)
+[PASS] test_the_deploy_script_passes_the_post_deploy_check_on_elysium() (gas: 199110809)
+[PASS] test_the_live_feed_answers_through_the_interface() (gas: 103677)
+[PASS] test_the_live_tokens_have_the_market_decimals() (gas: 69177)
+[PASS] test_the_relay_opens_a_ticket_on_hyperevm() (gas: 974477)
+Suite result: ok. 5 passed; 0 failed; 0 skipped; finished in 16.76s (50.39s CPU time)
+Ran 1 test suite in 16.76s (16.76s CPU time): 5 tests passed, 0 failed, 0 skipped (5 total tests)

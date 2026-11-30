@@ -1,8 +1,9 @@
 // Keeps Elysium's PriceMirror current where it matters (contracts/src/PriceFeeds.sol): the pool reads a price only when it
-// pins an auction. Every tick, before pinning, when an auction holding orders calls within RELAY_AHEAD_SEC (or the
-// mirror's oldest round is older than KEEP_ALIVE_SEC) and a Chainlink feed on HyperEVM holds a round newer than the
-// one mirrored on Elysium, the operator calls PriceRelay.relay() on HyperEVM, which carries every feed's latest round
-// to Elysium in one retryable ticket. Anyone can relay; the operator does it so no pin waits on someone else. Unused
+// pins an auction. Every tick, before pinning, when an auction (calendar or RFQ, with or without orders yet) calls within
+// RELAY_AHEAD_SEC (or the mirror's oldest round is older than KEEP_ALIVE_SEC) and a Chainlink feed on HyperEVM holds a
+// round newer than the one mirrored on Elysium, the operator calls PriceRelay.relay() on HyperEVM, which carries every
+// feed's latest round to Elysium in one retryable ticket. The pin step holds an auction while its feeds lag Chainlink
+// (holdPin), so the operator never pins a round the mirror is about to replace. Anyone can relay; the operator does it so no pin waits on someone else. Unused
 // ticket fees are refunded to the operator on Elysium. The dashboard's marks read Chainlink on HyperEVM directly (nav.ts).
 import { Contract, Interface } from "ethers";
 import { provider, relayProvider } from "./chain";
@@ -24,6 +25,7 @@ const IN_FLIGHT_SEC = 120; // a ticket sent this recently is still landing: do n
 const STATE = "price_relay";
 const RELAY_AHEAD_SEC = 15 * 60; // relay this long before a call, so the ticket lands before the pin
 const KEEP_ALIVE_SEC = 20 * 3_600; // and at least this often, inside the pool's 25-hour staleness limit
+export const PIN_HOLD_SEC = 10 * 60; // the longest the operator waits past a call for a lagging feed's ticket to land
 
 /** updatedAt of a feed's latest round, or 0 when it has none (a mirrored feed before its first ticket). */
 async function updatedAt(address: string, on: ReturnType<typeof provider>): Promise<number> {
@@ -35,17 +37,36 @@ async function updatedAt(address: string, on: ReturnType<typeof provider>): Prom
   }
 }
 
-/** Relays when a call holding orders is near (or the mirror is getting old) and Chainlink is ahead of the mirror. */
-export async function relayPrices() {
+/** updatedAt of each relayed feed on HyperEVM and of its mirror on Elysium, with the mirrored feeds' addresses. */
+async function rounds() {
   const d = deployment();
-  const now = Math.floor(Date.now() / 1000);
-  const open = await rpc<OpenAuction[]>("lum_pool_open_auctions", {});
-  const callSoon = open.some((a) => !a.pinned && a.orders.length > 0 && a.callTime <= now + RELAY_AHEAD_SEC);
   const [source, mirrored] = await Promise.all([
     new Contract(d.PriceRelay, RELAY_ABI, relayProvider()).getFunction("feeds")() as Promise<string[]>,
     new Contract(d.PriceMirror, MIRROR_ABI, provider()).getFunction("feeds")() as Promise<string[]>,
   ]);
   const [chainlink, mirror] = await Promise.all([Promise.all(source.map((f) => updatedAt(f, relayProvider()))), Promise.all(mirrored.map((f) => updatedAt(f, provider())))]);
+  return { chainlink, mirror, mirrored };
+}
+
+/** The mirrored feeds (lowercase addresses, as AuctionPool.markets lists them) whose Chainlink round is newer. */
+export async function laggingFeeds(): Promise<Set<string>> {
+  const { chainlink, mirror, mirrored } = await rounds();
+  return new Set(mirrored.filter((_, i) => (chainlink[i] ?? 0) > (mirror[i] ?? 0)).map((f) => f.toLowerCase()));
+}
+
+/** Whether the operator should wait before pinning: one of the auction's feeds lags Chainlink, inside PIN_HOLD_SEC. */
+export function holdPin(feeds: string[], lagging: Set<string>, callTime: number, now: number): boolean {
+  return now < callTime + PIN_HOLD_SEC && feeds.some((f) => lagging.has(f.toLowerCase()));
+}
+
+/** Relays when a call is near (or the mirror is getting old) and Chainlink is ahead of the mirror. */
+export async function relayPrices() {
+  const d = deployment();
+  const now = Math.floor(Date.now() / 1000);
+  const open = await rpc<OpenAuction[]>("lum_pool_open_auctions", {});
+  // every unpinned auction counts, orders or not: orders can arrive in the last tick before the call
+  const callSoon = open.some((a) => !a.pinned && a.callTime <= now + RELAY_AHEAD_SEC);
+  const { chainlink, mirror } = await rounds();
   const behind = chainlink.filter((at, i) => at > (mirror[i] ?? 0)).length;
   const aging = mirror.some((at) => now - at > KEEP_ALIVE_SEC);
   if (behind === 0 || !(callSoon || aging)) return { idle: true };

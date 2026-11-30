@@ -8,6 +8,9 @@
   "ScreeningGate": "0x354153a447b978b38c3a01E2503ad99e2796bdc5",
   "chainId": 99901,
   "deployBlock": 13651992,
+  "deployCommit": "7d7e3cabf3baa259c33d882786af25fd1914925e",
+  "deployTag": "elysium-v1",
+  "compiler": "solc 0.8.28, optimizer 200 runs, via-IR off, evm cancun, bytecode_hash ipfs (contracts/foundry.toml)",
   "deployer": "0xC84663FC26b3fc6B5fE6a0aC5Ab92Fd71a761d09",
   "feeOwner": "0x0105841814ba825ae4c8a9ccf0d4842a809065546a142782ddeb054a0bba4da6",
   "feeds": {
