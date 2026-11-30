@@ -13,4 +13,6 @@ assert.equal(holdPin([USDC, BTC], lagging, call, call + PIN_HOLD_SEC - 1), true)
 assert.equal(holdPin([BTC, USDC], lagging, call, call + PIN_HOLD_SEC), false); // the hold has a limit
 assert.equal(holdPin([USDC], lagging, call, call), false); // feeds that are current: pin
 assert.equal(holdPin([BTC, USDC], new Set(), call, call), false); // nothing lags: pin
+assert.equal(holdPin([USDC], null, call, call), true); // lag unknown (an RPC down): hold
+assert.equal(holdPin([USDC], null, call, call + PIN_HOLD_SEC), false); // and still only up to the limit
 console.log("prices.check: ok");

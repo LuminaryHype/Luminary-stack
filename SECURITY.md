@@ -169,8 +169,9 @@ These are known, documented and accepted at launch. Each names what would change
     has moved since: the mirror can lag Chainlink by one or more rounds (each round is a 0.5% move or the 24-hour
     heartbeat), and an auction pinned in that window is priced from the older round. Calendar auctions stay inside
     their ±5% band around it; an RFQ block has no band, only the parties' limits. The operator keeps the window small
-    (`src/server/luminary/prices.ts`): it relays whenever Chainlink is ahead and any auction calls within 15 minutes,
-    and it holds its own pins for up to 10 minutes while a feed of the auction still lags. `pin` is permissionless,
+    (`src/server/luminary/prices.ts`): it relays whenever Chainlink is ahead and a calendar auction, or an RFQ block
+    holding orders, calls within 15 minutes, and it holds its own pins for up to 10 minutes while a feed of the auction
+    still lags (or while the lag cannot be read). `pin` is permissionless,
     so someone else can still pin first: **RFQ parties should always set a limit price.** The operator runs the relay
     but cannot set a price; anyone can call `relay()` or redeem a ticket. Until the first round lands the mirrored
     feeds revert and every auction voids. Changes if Chainlink publishes feeds on Elysium itself, or with a redeploy

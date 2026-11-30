@@ -25,6 +25,7 @@ const IN_FLIGHT_SEC = 120; // a ticket sent this recently is still landing: do n
 const STATE = "price_relay";
 const RELAY_AHEAD_SEC = 15 * 60; // relay this long before a call, so the ticket lands before the pin
 const KEEP_ALIVE_SEC = 20 * 3_600; // and at least this often, inside the pool's 25-hour staleness limit
+const RFQ_KIND = 4; // AuctionPool.Kind.RFQ
 export const PIN_HOLD_SEC = 10 * 60; // the longest the operator waits past a call for a lagging feed's ticket to land
 
 /** updatedAt of a feed's latest round, or 0 when it has none (a mirrored feed before its first ticket). */
@@ -54,9 +55,10 @@ export async function laggingFeeds(): Promise<Set<string>> {
   return new Set(mirrored.filter((_, i) => (chainlink[i] ?? 0) > (mirror[i] ?? 0)).map((f) => f.toLowerCase()));
 }
 
-/** Whether the operator should wait before pinning: one of the auction's feeds lags Chainlink, inside PIN_HOLD_SEC. */
-export function holdPin(feeds: string[], lagging: Set<string>, callTime: number, now: number): boolean {
-  return now < callTime + PIN_HOLD_SEC && feeds.some((f) => lagging.has(f.toLowerCase()));
+/** Whether the operator should wait before pinning: one of the auction's feeds lags Chainlink (or the lag is unknown,
+ * `lagging` null), inside PIN_HOLD_SEC. After that it pins anyway: the pool still voids a round older than its limit. */
+export function holdPin(feeds: string[], lagging: Set<string> | null, callTime: number, now: number): boolean {
+  return now < callTime + PIN_HOLD_SEC && (lagging === null || feeds.some((f) => lagging.has(f.toLowerCase())));
 }
 
 /** Relays when a call is near (or the mirror is getting old) and Chainlink is ahead of the mirror. */
@@ -64,8 +66,9 @@ export async function relayPrices() {
   const d = deployment();
   const now = Math.floor(Date.now() / 1000);
   const open = await rpc<OpenAuction[]>("lum_pool_open_auctions", {});
-  // every unpinned auction counts, orders or not: orders can arrive in the last tick before the call
-  const callSoon = open.some((a) => !a.pinned && a.callTime <= now + RELAY_AHEAD_SEC);
+  // every unpinned calendar auction counts, orders or not (orders can arrive in the last tick before the call); an RFQ
+  // block only once it holds orders, since anyone can open one for gas alone and must not spend the operator's HYPE
+  const callSoon = open.some((a) => !a.pinned && (a.kind !== RFQ_KIND || a.orders.length > 0) && a.callTime <= now + RELAY_AHEAD_SEC);
   const { chainlink, mirror } = await rounds();
   const behind = chainlink.filter((at, i) => at > (mirror[i] ?? 0)).length;
   const aging = mirror.some((at) => now - at > KEEP_ALIVE_SEC);

@@ -97,8 +97,8 @@ export async function pinAuctions() {
   if (due.length === 0) return { idle: true };
   const [c, busy] = [pool(), await inFlightKeys()];
   // a feed whose newer Chainlink round is still crossing from HyperEVM: pinning now would price the auction from the
-  // round being replaced, so wait (up to PIN_HOLD_SEC) for the relay's ticket. Unknown lag (relay RPC down): pin.
-  const lagging = await laggingFeeds().catch(() => new Set<string>());
+  // round being replaced, so wait (up to PIN_HOLD_SEC) for the relay's ticket. An unknown lag (an RPC down) holds too.
+  const lagging = await laggingFeeds().catch(() => null);
   const sent: string[] = [];
   const held: number[] = [];
   const errors: string[] = [];
@@ -107,7 +107,7 @@ export async function pinAuctions() {
     try {
       const s = await c.getFunction("auctions")(a.id);
       if (s.callBlock !== 0n || s.voided || s.settled) continue; // the indexer has not caught up
-      if (lagging.size > 0) {
+      if (lagging === null || lagging.size > 0) {
         const feeds = await Promise.all([s.asset, s.quote].map(async (t: string) => ((await c.getFunction("markets")(t)) as { feed: string }).feed));
         if (holdPin(feeds, lagging, a.callTime, now)) {
           held.push(a.id);
