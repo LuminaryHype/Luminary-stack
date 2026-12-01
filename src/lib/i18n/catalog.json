@@ -3250,5 +3250,25 @@
   "Each deposit appears here with its screening status.": [
     "每笔存款都会连同其筛查状态显示在这里。",
     "各入金はスクリーニングの状態とともにここに表示されます。"
+  ],
+  "Emergency exit (ragequit)": [
+    "紧急退出（ragequit）",
+    "緊急退出（ragequit）"
+  ],
+  "Emergency exit to my wallet (ragequit)": [
+    "紧急退出到我的钱包（ragequit）",
+    "ウォレットへ緊急退出（ragequit）"
+  ],
+  "Returned to the wallet that deposited it.": [
+    "已退回存入它的钱包。",
+    "入金したウォレットに返却しました。"
+  ],
+  "A ragequit sends value from your own deposits back to this wallet. It needs no screening and no operator, and nothing can pause it.": [
+    "ragequit 会将您自己存款中的资金退回到此钱包。它不需要筛查，也不需要运营方，且任何人都无法暂停。",
+    "ragequit は、あなた自身の入金から生じた資金をこのウォレットへ返します。スクリーニングも運営者も不要で、誰も一時停止できません。"
+  ],
+  "It reveals which of your deposits the value came from, and your wallet pays the gas. For an ordinary withdrawal, choose Withdraw to my wallet instead.": [
+    "它会公开这笔资金来自您的哪一笔存款，并由您的钱包支付 Gas。普通提取请改选“提取到我的钱包”。",
+    "資金がどの入金から来たかが公開され、ガス代はウォレットが支払います。通常の出金には「ウォレットへ出金」を選んでください。"
   ]
 }

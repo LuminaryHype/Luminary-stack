@@ -199,7 +199,8 @@ function Docs() {
             </li>
             <li>
               <strong>Ragequit.</strong> Every deposit can always go back to the address that made it, with no screening, no operator, no owner and
-              no pause able to stop it. It is a public function on the AuctionPool contract. The app does not have a button for it yet.
+              no pause able to stop it. In the app it is Treasury's Emergency exit; it is also a public function on the AuctionPool
+              contract. It reveals which deposit the value came from, and your wallet pays the gas.
             </li>
             <li>
               <strong>Nobody can move your notes.</strong> No role can spend a user's notes or create notes. Every movement needs a proof from the

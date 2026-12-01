@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, ArrowUpRight, BookOpen, CalendarDays, Check, CheckCheck, ChevronRight, Clock3, Coins, Copy, Download, ExternalLink, Handshake,
-  Info, LayoutDashboard, Loader2, LockKeyhole, Moon, Plus, RefreshCw, ScanLine, Search, ShieldCheck, Sunrise, Sunset, Wallet,
+  Info, LayoutDashboard, Loader2, LockKeyhole, LogOut, Moon, Plus, RefreshCw, ScanLine, Search, ShieldCheck, Sunrise, Sunset, Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Brand, ProtocolDialog, Socials } from "@/components/brand";
@@ -43,7 +43,7 @@ const nameOf = (s: string) => assetOf(s)?.name ?? "";
 const letterOf = (s: string) => s.charAt(1);
 type Modal = "wallet" | "funds" | "review" | "feenote" | "proof" | null;
 type Snapshot = ReturnType<ShieldedAccount["view"]>;
-type FundAction = "shield" | "unshield" | "feenote";
+type FundAction = "shield" | "unshield" | "feenote" | "ragequit";
 const errText = (e: unknown) => {
   const x = e as { shortMessage?: string; message?: string; code?: number | string } | null;
   if (x?.code === 4001 || x?.code === "ACTION_REJECTED") return "You rejected the request in your wallet.";
@@ -401,8 +401,9 @@ export default function Dashboard() {
     const ok = await run(async (progress) => {
       if (fundAction === "shield") return account.deposit(fundAsset, amount, progress);
       if (fundAction === "unshield") return account.withdraw(fundAsset, amount, account.wallet, fundAsset !== NATIVE, progress);
+      if (fundAction === "ragequit") return account.ragequit(fundAsset, amount, progress);
       return account.prepareFeeNote(progress);
-    }, fundAction === "shield" ? "Deposited. Your note joins the pool tree within a minute or two." : "Done.");
+    }, fundAction === "shield" ? "Deposited. Your note joins the pool tree within a minute or two." : fundAction === "ragequit" ? "Returned to the wallet that deposited it." : "Done.");
     if (ok) setModal(null);
   }
 
@@ -828,6 +829,7 @@ export default function Dashboard() {
                     <p>{t("Reserved in orders ")}<strong>{connected ? fmtQty(Number(balance(QUOTE.symbol)?.inOrders ?? 0), locale) : "—"} {QUOTE.symbol}</strong></p>
                   </div>
                   <Button variant="outline" disabled={!connected} onClick={() => { setFundAction("unshield"); setFundAsset(QUOTE.symbol); setModal("funds"); }}>{t("Withdraw funds ")}<ArrowUpRight size={15} /></Button>
+                  <button className="exit-link" disabled={!connected} onClick={() => { setFundAction("ragequit"); setFundAsset(QUOTE.symbol); setModal("funds"); }}><LogOut size={14} />{t("Emergency exit (ragequit)")}</button>
                 </section>
                 <section className="treasury-explainer">
                   <Coins size={30} />
@@ -961,15 +963,22 @@ export default function Dashboard() {
                   { value: "shield", label: "Shield into the pool" },
                   { value: "unshield", label: "Withdraw to my wallet" },
                   { value: "feenote", label: "Prepare a relayer fee note (HYPE)" },
+                  { value: "ragequit", label: "Emergency exit to my wallet (ragequit)" },
                 ]} />
               </label>
-              {(fundAction === "shield" || fundAction === "unshield") && (
+              {fundAction !== "feenote" && (
                 <label className="modal-label">{t("Asset")}<Pick value={fundAsset} onChange={setFundAsset} label="Asset" options={BALANCES.map((s) => ({ value: s, label: s }))} /></label>
               )}
               {fundAction !== "feenote" && (
                 <label className="modal-label">{t("Amount")}<Input type="number" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t("Amount")} /></label>
               )}
               {fundAction === "unshield" && fundAsset !== NATIVE && <p className="footnote">{t("Token withdrawals are sent from your wallet; HYPE withdrawals go through the relayer.")}</p>}
+              {fundAction === "ragequit" && (
+                <div className="exit-note">
+                  <p><ShieldCheck size={14} />{t("A ragequit sends value from your own deposits back to this wallet. It needs no screening and no operator, and nothing can pause it.")}</p>
+                  <p>{t("It reveals which of your deposits the value came from, and your wallet pays the gas. For an ordinary withdrawal, choose Withdraw to my wallet instead.")}</p>
+                </div>
+              )}
               <Button className="main-button" disabled={busy || (fundAction !== "feenote" && !(Number(amount) > 0))} onClick={() => void fund()}>{busy ? <Loader2 className="animate-spin" /> : <Plus size={16} />} {t("Continue")}</Button>
             </>
           )}
