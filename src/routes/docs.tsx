@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { CHAIN_ID, CONFIG, DEPLOYMENT, QUOTE, addressUrl } from "@/lib/luminary-config";
+import { CHAIN_ID, CONFIG, DEPLOYMENT, LUMI, QUOTE, addressUrl } from "@/lib/luminary-config";
 
 // User documentation. Every statement here must hold for the live deployment (contracts/deployments/99901.json, tag
 // elysium-v1) and match SECURITY.md; anything not live is labelled as such. Public material only: the public repository
@@ -21,6 +21,7 @@ const SECTIONS = [
   ["prices", "Prices"],
   ["screening", "Screening"],
   ["governance", "Governance and roles"],
+  ["lumi", "LUMI"],
   ["risks", "Known risks"],
   ["contracts", "Contracts"],
   ["verify", "Verify it yourself"],
@@ -313,6 +314,31 @@ function Docs() {
               <strong>Advisory votes:</strong> LUMI holders vote on <a href="/vote">/vote</a> about what the team builds and changes next. Votes are
               signed in the wallet, weighed by LUMI at a snapshot block and public; they advise the team, and the Safe and the timelock still make every
               change.
+            </li>
+          </ul>
+        </Section>
+
+        <Section id="lumi" title="LUMI">
+          <p>
+            LUMI ("Luminaries") is Luminary's token on Elysium, at{" "}
+            <A href={addressUrl(LUMI.address)}>
+              <code>{LUMI.address}</code>
+            </A>
+            . It launched on the Montra launchpad with 1,000,000,000 minted once; 50,467,450 have since been burned to the dead address. The token is a
+            minimal proxy that cannot be upgraded, with no mint, owner, pause or blacklist function. The launch, the contract and every burn are listed
+            with their transactions in <A href={`${REPO}/blob/main/TOKEN.md`}>TOKEN.md</A>.
+          </p>
+          <ul>
+            <li>
+              <strong>What it does today:</strong> <a href="/vote">advisory votes</a> weighed by LUMI at a snapshot block, and settlement alerts
+              offered to wallets holding LUMI (checked in the browser, so a convenience, not a protocol feature).
+            </li>
+            <li>
+              <strong>What it does not do:</strong> it has no role in the protocol's contracts yet. No fees are paid in it or shared with holders, it
+              holding it earns nothing, and orders and exits are the same for everyone.
+            </li>
+            <li>
+              <strong>Planned, not live:</strong> a LUMI bond for members of the threshold committee, once the committee is switched on.
             </li>
           </ul>
         </Section>

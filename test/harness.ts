@@ -158,6 +158,7 @@ export async function startLocal(): Promise<Local> {
     RPC_URL: url,
     RELAY_RPC_URL: url,
     SANCTIONS_RPC_URL: "http://sanctions.local",
+    REQUEST_LIMITS: "off", // the suite relays many calls a minute from one in-process "client"
     DATABASE_URL: "postgres://local:5432/luminary",
     OPERATOR_PRIVATE_KEY: account(0).privateKey,
     SEAL_KEY: seal.privateKey,

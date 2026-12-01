@@ -571,9 +571,9 @@
     "让日历发挥价值。",
     "カレンダーを役立てる。"
   ],
-  "A public calendar and print API already exist; a later stage grows them into a feed for terminals, bots and indices. The product overview also places the LUMI token in a later roadmap stage.": [
-    "公开的竞价日历与成交记录 API 已经上线；后续阶段将其扩展为面向终端、机器人与指数的数据流。产品概述也将 LUMI 代币安排在较后的路线图阶段。",
-    "公開のカレンダー API と取引記録 API はすでに提供しています。後続段階では、端末、ボット、指数向けのデータ配信へ拡張します。製品概要では LUMI トークンも後の段階に位置づけています。"
+  "A public calendar and print API already exist; a later stage grows them into a feed for terminals, bots and indices. LUMI is live on Elysium and carries advisory votes today; any role for it in the protocol’s contracts is still planned.": [
+    "公开的竞价日历与成交记录 API 已经上线；后续阶段将其扩展为面向终端、机器人与指数的数据流。LUMI 已在 Elysium 上线，目前用于咨询性投票；它在协议合约中的任何角色仍在规划中。",
+    "公開のカレンダー API と取引記録 API はすでに提供しています。後続段階では、端末、ボット、指数向けのデータ配信へ拡張します。LUMI は Elysium で稼働中で、現在は助言的な投票に使われています。プロトコルのコントラクトでの役割はまだ計画段階です。"
   ],
   "Grow with real usage.": [
     "随真实使用而成长。",
@@ -3271,9 +3271,9 @@
     "它会公开这笔资金来自您的哪一笔存款，并由您的钱包支付 Gas。普通提取请改选“提取到我的钱包”。",
     "資金がどの入金から来たかが公開され、ガス代はウォレットが支払います。通常の出金には「ウォレットへ出金」を選んでください。"
   ],
-  "LUMI holder perks": [
-    "LUMI 持有者权益",
-    "LUMI ホルダー特典"
+  "Alerts for LUMI holders": [
+    "LUMI 持有者提醒",
+    "LUMI ホルダー向けアラート"
   ],
   "HOLDERS": [
     "持有者",
@@ -3291,17 +3291,17 @@
     "连接钱包以查看其 LUMI 余额。",
     "ウォレットを接続して LUMI 残高を確認してください。"
   ],
-  "Unlocked: this wallet holds LUMI.": [
-    "已解锁：此钱包持有 LUMI。",
-    "解除済み：このウォレットは LUMI を保有しています。"
+  "This wallet holds LUMI: alerts are available.": [
+    "此钱包持有 LUMI：可以使用提醒。",
+    "このウォレットは LUMI を保有しています。アラートを使えます。"
   ],
-  "Hold LUMI in this wallet to unlock holder perks.": [
-    "在此钱包中持有 LUMI 即可解锁持有者权益。",
-    "このウォレットで LUMI を保有すると、ホルダー特典が使えます。"
+  "Alerts are offered to wallets holding LUMI.": [
+    "提醒面向持有 LUMI 的钱包提供。",
+    "アラートは LUMI を保有するウォレットに提供されます。"
   ],
-  "The balance is read in your browser; nothing is sent to our servers. Exits, orders and every protocol function stay the same for everyone.": [
-    "余额在您的浏览器中读取，不会发送到我们的服务器。退出、下单及所有协议功能对每个人都相同。",
-    "残高はブラウザ内で読み取り、当社のサーバーには何も送信しません。退出、注文、すべてのプロトコル機能は全員に同じです。"
+  "The balance is checked in your browser, so this is a convenience, not a protocol feature: nothing is sent to our servers, and exits, orders and every protocol function are the same for everyone.": [
+    "余额在您的浏览器中核对，因此这只是一项便利功能，而非协议功能：不会向我们的服务器发送任何信息，退出、下单及所有协议功能对每个人都相同。",
+    "残高はブラウザ内で確認するため、これは便利機能であり、プロトコルの機能ではありません。当社のサーバーには何も送信されず、退出、注文、すべてのプロトコル機能は全員に同じです。"
   ],
   "Notifications are blocked for this site in your browser settings.": [
     "您的浏览器设置已阻止此网站的通知。",

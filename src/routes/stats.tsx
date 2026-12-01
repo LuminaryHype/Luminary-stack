@@ -2,13 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Interface, JsonRpcProvider, formatUnits, id, type Log } from "ethers";
 import { useEffect, useState } from "react";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { CONFIG, DEPLOYMENT, QUOTE, addressUrl, txUrl } from "@/lib/luminary-config";
+import { CONFIG, DEPLOYMENT, QUOTE, addressUrl, teamWallets, txUrl } from "@/lib/luminary-config";
 
 // Public metrics, read live in the browser from Elysium's public RPC: every number below comes from the eth_getLogs
 // filters printed on the page, so anyone can re-run them against their own node. Nothing is estimated or cached.
 
-// Team wallets (deployment roles plus the team's own test wallets): their activity is shown, but never counted as outside use.
-const TEAM_TEST_WALLETS = ["0x7893f5965c9AF0f7e4CeA7dDb6C39038cc0b4827"];
 const DAYS = 14;
 const CHUNK = 2_000_000; // blocks per eth_getLogs call
 
@@ -74,7 +72,7 @@ function Stats() {
   }, []);
 
   const d = DEPLOYMENT;
-  const team = new Set([d?.operator, d?.deployer, d?.owner, d?.safe, ...(d?.safeSigners ?? []), ...TEAM_TEST_WALLETS].filter(Boolean).map((a) => a!.toLowerCase()));
+  const team = teamWallets(); // deployment roles plus the team's test wallets: shown, never counted as outside use
   const rows = data?.rows ?? [];
   const of = (n: Name) => rows.filter((r) => r.name === n);
   const deposits = of("Deposited");
@@ -82,6 +80,10 @@ function Stats() {
   const outside = depositors.filter((a) => !team.has(a));
   const withdrawals = of("Transacted").filter((r) => BigInt(r.args.released!) > 0n && r.args.to !== "0x0000000000000000000000000000000000000000");
   const prints = of("Printed");
+  const rested = new Set(of("OrderResting").map((r) => r.args.id));
+  const voidedIds = of("AuctionVoided").map((r) => r.args.id!);
+  const voidedEmpty = voidedIds.filter((id) => !rested.has(id)).length;
+  const voidedWithOrders = voidedIds.length - voidedEmpty;
   const today = Math.floor(Date.now() / 86_400_000) * 86_400;
   const days = Array.from({ length: DAYS }, (_, i) => day(today - i * 86_400));
   const count = (list: Row[], dd: string) => list.filter((r) => day(r.ts) === dd).length;
@@ -91,7 +93,9 @@ function Stats() {
     ["Deposits", deposits.length],
     ["Orders placed", of("OrderResting").length],
     ["Auctions settled", of("AuctionSettled").length],
-    ["Auctions voided", of("AuctionVoided").length],
+    // AuctionVoided carries no reason: an auction that never held an order voids at its pin by design (nothing to clear)
+    ["Auctions with no orders (voided by design)", voidedEmpty],
+    ["Auctions voided with orders in them", voidedWithOrders],
     ["Prints", prints.length],
     ["RFQ blocks opened", of("BlockOpened").length],
     ["Withdrawals", withdrawals.length],

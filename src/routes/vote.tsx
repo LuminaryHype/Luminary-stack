@@ -9,7 +9,7 @@ import { type Proposal, voteMessage } from "@/lib/proposals";
 // Advisory LUMI votes: proposals with live tallies from /api/votes, and a vote signed in the browser wallet (no
 // transaction). The weight is the wallet's LUMI at each proposal's snapshot block. Votes and their wallets are public.
 
-type Tallied = Proposal & { open: boolean; tally: { choice: string; weight: string; voters: number }[] };
+type Tallied = Proposal & { open: boolean; tally: { choice: string; weight: string; voters: number; teamWeight: string; teamVoters: number }[] };
 const fmt = (n: number) => n.toLocaleString("en", { maximumFractionDigits: 0 });
 const day = (iso: string) => new Date(iso).toISOString().slice(0, 16).replace("T", " ") + " UTC";
 
@@ -73,7 +73,8 @@ function Vote() {
         </p>
         <p className="docs-note">
           These votes are <strong>advisory</strong>. Every protocol change is still proposed by the Safe and runs only after the 48-hour timelock. Votes,
-          and the wallets that cast them, are public: anyone can download the signed receipts and re-check the tally.
+          and the wallets that cast them, are public: anyone can download the signed receipts and re-check the tally. Weight from the team's own
+          wallets (the list on <a href="/stats">/stats</a>) is shown apart under each choice.
         </p>
         <div className="vote-wallet">
           {wallet ? (
@@ -109,6 +110,7 @@ function Vote() {
                         <span>{o}</span>
                         <span className="muted">
                           {share.toFixed(1)}% · {fmt(Number(t?.weight ?? 0))} LUMI · {t?.voters ?? 0} {t?.voters === 1 ? "wallet" : "wallets"}
+                          {t && t.teamVoters > 0 && ` (incl. ${fmt(Number(t.teamWeight))} LUMI from ${t.teamVoters} team ${t.teamVoters === 1 ? "wallet" : "wallets"})`}
                         </span>
                       </div>
                       <div className="vote-bar">

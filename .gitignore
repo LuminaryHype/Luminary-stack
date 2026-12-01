@@ -52,3 +52,9 @@ circuits/*/Prover.toml
 # audit-grade raw tool output and the solidity-auditor ledger (local)
 .audit-grade/runs/
 .solidity-auditor/
+
+# V2 circuits: build output, prover inputs, the fixture scripts' WSL helpers
+circuits_v2/target
+circuits_v2/*/Prover.toml
+circuits/.prove.sh
+circuits_v2/.prove.sh

@@ -6,8 +6,10 @@ set -euo pipefail
 NARGO_VERSION="1.0.0-beta.22"
 BB_VERSION="5.0.0-nightly.20260522"
 BB=${BB:-$HOME/.bb/bb}
-nargo --version | grep -q "nargo version = $NARGO_VERSION" || { echo "need nargo $NARGO_VERSION (noirup -v $NARGO_VERSION)"; exit 1; }
-"$BB" --version | grep -q "$BB_VERSION" || { echo "need bb $BB_VERSION (bbup -v $BB_VERSION)"; exit 1; }
+nv=$(nargo --version | sed -n 's/^nargo version = //p' | head -1)
+[ "$nv" = "$NARGO_VERSION" ] || { echo "need nargo $NARGO_VERSION, got ${nv:-none} (noirup -v $NARGO_VERSION)"; exit 1; }
+bv=$("$BB" --version | head -1 | tr -d "\r")
+[ "$bv" = "$BB_VERSION" ] || { echo "need bb $BB_VERSION, got ${bv:-none} (bbup -v $BB_VERSION)"; exit 1; }
 OUT=../contracts/src/verifiers
 declare -A NAME=([deposit]=Deposit [tree_update]=TreeUpdate [transact]=Transact [order_validity]=OrderValidity [reclaim]=Reclaim [rfq_cross]=RfqCross [auction_clear]=AuctionClear)
 for c in "${!NAME[@]}"; do

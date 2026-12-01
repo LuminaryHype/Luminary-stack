@@ -167,7 +167,7 @@ export default function Dashboard() {
   const [rfqQty, setRfqQty] = useState("1");
   const [rfqLimit, setRfqLimit] = useState("");
   const [inbox, setInbox] = useState<{ id: number; from: string; intent: RfqIntent; mine?: boolean }[]>([]);
-  // LUMI holder perks: the balance is read in the browser; settlement alerts are browser notifications, nothing leaves it
+  // alerts for LUMI holders: the balance is checked in the browser (a convenience, not a protocol gate); nothing leaves it
   const [lumi, setLumi] = useState<string | null>(null);
   const [alerts, setAlerts] = useState(false);
   const seenOrders = useRef<Map<string, string> | null>(null);
@@ -929,7 +929,7 @@ export default function Dashboard() {
               </section>
               {LUMI && (
                 <section className="panel lumi-panel">
-                  <div className="panel-title"><h2>{t("LUMI holder perks")}</h2><span className="small-label">{t("HOLDERS")}</span></div>
+                  <div className="panel-title"><h2>{t("Alerts for LUMI holders")}</h2><span className="small-label">{t("HOLDERS")}</span></div>
                   <div className="lumi-body">
                     <div className="lumi-balance">
                       <span>{t("LUMI in this wallet")}</span>
@@ -944,8 +944,8 @@ export default function Dashboard() {
                       <Switch checked={alerts && holder} disabled={!connected || !holder} onCheckedChange={(on) => void toggleAlerts(on)} aria-label={t("Settlement alerts")} />
                     </div>
                     <p className="lumi-note">
-                      {!connected ? t("Connect a wallet to check its LUMI balance.") : holder ? t("Unlocked: this wallet holds LUMI.") : t("Hold LUMI in this wallet to unlock holder perks.")}{" "}
-                      {t("The balance is read in your browser; nothing is sent to our servers. Exits, orders and every protocol function stay the same for everyone.")}
+                      {!connected ? t("Connect a wallet to check its LUMI balance.") : holder ? t("This wallet holds LUMI: alerts are available.") : t("Alerts are offered to wallets holding LUMI.")}{" "}
+                      {t("The balance is checked in your browser, so this is a convenience, not a protocol feature: nothing is sent to our servers, and exits, orders and every protocol function are the same for everyone.")}
                     </p>
                   </div>
                 </section>

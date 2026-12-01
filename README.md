@@ -146,6 +146,7 @@ flowchart LR
 | Safe (2-of-3, proposer and guardian) | [`0x6Cc54Bb49D9f26b2968A09F2019021D77381EA97`](https://elysium.kinetiq.xyz/address/0x6Cc54Bb49D9f26b2968A09F2019021D77381EA97) | Safe's own proxy (not this repository's code) |
 | PriceMirror (mirrored Chainlink feeds) | [`0x11FFef5BA283cC80d85a680aB992EfE3cd82D04a`](https://elysium.kinetiq.xyz/address/0x11FFef5BA283cC80d85a680aB992EfE3cd82D04a) | [Sourcify, exact](https://repo.sourcify.dev/99901/0x11FFef5BA283cC80d85a680aB992EfE3cd82D04a) |
 | PriceRelay (on HyperEVM, chain 999) | `0x6C141FB723fDE136D0686B14830Edc9508A2665f` | [Sourcify, exact](https://repo.sourcify.dev/999/0x6C141FB723fDE136D0686B14830Edc9508A2665f) |
+| LUMI token (Montra launch; see [TOKEN.md](TOKEN.md)) | [`0xd564380a0e9752d25e4e8305e796a0a58d0456bf`](https://elysium.kinetiq.xyz/address/0xd564380a0e9752d25e4e8305e796a0a58d0456bf) | minimal proxy, not upgradeable |
 
 The seven UltraHonk proof verifiers, their 14 linked libraries and the five mirrored feeds are exact matches on
 Sourcify too: every address is in [`contracts/deployments/99901.json`](contracts/deployments/99901.json) and the deploy

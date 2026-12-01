@@ -1,4 +1,5 @@
 "use client";
+import {LUMI} from "@/lib/luminary-config";
 import {useTranslation} from "@/components/language-provider";
 import {useState} from 'react';
 import {ArrowUpRight,ArrowDown,ArrowRight,LockKeyhole,Clock3,ScanLine,Sunrise,Sunset,Moon,Plus,Minus} from 'lucide-react';
@@ -10,7 +11,7 @@ import {Brand,Socials,ProtocolDialog} from '@/components/brand';
 import {Accordion,AccordionItem,AccordionTrigger,AccordionContent} from '@/components/ui/accordion';
 // The contract address shown above the hero: VITE_CA in Vercel (a plain, non-secret variable; read at build time, so a
 // change shows after the next deploy). Click copies it.
-const CA=import.meta.env.VITE_CA?.trim()||"TBA";
+const CA=LUMI.address;
 function ContractAddress(){const[copied,setCopied]=useState(false);const done=()=>{setCopied(true);setTimeout(()=>setCopied(false),1500)};const fallback=()=>{const el=document.createElement("textarea");el.value=CA;el.setAttribute("readonly","");el.style.position="fixed";el.style.opacity="0";document.body.appendChild(el);el.select();const ok=document.execCommand("copy");el.remove();if(ok)done()};const copy=()=>navigator.clipboard?navigator.clipboard.writeText(CA).then(done,fallback):fallback();return <button type="button" className="hero-ca" onClick={copy} aria-label={`Contract address ${CA}, click to copy`}>CA : <span>{copied?"Copied":CA}</span></button>}
 export default function Home(){const {t,locale}=useTranslation();const[protocol,setProtocol]=useState(false);return <main className="landing"><MotionSystem/><a className="skip-link" href="#protocol">{t("Skip to content")}</a><SiteHeader/>
 <section className="hero hero-with-dragon"><HeroDragon/><div className="hero-topline"><span><i/>{t(" PRIVATE BY DESIGN")}</span><span>{t("BUILT ON ELYSIUM ↗")}</span></div><span className="hero-coordinate coord-left">{t("ONE PRICE.")}<br/>{t("ONE SHARED MOMENT.")}</span><span className="hero-coordinate coord-right">{t("PROTOCOL / 99901")}<br/>{t("SEALED CALL AUCTIONS")}</span><div className="hero-copy"><ContractAddress/><p className="eyebrow">{t("A NEW RITUAL FOR ONCHAIN MARKETS")}</p><h1 className="calligraphy">{t("Luminary")}</h1><h2>{t("The call auction")}<br/>{t("for crypto.")}</h2><p>{t("Private orders. One clearing price. A public record.")}</p><a className="primary-action" href="/dashboard">{t("Enter the auction ")}<ArrowUpRight size={18}/></a></div><div className="hero-bottom"><a href="#protocol">{t("DISCOVER THE PROTOCOL")}</a><span>{t("SEALED INTENT. SHARED CONVICTION.")}</span><span>{t("01 — 03")}</span></div></section>
