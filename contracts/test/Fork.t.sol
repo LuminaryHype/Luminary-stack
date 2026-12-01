@@ -21,7 +21,12 @@ contract ForkTest is Test {
     function _fork(string memory name, uint256 chainId) internal {
         string memory rpc = vm.envOr(name, string(""));
         if (bytes(rpc).length == 0) vm.skip(true);
-        vm.createSelectFork(rpc);
+        // a few blocks behind the head: public RPCs are load-balanced, and a node that has not seen the newest block yet
+        // answers "invalid block height" for it
+        bytes memory raw = vm.rpc(rpc, "eth_blockNumber", "[]");
+        uint256 head;
+        for (uint256 i; i < raw.length; i++) head = (head << 8) | uint8(raw[i]);
+        vm.createSelectFork(rpc, head - 32);
         if (block.chainid != chainId) vm.skip(true);
     }
 
