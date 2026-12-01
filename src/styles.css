@@ -171,3 +171,4 @@ html:not(:lang(en)) .dashboard-header .header-actions{gap:10px}
 @media(prefers-reduced-motion:reduce){.page-transition{display:none}}
 
 .form-row>label{min-width:0}
+.stats-page h1{font-size:clamp(34px,4.5vw,60px);font-weight:500;letter-spacing:-.04em;margin:24px 0 18px}.stats-page h2{font-size:22px;font-weight:500;margin:56px 0 16px}.stats-page .muted{color:#9cabb5;line-height:1.7;max-width:760px}.stats-page a{color:var(--primary)}.stats-table{width:100%;border-collapse:collapse;font-size:14px;display:block;overflow-x:auto}.stats-table th,.stats-table td{text-align:left;padding:10px 16px 10px 0;border-bottom:1px solid #ffffff17;white-space:nowrap}.stats-table th{font-weight:500;color:#9cabb5}.stats-filter{font-size:12px;background:#ffffff08;border:1px solid #ffffff17;padding:16px;overflow-x:auto;max-width:100%}.stats-page code{font-size:12px;word-break:break-all}

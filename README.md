@@ -159,6 +159,15 @@ feeds, is [`contracts/deployments/99901.json`](contracts/deployments/99901.json)
 verifies, read-only, that the live bytecode is this build and that ownership, roles, markets, price feeds and
 screening are configured as intended; `--sig "runRelay()"` checks the relay side on HyperEVM.
 
+**Live build.** [`/api/status`](https://useluminaries.com/api/status) reports the commit the app was built from, the
+public commit of this repository published from it (`publicCommit`; each mirror commit names its source commit) and
+the contracts' tag. `node scripts/check-health.mjs <sha>` fails when the live app serves another commit or a
+scheduled job reports an error.
+
+**Public metrics.** [useluminaries.com/stats](https://useluminaries.com/stats) counts deposits (team and outside
+wallets apart), orders, settled and voided auctions, prints, RFQ blocks and withdrawals in your browser, straight
+from Elysium's public RPC, and prints the `eth_getLogs` filter it uses so anyone can re-run it.
+
 ## Security model
 
 | | |

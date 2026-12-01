@@ -371,9 +371,9 @@
     "机制 / 隐私融入设计",
     "仕組み / プライバシーを設計の中心に"
   ],
-  "Your order stays private. The outcome becomes public.": [
-    "订单保持私密。\n结果成为公开记录。",
-    "注文は非公開に。\n結果は公開される。"
+  "Your order stays sealed. The outcome becomes public.": [
+    "订单保持密封。\n结果成为公开记录。",
+    "注文は封印されたまま。\n結果は公開される。"
   ],
   "A scheduled, sealed call auction for crypto. One reference-bounded clearing price, settled in USDC.": [
     "面向加密资产的定时密封集合竞价。在参考区间内形成统一清算价，以 USDC 结算。",
@@ -407,9 +407,9 @@
     "结算。然后公开。",
     "決済し、公開する。"
   ],
-  "The specified auction proof checks reference bounds, limits and conservation. The clearing price and crossed volume become public immediately after the call; identities and individual orders remain private.": [
-    "规范中的竞价证明检查参考区间、限价与资产守恒。场次结束后立即公开清算价格与撮合成交量；身份与单笔订单仍保持私密。",
-    "仕様上の証明は参照範囲、指値、資産保存を確認します。終了直後に清算価格と約定数量を公開し、身元と個別注文は非公開のままです。"
+  "The specified auction proof checks reference bounds, limits and conservation. The clearing price and crossed volume become public immediately after the call; individual orders stay hidden from other traders and the public, though until the independent committee is switched on the operator’s clearing key can read them.": [
+    "规范中的竞价证明检查参考区间、限价与资产守恒。场次结束后立即公开清算价格与撮合成交量；单笔订单对其他交易者和公众保持隐藏，但在独立委员会启用之前，运营方的清算密钥可以读取它们。",
+    "仕様上の証明は参照範囲、指値、資産保存を確認します。終了直後に清算価格と約定数量を公開します。個別の注文は他の参加者や一般には見えませんが、独立した委員会が稼働するまでは、運営者のクリアリング鍵で読み取れます。"
   ],
   "The architecture behind the moment.": [
     "这一刻背后的架构。",
@@ -731,9 +731,9 @@
     "公开成交记录，私密订单",
     "取引記録は公開、注文は非公開"
   ],
-  "The clearing price and crossed volume become public. Identities and individual orders remain private. Solvency proofs and view keys support verification.": [
-    "清算价格与撮合成交量公开，身份与单笔订单保持私密。偿付能力证明与查看密钥支持验证。",
-    "清算価格と約定数量は公開され、身元と個別注文は非公開のままです。支払能力証明と閲覧鍵が検証を支えます。"
+  "The clearing price and crossed volume become public. Individual orders stay hidden from other traders and the public; until the independent committee is switched on, the operator’s clearing key can read them. Solvency proofs and view keys support verification.": [
+    "清算价格与撮合成交量公开。单笔订单对其他交易者和公众保持隐藏；在独立委员会启用之前，运营方的清算密钥可以读取它们。偿付能力证明与查看密钥支持验证。",
+    "清算価格と約定数量は公開されます。個別の注文は他の参加者や一般には見えません。独立した委員会が稼働するまでは、運営者のクリアリング鍵で読み取れます。支払能力証明と閲覧鍵が検証を支えます。"
   ],
   "Between the calls": [
     "场次之间",
@@ -751,9 +751,9 @@
     "私密收集",
     "非公開で収集"
   ],
-  "Place a limit order or accept the auction price. Your order stays private while it waits for the call.": [
-    "提交限价订单或接受竞价价格。等待竞价期间，订单保持私密。",
-    "指値を指定するか、オークション価格を受け入れます。実行を待つ間、注文は非公開です。"
+  "Place a limit order or accept the auction price. Your order is sealed while it waits for the call; until the independent committee is switched on, only the operator’s clearing key can open it.": [
+    "提交限价订单或接受竞价价格。等待竞价期间，订单保持密封；在独立委员会启用之前，只有运营方的清算密钥可以打开它。",
+    "指値を指定するか、オークション価格を受け入れます。実行を待つ間、注文は封印されています。独立した委員会が稼働するまでは、運営者のクリアリング鍵だけがそれを開けられます。"
   ],
   "LIMIT OR AUCTION PRICE": [
     "限价或竞价价格",
@@ -787,9 +787,9 @@
     "公开结果",
     "結果を公開"
   ],
-  "The clearing price and crossed volume become public. Individual orders and identities remain private.": [
-    "清算价格与撮合成交量公开，单笔订单与身份仍保持私密。",
-    "清算価格と約定数量は公開されます。個別の注文と身元は非公開のままです。"
+  "The clearing price and crossed volume become public. Individual orders stay hidden from other traders and the public; until the independent committee is switched on, the operator’s clearing key can read them.": [
+    "清算价格与撮合成交量公开。单笔订单对其他交易者和公众保持隐藏；在独立委员会启用之前，运营方的清算密钥可以读取它们。",
+    "清算価格と約定数量は公開されます。個別の注文は他の参加者や一般には見えません。独立した委員会が稼働するまでは、運営者のクリアリング鍵で読み取れます。"
   ],
   "PRICE + VOLUME. NOTHING MORE.": [
     "价格 + 成交量。仅此而已。",
@@ -3186,5 +3186,9 @@
   "UBTC, UETH, USOL and USDC on Elysium are canonical-bridge representations of tokens on HyperEVM, which in turn depend on their own issuers and bridges. Each step adds bridge, issuer, custody and smart-contract risk: a failure or pause anywhere along the way can leave a token unredeemable or worth less than the asset it tracks. WHYPE is wrapped HYPE, the native coin of Elysium.": [
     "Elysium 上的 UBTC、UETH、USOL 与 USDC 是 HyperEVM 上代币经官方跨链桥映射的代表，而这些代币本身又依赖各自的发行方与跨链桥。每一环节都会增加跨链桥、发行方、托管与智能合约风险：任何环节出现故障或暂停，都可能导致代币无法赎回，或价值低于其所跟踪的资产。WHYPE 是 Elysium 原生币 HYPE 的封装版本。",
     "Elysium 上の UBTC、UETH、USOL、USDC は、HyperEVM 上のトークンを正規ブリッジで表したものであり、それらのトークン自体もそれぞれの発行者とブリッジに依存しています。各段階でブリッジ、発行者、保管、スマートコントラクトのリスクが加わり、どこかで障害や停止が起きると、トークンが償還できなくなったり、追跡する資産より価値が下がったりする可能性があります。WHYPE は Elysium のネイティブコインである HYPE をラップしたものです。"
+  ],
+  "Public metrics": [
+    "公开数据",
+    "公開データ"
   ]
 }
