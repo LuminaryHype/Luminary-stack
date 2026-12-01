@@ -264,7 +264,7 @@ tests and verifiers, before any deployment.
 | Sharded calls: up to 256 sealed orders in four 64-order proofs settled at one price, in one transaction | Built and tested with real proofs |
 | HyperCore integration on HyperEVM: reference prices from the read precompiles, a desk that hedges every product through CoreWriter and confirms every fill by reading its position back | Built and tested |
 | Capped Tickets and margin perps: sealed leveraged calls, public liquidation buckets with private sizes, remainder claims, margin changes, funding | Built and tested locally |
-| Square Notes: price-squared notes, funding through a normalization factor, a 2× perp hedge through the same desk; economics simulated on two years of 5-minute prices | Economics built and tested; sealed mint and redeem calls in progress |
+| Square Notes: price-squared notes, funding through a normalization factor, a 2× perp hedge through the same desk; economics simulated on two years of 5-minute prices | Built and tested with real proofs, mint and redeem in sealed calls |
 | Lane between Elysium and HyperEVM, layered swap, outcome markets, LUMI staking tiers, web app and SDK | Planned |
 
 Every V2 milestone ships with Noir circuit tests and Foundry tests; the commits of this repository name each step.
