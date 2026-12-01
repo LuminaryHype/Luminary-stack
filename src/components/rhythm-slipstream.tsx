@@ -4,7 +4,7 @@ import {ArrowLeft,ArrowRight,ArrowUpRight,Pause,Play} from 'lucide-react';
 import {useTranslation} from '@/components/language-provider';
 import {beltPose,nearestSessionOffset,slipstreamConfig as config} from '@/lib/slipstream-motion';
 const sessions=[
- {name:'Open.',meta:'08:00 UTC · THE OPENING CALL',image:'landscape',caption:'Start together. Gather liquidity into the first call of the trading day.'},
+ {name:'Open.',meta:'08:00 UTC · THE OPENING CALL',image:'landscape',caption:'Start together. Gather liquidity into the opening call.'},
  {name:'Close.',meta:'16:00 UTC · THE CLOSING CALL',image:'dragon-waves',caption:'End with clarity. Meet at one clearing price in the afternoon call.'},
  {name:'Midnight.',meta:'00:00 UTC · A GLOBAL CHECKPOINT',image:'dragon-phoenix',caption:'A new day begins at one price. A daily call for a market that never sleeps.'},
 ];

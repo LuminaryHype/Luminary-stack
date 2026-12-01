@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuctionsRouteImport } from './routes/auctions'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as DocsRouteImport } from './routes/docs'
 import { Route as ProtocolRouteImport } from './routes/protocol'
 import { Route as StatsRouteImport } from './routes/stats'
 import { Route as TechnologyRouteImport } from './routes/technology'
@@ -47,6 +48,11 @@ const AuctionsRoute = AuctionsRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsRoute = DocsRouteImport.update({
+  id: '/docs',
+  path: '/docs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProtocolRoute = ProtocolRouteImport.update({
@@ -159,6 +165,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auctions': typeof AuctionsRoute
   '/dashboard': typeof DashboardRoute
+  '/docs': typeof DocsRoute
   '/protocol': typeof ProtocolRoute
   '/stats': typeof StatsRoute
   '/technology': typeof TechnologyRoute
@@ -185,6 +192,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auctions': typeof AuctionsRoute
   '/dashboard': typeof DashboardRoute
+  '/docs': typeof DocsRoute
   '/protocol': typeof ProtocolRoute
   '/stats': typeof StatsRoute
   '/technology': typeof TechnologyRoute
@@ -212,6 +220,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/auctions': typeof AuctionsRoute
   '/dashboard': typeof DashboardRoute
+  '/docs': typeof DocsRoute
   '/protocol': typeof ProtocolRoute
   '/stats': typeof StatsRoute
   '/technology': typeof TechnologyRoute
@@ -240,6 +249,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auctions'
     | '/dashboard'
+    | '/docs'
     | '/protocol'
     | '/stats'
     | '/technology'
@@ -266,6 +276,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auctions'
     | '/dashboard'
+    | '/docs'
     | '/protocol'
     | '/stats'
     | '/technology'
@@ -292,6 +303,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auctions'
     | '/dashboard'
+    | '/docs'
     | '/protocol'
     | '/stats'
     | '/technology'
@@ -319,6 +331,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuctionsRoute: typeof AuctionsRoute
   DashboardRoute: typeof DashboardRoute
+  DocsRoute: typeof DocsRoute
   ProtocolRoute: typeof ProtocolRoute
   StatsRoute: typeof StatsRoute
   TechnologyRoute: typeof TechnologyRoute
@@ -363,6 +376,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs': {
+      id: '/docs'
+      path: '/docs'
+      fullPath: '/docs'
+      preLoaderRoute: typeof DocsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/protocol': {
@@ -519,6 +539,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuctionsRoute: AuctionsRoute,
   DashboardRoute: DashboardRoute,
+  DocsRoute: DocsRoute,
   ProtocolRoute: ProtocolRoute,
   StatsRoute: StatsRoute,
   TechnologyRoute: TechnologyRoute,

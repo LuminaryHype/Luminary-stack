@@ -167,9 +167,9 @@
     "未成交订单会怎样？",
     "未約定の注文はどうなりますか？"
   ],
-  "You choose. Eligible unfilled orders can roll into the next auction or cancel after the call. Your reserved collateral is released when an order is cancelled.": [
-    "由您决定。符合条件的未成交订单可以顺延至下一场竞价，也可以在本场结束后取消。取消订单时，预留抵押品将被释放。",
-    "選択できます。対象の未約定注文は次回へ繰り越すか、今回の終了後に取り消せます。取り消すと、確保された担保が解放されます。"
+  "You choose. An order marked to roll carries its unfilled part into the next auction; otherwise it comes back as a refund at settlement. Before the call you can cancel and take your lock back.": [
+    "由您决定。设为顺延的订单会将未成交部分带入下一场竞价；否则未成交部分在结算时退回。在竞价开始前，您可以取消订单并取回锁定资金。",
+    "選択できます。繰り越しを指定した注文は未約定分を次回のオークションへ持ち越し、指定しない場合は決済時に返金されます。コール前であれば取り消してロックを取り戻せます。"
   ],
   "What is treasury settlement?": [
     "什么是国债结算？",
@@ -271,9 +271,9 @@
     "清晰的流程。\n可验证的结果。",
     "明確な手順。\n検証できる結果。"
   ],
-  "From a pinned call block to a public print, Luminary’s backend specification connects private collection, deterministic clearing and USDC settlement.": [
-    "从固定竞价区块到公开成交记录，Luminary 的后端规范连接了私密收集、确定性清算与 USDC 结算。",
-    "確定された実行ブロックから公開取引記録まで、Luminary のバックエンド仕様は非公開の注文収集、決定的な清算、USDC 決済をつなぎます。"
+  "From a pinned call block to a public print, Luminary’s backend connects sealed collection, proven clearing and settlement on chain.": [
+    "从固定竞价区块到公开成交记录，Luminary 的后端连接了密封收集、可证明的清算与链上结算。",
+    "確定された実行ブロックから公開取引記録まで、Luminary のバックエンドは封印された注文収集、証明付きの清算、オンチェーン決済をつなぎます。"
   ],
   "From schedule to settlement.": [
     "从日程到结算。",
@@ -303,9 +303,9 @@
     "验证结果。",
     "結果を検証する。"
   ],
-  "The proof orchestrator prepares the intended auction proof. AuctionPool and AuctionVerifier coordinate settlement; PrintRegistry publishes the resulting price and crossed volume.": [
-    "证明编排器准备计划中的竞价证明。AuctionPool 与 AuctionVerifier 协调结算；PrintRegistry 发布最终价格与撮合成交量。",
-    "証明オーケストレーターが想定するオークション証明を準備します。AuctionPool と AuctionVerifier が決済を調整し、PrintRegistry が価格と約定数量を公開します。"
+  "The operator generates the auction’s clearing proof. AuctionPool checks settlement against AuctionClearVerifier, and PrintRegistry records the resulting price and crossed volume.": [
+    "运营方生成该场竞价的清算证明。AuctionPool 通过 AuctionClearVerifier 验证结算，PrintRegistry 记录最终价格与撮合成交量。",
+    "運営者がオークションの清算証明を生成します。AuctionPool は AuctionClearVerifier で決済を検証し、PrintRegistry が価格と約定数量を記録します。"
   ],
   "The systems behind the scene.": [
     "场景背后的系统。",
@@ -315,33 +315,33 @@
     "私密收集与状态",
     "非公開の収集と状態管理"
   ],
-  "The specified AuctionPool tracks sealed intent and settlement state. Public proof inputs include the auction identifier, reference-price root, clearing price, crossed quantity, new state root and nullifiers.": [
-    "规范中的 AuctionPool 跟踪密封意向与结算状态。证明的公开输入包括竞价标识符、参考价格根、清算价、撮合数量、新状态根及空值标识符。",
-    "仕様上の AuctionPool は封印された意図と決済状態を追跡します。証明の公開入力にはオークション識別子、参照価格ルート、清算価格、約定数量、新しい状態ルート、ヌリファイアが含まれます。"
+  "AuctionPool tracks sealed orders and settlement state. Public proof inputs include the pinned reference and quote prices, the band, the fee, the clearing price, crossed quantity, every order commitment and every output note.": [
+    "AuctionPool 跟踪密封订单与结算状态。证明的公开输入包括固定的参考价与计价币价格、价格区间、手续费、清算价、撮合数量、每笔订单承诺及每个输出票据。",
+    "AuctionPool は封印された注文と決済状態を追跡します。証明の公開入力には、確定した参照価格と見積通貨の価格、価格帯、手数料、清算価格、約定数量、すべての注文コミットメントと出力ノートが含まれます。"
   ],
   "Proofs with a defined scope": [
     "范围明确的证明",
     "対象を明確にした証明"
   ],
-  "AuctionClearProof is intended to verify reference bounds, order limits, asset conservation and the clearing volume property. Each settlement transaction verifies the proof on chain.": [
-    "AuctionClearProof 旨在验证参考区间、订单限价、资产守恒与清算成交量属性。每笔结算交易都会在链上验证该证明。",
-    "AuctionClearProof は参照価格の範囲、指値、資産保存、清算数量の性質を検証する想定です。各決済トランザクションがオンチェーンでこの証明を検証します。"
+  "AuctionClearProof verifies reference bounds, order limits, asset conservation and the clearing volume property. Each settlement transaction verifies the proof on chain.": [
+    "AuctionClearProof 验证参考区间、订单限价、资产守恒与清算成交量属性。每笔结算交易都会在链上验证该证明。",
+    "AuctionClearProof は参照価格の範囲、指値、資産保存、清算数量の性質を検証します。各決済トランザクションがオンチェーンでこの証明を検証します。"
   ],
   "A coordinated worker layer": [
     "协调运作的任务层",
     "連携するワーカー層"
   ],
-  "The backend separates auction scheduling, clearing, proof orchestration, print publishing, reference marks and calendar events. Each worker has a defined role in moving a call from collection to a public result.": [
-    "后端将竞价调度、清算、证明编排、成交记录发布、参考价格标记与日历事件分别处理。每个任务组件均有明确职责，推动竞价从收集走向公开结果。",
-    "バックエンドは日程管理、清算、証明の調整、記録公開、参照価格の取得、カレンダーイベントを分離します。各ワーカーが明確な役割を持ち、注文収集から結果公開までを進めます。"
+  "The backend separates auction scheduling, clearing, proof generation, settlement, reference marks and calendar events. Each worker has a defined role in moving a call from collection to a public result.": [
+    "后端将竞价调度、清算、证明生成、结算、参考价格标记与日历事件分别处理。每个任务组件均有明确职责，推动竞价从收集走向公开结果。",
+    "バックエンドは日程管理、清算、証明の生成、決済、参照価格の取得、カレンダーイベントを分離します。各ワーカーが明確な役割を持ち、注文収集から結果公開までを進めます。"
   ],
   "USDC settlement and RFQ": [
     "USDC 结算与询价",
     "USDC 決済と RFQ"
   ],
-  "Buys lock USDC, a dollar stablecoin bridged from HyperEVM, and the auction settles in it. RfqDesk provides a separate reference-anchored lane for private two-party blocks between calls.": [
-    "买单锁定从 HyperEVM 跨链而来的美元稳定币 USDC，竞价也以其结算。RfqDesk 为场次之间的私密双边大宗交易提供独立的参考价格锚定通道。",
-    "買い注文は HyperEVM からブリッジされたドル建てステーブルコインの USDC をロックし、オークションも USDC で決済します。RfqDesk は各回の合間に、参照価格を基準にした非公開の相対ブロック取引用経路を提供します。"
+  "Buys lock USDC, a dollar stablecoin bridged from HyperEVM, and every market is quoted in it. RfqDesk provides a separate reference-anchored lane for private two-party blocks between calls.": [
+    "买单锁定从 HyperEVM 跨链而来的美元稳定币 USDC，所有市场均以其计价。RfqDesk 为场次之间的私密双边大宗交易提供独立的参考价格锚定通道。",
+    "買い注文は HyperEVM からブリッジされたドル建てステーブルコインの USDC をロックし、すべての市場は USDC 建てです。RfqDesk は各回の合間に、参照価格を基準にした非公開の相対ブロック取引用経路を提供します。"
   ],
   "Relayed reference prices": [
     "中继参考价格",
@@ -355,9 +355,9 @@
     "技术栈",
     "技術スタック"
   ],
-  "Luminary uses Noir for circuits, Foundry for contracts and Bun with TypeScript for workers, deployed on Elysium mainnet.": [
-    "Luminary 采用 Noir 构建电路、Foundry 开发合约、Bun 与 TypeScript 运行任务组件，部署于 Elysium 主网。",
-    "Luminary は回路に Noir、コントラクトに Foundry、ワーカーに Bun と TypeScript を使用し、Elysium メインネットにデプロイされています。"
+  "Luminary uses Noir for circuits, Foundry for contracts and TypeScript serverless workers, deployed on Elysium mainnet.": [
+    "Luminary 采用 Noir 构建电路、Foundry 开发合约、TypeScript 无服务器任务组件，部署于 Elysium 主网。",
+    "Luminary は回路に Noir、コントラクトに Foundry、ワーカーに TypeScript のサーバーレス関数を使用し、Elysium メインネットにデプロイされています。"
   ],
   "Understand the architecture. Experience the flow.": [
     "理解架构。\n体验流程。",
@@ -375,9 +375,9 @@
     "订单保持密封。\n结果成为公开记录。",
     "注文は封印されたまま。\n結果は公開される。"
   ],
-  "A scheduled, sealed call auction for crypto. One reference-bounded clearing price, settled in USDC.": [
-    "面向加密资产的定时密封集合竞价。在参考区间内形成统一清算价，以 USDC 结算。",
-    "暗号資産のための、定時の封印型板寄せオークション。参照価格帯内の単一清算価格で、USDC によって決済します。"
+  "A scheduled, sealed call auction for crypto. One reference-bounded clearing price, quoted in USDC.": [
+    "面向加密资产的定时密封集合竞价。在参考区间内形成统一清算价，以 USDC 计价。",
+    "暗号資産のための、定時の封印型板寄せオークション。参照価格帯内の単一清算価格で、USDC 建てです。"
   ],
   "A deliberate sequence.": [
     "有序而从容的流程。",
@@ -407,9 +407,9 @@
     "结算。然后公开。",
     "決済し、公開する。"
   ],
-  "The specified auction proof checks reference bounds, limits and conservation. The clearing price and crossed volume become public immediately after the call; individual orders stay hidden from other traders and the public, though until the independent committee is switched on the operator’s clearing key can read them.": [
-    "规范中的竞价证明检查参考区间、限价与资产守恒。场次结束后立即公开清算价格与撮合成交量；单笔订单对其他交易者和公众保持隐藏，但在独立委员会启用之前，运营方的清算密钥可以读取它们。",
-    "仕様上の証明は参照範囲、指値、資産保存を確認します。終了直後に清算価格と約定数量を公開します。個別の注文は他の参加者や一般には見えませんが、独立した委員会が稼働するまでは、運営者のクリアリング鍵で読み取れます。"
+  "The auction proof checks reference bounds, limits and conservation. The clearing price and crossed volume become public once the call settles; individual orders stay hidden from other traders and the public, though until the independent committee is switched on the operator’s clearing key can read them.": [
+    "竞价证明检查参考区间、限价与资产守恒。场次结算后即公开清算价格与撮合成交量；单笔订单对其他交易者和公众保持隐藏，但在独立委员会启用之前，运营方的清算密钥可以读取它们。",
+    "オークション証明は参照範囲、指値、資産保存を確認します。決済が完了すると清算価格と約定数量が公開されます。個別の注文は他の参加者や一般には見えませんが、独立した委員会が稼働するまでは、運営者のクリアリング鍵で読み取れます。"
   ],
   "The architecture behind the moment.": [
     "这一刻背后的架构。",
@@ -427,9 +427,9 @@
     "一场竞价，一次结算",
     "ひとつのオークション、ひとつの決済"
   ],
-  "AuctionPool and AuctionVerifier coordinate the intended auction settlement. PrintRegistry records the clearing price, volume and timestamp. The backend specification calls for deterministic clearing that third parties can recompute.": [
-    "AuctionPool 与 AuctionVerifier 协调计划中的竞价结算。PrintRegistry 记录清算价格、成交量与时间戳。后端规范要求清算具有确定性，可由第三方重新计算。",
-    "AuctionPool と AuctionVerifier が想定する決済を調整します。PrintRegistry は清算価格、数量、時刻を記録します。バックエンド仕様は第三者が再計算できる決定論的な清算を求めます。"
+  "AuctionPool settles each auction against AuctionClearVerifier. PrintRegistry records the clearing price, volume and timestamp. The clearing proof lets anyone check the result without seeing an order.": [
+    "AuctionPool 通过 AuctionClearVerifier 结算每场竞价。PrintRegistry 记录清算价格、成交量与时间戳。清算证明让任何人无需查看订单即可核验结果。",
+    "AuctionPool は AuctionClearVerifier で各オークションを決済します。PrintRegistry は清算価格、数量、時刻を記録します。清算証明により、誰でも注文を見ることなく結果を確認できます。"
   ],
   "Private block flow": [
     "私密大宗交易流程",
@@ -443,9 +443,9 @@
     "有边界的验证",
     "保証の範囲を明確に"
   ],
-  "Solvency proofs and view keys support verification. Each settlement transaction verifies the auction’s clearing proof on chain. Today the operator alone holds the clearing key, so it can read orders before the call.": [
-    "偿付能力证明与查看密钥支持验证。每笔结算交易都会在链上验证该竞价的清算证明。目前清算密钥仅由运营方持有，因此运营方可在竞价前读取订单。",
-    "支払能力証明と閲覧鍵が検証を支えます。各決済トランザクションがオンチェーンでオークションの清算証明を検証します。現在は清算鍵を運営者だけが持つため、運営者はコール前に注文を読むことができます。"
+  "An owner can disclose their notes and orders to an auditor they choose. Each settlement transaction verifies the auction’s clearing proof on chain. Today the operator alone holds the clearing key, so it can read orders before the call.": [
+    "所有者可以将自己的票据与订单披露给其选择的审计方。每笔结算交易都会在链上验证该竞价的清算证明。目前清算密钥仅由运营方持有，因此运营方可在竞价前读取订单。",
+    "所有者は自分のノートと注文を、選んだ監査人に開示できます。各決済トランザクションがオンチェーンでオークションの清算証明を検証します。現在は清算鍵を運営者だけが持つため、運営者はコール前に注文を読むことができます。"
   ],
   "Understand the flow. Then make your move.": [
     "理解流程。\n然后迈出下一步。",
@@ -479,9 +479,9 @@
     "开盘竞价。",
     "寄り付きのオークション。"
   ],
-  "08:00 UTC opens the daily rhythm. Orders collect privately before a pinned call block, creating a single point of price discovery as the trading day begins.": [
-    "UTC 08:00 开启每日节奏。订单在固定竞价区块前私密收集，在交易日开始时形成统一的价格发现时点。",
-    "UTC 08:00 が一日のリズムを始めます。確定した実行ブロックの前に注文を非公開で集め、取引日の始まりに価格発見の場をひとつにします。"
+  "08:00 UTC is the opening call. Orders collect sealed before a pinned call block, creating a single point of price discovery.": [
+    "UTC 08:00 是开盘竞价。订单在固定竞价区块前密封收集，形成统一的价格发现时点。",
+    "UTC 08:00 はオープニングのコールです。確定した実行ブロックの前に注文を封印して集め、価格発見の場をひとつにします。"
   ],
   "The closing call.": [
     "收盘竞价。",
@@ -515,9 +515,9 @@
     "未成交的意向",
     "未約定の意図"
   ],
-  "Unfilled orders can roll into the next eligible call or cancel. The specification says cancellations are never gated; reserved collateral is released when an order is cancelled.": [
-    "未成交订单可顺延至下一场符合条件的竞价或取消。规范说明取消从不受限制；取消订单会释放预留抵押品。",
-    "未約定の注文は次の対象回へ繰り越すか取り消せます。仕様では取り消しが制限されることはなく、取り消し時に確保した担保を解放します。"
+  "Unfilled orders roll into the next call or are refunded at settlement. Cancels never need the operator; reserved collateral is released when an order is cancelled.": [
+    "未成交订单会顺延至下一场竞价，或在结算时退回。取消订单从不需要运营方；取消订单会释放预留抵押品。",
+    "未約定の注文は次のコールへ繰り越されるか、決済時に返金されます。取り消しに運営者は必要なく、取り消し時に確保した担保を解放します。"
   ],
   "The same three calls, every day": [
     "每天都是同样的三场竞价",
@@ -563,17 +563,17 @@
     "建立每日竞价。",
     "日々のオークションを確立する。"
   ],
-  "The first roadmap stage focuses on daily auctions for leading crypto assets, USDC settlement and solvency. The following stage adds RFQ blocks and NAV auctions for tokenized funds.": [
-    "路线图第一阶段聚焦主流加密资产的每日竞价、USDC 结算与偿付能力。下一阶段增加大宗询价以及代币化基金的净值竞价。",
-    "最初の段階は主要な暗号資産の日次オークション、USDC 決済、支払能力に重点を置きます。続く段階で RFQ ブロック取引とトークン化ファンドの NAV オークションを追加する計画です。"
+  "The first stage is live: daily auctions for leading crypto assets, quoted in USDC, and two-party RFQ blocks between the calls. Later stages build on that base.": [
+    "第一阶段已上线：主流加密资产的每日竞价（以 USDC 计价），以及场次之间的双边大宗询价。后续阶段将在此基础上扩展。",
+    "最初の段階は稼働中です。主要な暗号資産の日次オークション（USDC 建て）と、各回の合間の相対 RFQ ブロック取引です。後続の段階はこの基盤の上に構築します。"
   ],
   "Make the calendar useful.": [
     "让日历发挥价值。",
     "カレンダーを役立てる。"
   ],
-  "A later stage proposes an auction calendar API and public print feed for terminals, bots and indices. The product overview also places the LUMI token in a later roadmap stage.": [
-    "后续阶段提出面向终端、机器人与指数的竞价日历 API 及公开成交数据流。产品概述也将 LUMI 代币安排在较后的路线图阶段。",
-    "後続段階では、端末、ボット、指数向けのカレンダー API と公開取引データ配信を提案しています。製品概要では LUMI トークンも後の段階に位置づけています。"
+  "A public calendar and print API already exist; a later stage grows them into a feed for terminals, bots and indices. The product overview also places the LUMI token in a later roadmap stage.": [
+    "公开的竞价日历与成交记录 API 已经上线；后续阶段将其扩展为面向终端、机器人与指数的数据流。产品概述也将 LUMI 代币安排在较后的路线图阶段。",
+    "公開のカレンダー API と取引記録 API はすでに提供しています。後続段階では、端末、ボット、指数向けのデータ配信へ拡張します。製品概要では LUMI トークンも後の段階に位置づけています。"
   ],
   "Grow with real usage.": [
     "随真实使用而成长。",
@@ -731,9 +731,9 @@
     "公开成交记录，私密订单",
     "取引記録は公開、注文は非公開"
   ],
-  "The clearing price and crossed volume become public. Individual orders stay hidden from other traders and the public; until the independent committee is switched on, the operator’s clearing key can read them. Solvency proofs and view keys support verification.": [
-    "清算价格与撮合成交量公开。单笔订单对其他交易者和公众保持隐藏；在独立委员会启用之前，运营方的清算密钥可以读取它们。偿付能力证明与查看密钥支持验证。",
-    "清算価格と約定数量は公開されます。個別の注文は他の参加者や一般には見えません。独立した委員会が稼働するまでは、運営者のクリアリング鍵で読み取れます。支払能力証明と閲覧鍵が検証を支えます。"
+  "The clearing price and crossed volume become public. Individual orders stay hidden from other traders and the public; until the independent committee is switched on, the operator’s clearing key can read them. Owners can disclose their own history to an auditor they choose.": [
+    "清算价格与撮合成交量公开。单笔订单对其他交易者和公众保持隐藏；在独立委员会启用之前，运营方的清算密钥可以读取它们。所有者可以将自己的记录披露给其选择的审计方。",
+    "清算価格と約定数量は公開されます。個別の注文は他の参加者や一般には見えません。独立した委員会が稼働するまでは、運営者のクリアリング鍵で読み取れます。所有者は自分の履歴を、選んだ監査人に開示できます。"
   ],
   "Between the calls": [
     "场次之间",
@@ -827,9 +827,9 @@
     "UTC 08:00 · 开盘竞价",
     "UTC 08:00 · 寄り付きのコール"
   ],
-  "Start together. Gather liquidity into the first call of the trading day.": [
-    "一同开始。将流动性汇聚到交易日的第一场竞价。",
-    "共に始める。取引日の最初のコールに流動性を集めます。"
+  "Start together. Gather liquidity into the opening call.": [
+    "一同开始。将流动性汇聚到开盘竞价。",
+    "共に始める。オープニングのコールに流動性を集めます。"
   ],
   "THE OPENING CALL": [
     "开盘竞价",
@@ -991,9 +991,9 @@
     "私密订单。\n公开价格与成交量。",
     "注文は非公開。\n価格と数量は公開。"
   ],
-  "Submit a limit or auction-price order. At the call, eligible orders cross at one reference-bounded price. Unfilled intent rolls or cancels.": [
-    "提交限价订单或竞价价格订单。场次开始时，符合条件的订单以参考区间内的同一价格撮合。未成交意向顺延或取消。",
-    "指値またはオークション価格で注文します。実行時に対象注文を参照価格帯内の単一価格で約定し、未約定分は繰り越すか取り消します。"
+  "Submit a limit or auction-price order. At the call, eligible orders cross at one reference-bounded price. Unfilled intent rolls or is refunded.": [
+    "提交限价订单或竞价价格订单。场次开始时，符合条件的订单以参考区间内的同一价格撮合。未成交意向顺延或退回。",
+    "指値またはオークション価格で注文します。実行時に対象注文を参照価格帯内の単一価格で約定し、未約定分は繰り越すか返金されます。"
   ],
   "THE RHYTHM": [
     "节奏",
@@ -1363,9 +1363,9 @@
     "每笔订单都有它的时刻。",
     "すべての注文に、その瞬間がある。"
   ],
-  "Your intent stays private. The outcome speaks for itself.": [
-    "意向保持私密。结果自会发声。",
-    "意図は非公開に。結果がすべてを語る。"
+  "Your intent stays sealed. The outcome speaks for itself.": [
+    "意向保持密封。结果自会发声。",
+    "意図は封印されたまま。結果がすべてを語る。"
   ],
   "Refresh portfolio": [
     "刷新投资组合",
@@ -1811,9 +1811,9 @@
     "Elysium 主网",
     "Elysium メインネット"
   ],
-  "The auction terminal runs on Elysium mainnet (chain ID 99901), an Arbitrum Orbit chain that settles to HyperEVM. Shielding, orders, cancellations and withdrawals are real blockchain transactions with real assets: buys lock USDC, sells lock the market token, and gas and fees are paid in HYPE. Connecting a wallet does not open a brokerage or custody account.": [
-    "竞价终端运行于 Elysium 主网（链 ID 99901），这是一条结算至 HyperEVM 的 Arbitrum Orbit 链。存入隐私池、下单、取消与提取均为使用真实资产的真实区块链交易：买单锁定 USDC，卖单锁定市场代币，Gas 与手续费以 HYPE 支付。连接钱包不会开立经纪或托管账户。",
-    "オークション端末は、HyperEVM に決済する Arbitrum Orbit チェーンである Elysium メインネット（チェーン ID 99901）で稼働します。シールド、注文、取り消し、出金は実際の資産を用いる実際のブロックチェーン取引です。買い注文は USDC を、売り注文は市場トークンをロックし、ガス代と手数料は HYPE で支払います。ウォレットの接続は証券口座や保管口座の開設ではありません。"
+  "The auction terminal runs on Elysium mainnet (chain ID 99901), an Arbitrum Orbit chain that settles to HyperEVM. Shielding, orders, cancellations and withdrawals are real blockchain transactions with real assets: buys lock USDC, sells lock the market token, gas, deposit and relayer fees are paid in HYPE, and a 0.05% settlement fee is taken in USDC. Connecting a wallet does not open a brokerage or custody account.": [
+    "竞价终端运行于 Elysium 主网（链 ID 99901），这是一条结算至 HyperEVM 的 Arbitrum Orbit 链。存入隐私池、下单、取消与提取均为使用真实资产的真实区块链交易：买单锁定 USDC，卖单锁定市场代币，Gas、存款费与中继费以 HYPE 支付，0.05% 的结算手续费以 USDC 收取。连接钱包不会开立经纪或托管账户。",
+    "オークション端末は、HyperEVM に決済する Arbitrum Orbit チェーンである Elysium メインネット（チェーン ID 99901）で稼働します。シールド、注文、取り消し、出金は実際の資産を用いる実際のブロックチェーン取引です。買い注文は USDC を、売り注文は市場トークンをロックし、ガス代、入金手数料、リレー手数料は HYPE で支払い、0.05% の決済手数料は USDC で差し引かれます。ウォレットの接続は証券口座や保管口座の開設ではありません。"
   ],
   "Each call clears at one uniform price inside a band around a Chainlink reference price relayed from HyperEVM to Elysium. Today the operator alone holds the clearing key, so it can read orders before the call.": [
     "每场竞价都在从 HyperEVM 中继至 Elysium 的 Chainlink 参考价格附近的区间内，以统一价格清算。目前清算密钥仅由运营方持有，因此运营方可在竞价前读取订单。",
@@ -1911,8 +1911,8 @@
     "竞价旨在以统一清算价格汇集符合条件的买卖双方，但不保证充足对手需求、完全成交或经济上有利的结果。限价订单可能未成交；竞价价格订单在配置区间内接受最终清算价格。",
     "オークションは適格な売り手と買い手を単一価格で結びつけることを目指しますが、十分な反対注文、全量約定、有利な結果を保証しません。指値は未約定となる場合があり、オークション価格注文は設定された帯域内の最終価格を受け入れます。"
   ],
-  "The intended reference band constrains the auction price relative to the Chainlink reference price, which a permissionless relay carries from HyperEVM to Elysium. It cannot ensure that a reference is timely, error-free or continuously available: a feed, the relay or the bridge can stall, and the pool voids an auction whose relayed price is more than 25 hours old. Market dislocations and bridge events can affect token prices and liquidity.": [
-    "拟议参考区间约束竞价价格相对于 Chainlink 参考价格的范围，该价格由无需许可的中继从 HyperEVM 传至 Elysium。它不能确保参考值及时、无误或持续可用：喂价、中继或跨链桥都可能停滞；若中继价格已超过 25 小时，资金池将使该场竞价作废。市场失序及跨链桥事件可能影响代币价格与流动性。",
+  "The reference band constrains the auction price relative to the Chainlink reference price, which a permissionless relay carries from HyperEVM to Elysium. It cannot ensure that a reference is timely, error-free or continuously available: a feed, the relay or the bridge can stall, and the pool voids an auction whose relayed price is more than 25 hours old. Market dislocations and bridge events can affect token prices and liquidity.": [
+    "参考区间约束竞价价格相对于 Chainlink 参考价格的范围，该价格由无需许可的中继从 HyperEVM 传至 Elysium。它不能确保参考值及时、无误或持续可用：喂价、中继或跨链桥都可能停滞；若中继价格已超过 25 小时，资金池将使该场竞价作废。市场失序及跨链桥事件可能影响代币价格与流动性。",
     "参照価格帯は、パーミッションレスな中継が HyperEVM から Elysium へ運ぶ Chainlink 参照価格に対して、オークション価格の範囲を制約します。参照値の適時性、正確性、継続提供は保証できません。フィード、中継、ブリッジが停止することがあり、中継された価格が 25 時間より古い場合、プールはそのオークションを無効にします。市場の混乱やブリッジの事象は価格と流動性に影響します。"
   ],
   "Dollar collateral": [
@@ -1979,9 +1979,9 @@
     "本页内容",
     "このページの内容"
   ],
-  "These pages distinguish the current website from the planned protocol. Entity, jurisdiction and contact details require completion before live launch.": [
-    "这些页面区分当前本网站与规划中的协议。正式上线前须补全主体、司法辖区与联系信息。",
-    "これらのページは現在のと計画中のプロトコルを区別します。本稼働前に主体、法域、連絡先の補完が必要です。"
+  "These pages describe the live protocol on Elysium mainnet. Entity, jurisdiction and contact details are not yet published.": [
+    "这些页面描述在 Elysium 主网上运行的协议。主体、司法辖区与联系信息尚未公布。",
+    "これらのページは Elysium メインネットで稼働中のプロトコルについて説明します。主体、法域、連絡先はまだ公開されていません。"
   ],
   "Sketchfab privacy policy": [
     "Sketchfab 隐私政策",
@@ -2039,9 +2039,9 @@
     "本网站最多支持 30 笔未完成订单。",
     "は未約定注文を最大 30 件まで扱えます。"
   ],
-  "Order sealed. Your intent is private until the call.": [
-    "订单已密封。竞价前您的意向保持私密。",
-    "注文を封印しました。実行まで意図は非公開です。"
+  "Order sealed. Only you and the operator can read it before the call.": [
+    "订单已密封。竞价前只有您和运营方可以读取。",
+    "注文を封印しました。コール前に読めるのはあなたと運営者だけです。"
   ],
   "This order is no longer available to cancel.": [
     "此订单已无法取消。",
@@ -3043,9 +3043,9 @@
     "美元结算",
     "ドル建て決済"
   ],
-  "Buys lock USDC, a dollar stablecoin, and the auction settles in it.": [
-    "买单锁定美元稳定币 USDC，竞价也以其结算。",
-    "買い注文はドル建てステーブルコインの USDC をロックし、オークションも USDC で決済します。"
+  "Buys lock USDC, a dollar stablecoin, and every market is quoted in it.": [
+    "买单锁定美元稳定币 USDC，所有市场均以其计价。",
+    "買い注文はドル建てステーブルコインの USDC をロックし、すべての市場は USDC 建てです。"
   ],
   "What do auctions settle in?": [
     "竞价以什么结算？",
@@ -3071,9 +3071,9 @@
     "Luminary 在 Elysium 主网上为 UBTC、UETH、USOL 与 WHYPE 运行定时密封竞价：在中继的 Chainlink 参考价格附近的区间内统一清算，以 USDC 结算，并公开价格与成交量记录。本服务未获监管批准，也没有已完成的外部安全审计。",
     "Luminary は Elysium メインネットで UBTC、UETH、USOL、WHYPE の定時封印型オークションを運営します。中継された Chainlink 参照価格を中心とする価格帯での単一価格清算、USDC 決済、価格と数量の公開記録を備えます。規制上の承認はなく、完了した外部の安全性監査もありません。"
   ],
-  "The service is intended only for eligible participants in jurisdictions where its use is permitted. The site does not verify your eligibility; it only screens deposits against a sanctions list. You are responsible for using it only where you are permitted to.": [
-    "本服务仅面向允许使用本服务的司法辖区内符合条件的参与者。本网站不核实您的资格，仅根据制裁名单筛查存款。您有责任仅在获准的地区使用本服务。",
-    "本サービスは、利用が認められている法域の適格な参加者のみを対象としています。本サイトは参加資格を確認せず、入金を制裁リストと照合するのみです。利用が認められている場合に限って利用する責任は利用者にあります。"
+  "The service is intended only for eligible participants in jurisdictions where its use is permitted. The site does not verify your eligibility; it only checks depositors against a sanctions list. You are responsible for using it only where you are permitted to.": [
+    "本服务仅面向允许使用本服务的司法辖区内符合条件的参与者。本网站不核实您的资格，仅根据制裁名单核查存款人。您有责任仅在获准的地区使用本服务。",
+    "本サービスは、利用が認められている法域の適格な参加者のみを対象としています。本サイトは参加資格を確認せず、入金者を制裁リストと照合するのみです。利用が認められている場合に限って利用する責任は利用者にあります。"
   ],
   "Do not rely on access to this website as permission to purchase, sell, hold or transfer an asset in any jurisdiction. The terms of the bridges and issuers behind UBTC, UETH, USOL and USDC apply.": [
     "请勿将访问本网站视为在任何司法辖区购买、出售、持有或转让资产的许可。UBTC、UETH、USOL 与 USDC 背后的跨链桥及发行方条款同样适用。",
@@ -3115,9 +3115,9 @@
     "运营方可见的信息",
     "運営者に見える情報"
   ],
-  "Orders are sealed to the operator’s clearing key, so the operator can read each order’s side, size and limit before the call. Balances and fills are sealed to your own viewing key; the operator does not learn them from the chain.": [
-    "订单被密封给运营方的清算密钥，因此运营方可在竞价前读取每笔订单的方向、数量与限价。余额与成交被密封给您自己的查看密钥，运营方无法从链上得知。",
-    "注文は運営者の清算鍵に向けて封印されるため、運営者はコール前に各注文の売買区分、数量、指値を読むことができます。残高と約定はあなた自身の閲覧鍵に向けて封印され、運営者がチェーンからそれらを知ることはありません。"
+  "Orders are sealed to the operator’s clearing key, so the operator can read each order’s side, size and limit before the call. Balances and fills are sealed to your own viewing key, but the operator, which clears each auction, knows every order’s fill.": [
+    "订单被密封给运营方的清算密钥，因此运营方可在竞价前读取每笔订单的方向、数量与限价。余额与成交被密封给您自己的查看密钥，但负责清算每场竞价的运营方知道每笔订单的成交情况。",
+    "注文は運営者の清算鍵に向けて封印されるため、運営者はコール前に各注文の売買区分、数量、指値を読むことができます。残高と約定はあなた自身の閲覧鍵に向けて封印されますが、各オークションを清算する運営者は、すべての注文の約定内容を知っています。"
   ],
   "When the relayer submits a transaction or order for you, it receives the proof and the transaction data, which become public on chain, and keeps a record of the transaction hash. RFQ messages pass through the operator’s mailbox sealed to the counterparty’s session key; the operator stores the ciphertext until it expires.": [
     "当中继器代您提交交易或订单时，它会收到证明和交易数据（这些数据会在链上公开），并保留交易哈希记录。RFQ 消息经由运营方的信箱传递，并被密封给对手方的会话密钥；运营方会存储密文直至其过期。",
@@ -3127,9 +3127,9 @@
     "制裁筛查",
     "制裁スクリーニング"
   ],
-  "Depositor wallet addresses, which are public on chain, are checked against Chainalysis’s sanctions screening service. The operator keeps each result and re-checks it daily. A deposit that is not cleared is left out of the association set; its depositor can still take it back with a ragequit.": [
-    "存款人的钱包地址在链上公开，会通过 Chainalysis 的制裁筛查服务进行核查。运营方会保留每次结果并每日重新核查。未通过筛查的存款不会纳入关联集合；其存款人仍可通过 ragequit 取回。",
-    "オンチェーンで公開されている入金者のウォレットアドレスは、Chainalysis の制裁スクリーニングサービスで照合されます。運営者は各結果を保持し、毎日再確認します。承認されなかった入金はアソシエーションセットから除外されますが、入金者は ragequit で取り戻すことができます。"
+  "Depositor wallet addresses, which are public on chain, are checked against Chainalysis’s on-chain sanctions oracle on Ethereum, read through a public Ethereum node. The operator keeps each result and re-checks it daily. A deposit that is not cleared is left out of the association set; its depositor can still take it back with a ragequit.": [
+    "存款人的钱包地址在链上公开，会通过以太坊上 Chainalysis 的链上制裁预言机（经由公共以太坊节点读取）进行核查。运营方会保留每次结果并每日重新核查。未通过筛查的存款不会纳入关联集合；其存款人仍可通过 ragequit 取回。",
+    "オンチェーンで公開されている入金者のウォレットアドレスは、Ethereum 上の Chainalysis のオンチェーン制裁オラクル（公開 Ethereum ノード経由で読み取り）で照合されます。運営者は各結果を保持し、毎日再確認します。承認されなかった入金はアソシエーションセットから除外されますが、入金者は ragequit で取り戻すことができます。"
   ],
   "The site caches public pool data (the note tree and pool events) in IndexedDB so later visits load faster. It holds nothing secret. The luminary_language local storage preference remembers your language, and the sidebar_state cookie remembers navigation preferences for up to seven days. Clearing site data removes all of it.": [
     "本网站会在 IndexedDB 中缓存公开的隐私池数据（票据树与隐私池事件），以便之后访问时加载更快。其中不含任何机密信息。luminary_language 本地存储偏好会记住您的语言，sidebar_state Cookie 会记住导航偏好，最长七天。清除网站数据即可将其全部删除。",
@@ -3190,5 +3190,9 @@
   "Public metrics": [
     "公开数据",
     "公開データ"
+  ],
+  "Docs": [
+    "文档",
+    "ドキュメント"
   ]
 }

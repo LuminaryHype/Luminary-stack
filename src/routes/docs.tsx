@@ -1,0 +1,444 @@
+import { createFileRoute } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { CHAIN_ID, CONFIG, DEPLOYMENT, QUOTE, addressUrl } from "@/lib/luminary-config";
+
+// User documentation. Every statement here must hold for the live deployment (contracts/deployments/99901.json, tag
+// elysium-v1) and match SECURITY.md; anything not live is labelled as such. Public material only: the public repository
+// is the one link to source.
+
+const REPO = "https://github.com/luminaryRH/Luminary-stack";
+const sourcify = (address: string, chain = CHAIN_ID) => `https://repo.sourcify.dev/${chain}/${address}`;
+
+const SECTIONS = [
+  ["overview", "Overview"],
+  ["start", "Getting started"],
+  ["auctions", "How a call auction works"],
+  ["rfq", "RFQ blocks"],
+  ["funds", "Your funds"],
+  ["privacy", "What is private, what is public"],
+  ["proofs", "Zero-knowledge proofs"],
+  ["prices", "Prices"],
+  ["screening", "Screening"],
+  ["governance", "Governance and roles"],
+  ["risks", "Known risks"],
+  ["contracts", "Contracts"],
+  ["verify", "Verify it yourself"],
+] as const;
+
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section id={id} className="docs-section">
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+const A = ({ href, children }: { href: string; children: ReactNode }) => (
+  <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
+    {children}
+  </a>
+);
+
+function Docs() {
+  const d = DEPLOYMENT;
+  const contracts: [string, string | undefined, string][] = d
+    ? [
+        ["AuctionPool", d.AuctionPool, "custody of notes, orders, pinning and settlement"],
+        ["RfqDesk", d.RfqDesk, "opens and settles two-party RFQ blocks"],
+        ["ScreeningGate", d.ScreeningGate, "association roots and the owner's blocklist"],
+        ["PrintRegistry", d.PrintRegistry, "the public tape of clearing prices and volumes"],
+        ["DisclosureRegistry", d.DisclosureRegistry, "viewing grants sealed to an auditor"],
+        ["PriceMirror", d.PriceMirror, "Chainlink rounds relayed from HyperEVM"],
+        ["TimelockController (owner, 48 h)", d.owner, "owns the pool and the gate"],
+      ]
+    : [];
+  return (
+    <main className="landing editorial-page">
+      <SiteHeader />
+      <div className="section-wrap docs-page">
+        <p className="eyebrow orange">DOCUMENTATION</p>
+        <h1>How Luminary works.</h1>
+        <p className="muted">
+          Sealed-bid call auctions for crypto on Elysium. This page describes the live deployment. Where something is built but not switched on, it
+          says so. The source code is public at <A href={REPO}>github.com/luminaryRH/Luminary-stack</A>.
+        </p>
+
+        <nav className="docs-toc" aria-label="On this page">
+          {SECTIONS.map(([id, title]) => (
+            <a key={id} href={`#${id}`}>
+              {title}
+            </a>
+          ))}
+        </nav>
+
+        <Section id="overview" title="Overview">
+          <p>
+            Luminary runs <strong>call auctions</strong>: instead of a continuous order book, orders collect until a scheduled moment (the call), then
+            everything that crosses fills at <strong>one price</strong>. Orders are sealed while they wait, and every result is published and verified on
+            chain with a zero-knowledge proof.
+          </p>
+          <ul>
+            <li>
+              <strong>Network:</strong> Elysium (chain ID {CHAIN_ID}), an Arbitrum Orbit chain run by Kinetiq that settles to Hyperliquid's HyperEVM. Gas
+              is paid in HYPE.
+            </li>
+            <li>
+              <strong>Markets:</strong> UBTC, UETH, USOL and WHYPE, each quoted in {QUOTE.symbol}. They are the canonical-bridge tokens of the HyperEVM
+              assets; {QUOTE.symbol} is Circle USDC bridged from HyperEVM.
+            </li>
+            <li>
+              <strong>Calls:</strong> every market calls three times a day, weekends included: 00:00, 08:00 and 16:00 UTC. Two-party RFQ blocks can
+              also be opened between calls.
+            </li>
+          </ul>
+          <p className="docs-note">
+            Luminary has no external security audit. Use only amounts you can afford to lose, and only where you are eligible: the service is intended
+            for non-US participants in permitted jurisdictions.
+          </p>
+        </Section>
+
+        <Section id="start" title="Getting started">
+          <ol>
+            <li>
+              <strong>Add Elysium to your wallet.</strong> The app offers to add it when you connect. To add it by hand:
+              <table className="stats-table">
+                <tbody>
+                  <tr><th scope="row">Network name</th><td>Elysium</td></tr>
+                  <tr><th scope="row">RPC URL</th><td><code>{CONFIG.rpcUrl}</code></td></tr>
+                  <tr><th scope="row">Chain ID</th><td>{CHAIN_ID}</td></tr>
+                  <tr><th scope="row">Currency</th><td>HYPE</td></tr>
+                  <tr><th scope="row">Explorer</th><td><code>{CONFIG.explorer}</code></td></tr>
+                </tbody>
+              </table>
+            </li>
+            <li>
+              <strong>Fund it on Elysium.</strong> You need HYPE for gas, plus {QUOTE.symbol} to buy or a market token to sell. Kinetiq's bridge at{" "}
+              <A href="https://elysium.kinetiq.xyz/bridge">elysium.kinetiq.xyz/bridge</A> brings assets from HyperEVM. Check the token address:
+              the pool accepts only the tokens listed under <a href="#contracts">Contracts</a>. Bridging from Elysium back to HyperEVM is a rollup
+              withdrawal: it takes about 24 hours and is then claimed on HyperEVM.
+            </li>
+            <li>
+              <strong>Deposit.</strong> In the app, open Treasury and add funds. A deposit creates a private note in the pool. It joins the pool's tree
+              within about a minute, and screening approves it shortly after (see <a href="#screening">Screening</a>). There is no deposit minimum and
+              no deposit fee.
+            </li>
+            <li>
+              <strong>Place an order</strong> in an upcoming call: side, size and an optional limit price. Your browser proves the order and seals it.
+              Setting a limit protects you if the reference moves (see <a href="#prices">Prices</a>).
+            </li>
+          </ol>
+        </Section>
+
+        <Section id="auctions" title="How a call auction works">
+          <ol>
+            <li>
+              <strong>Collecting.</strong> Until the call time, orders arrive sealed. Each order locks part of a note: a buy locks {QUOTE.symbol}, a sell
+              locks the market token. The smallest lock per order is 25 USDC, 0.001 UBTC, 0.02 UETH, 0.5 USOL or 0.5 WHYPE. An auction holds up to 64
+              orders. You can cancel before the call and get the lock back.
+            </li>
+            <li>
+              <strong>Pin.</strong> At the call, the auction is pinned: the pool reads the reference price of the asset and of {QUOTE.symbol} from the
+              mirrored Chainlink feeds and fixes a band of ±5% around the reference. Anyone can pin.
+            </li>
+            <li>
+              <strong>Clear.</strong> The clearing price p* is the price inside the band that maximizes the crossed volume. Orders strictly better than
+              p* fill first; orders at p* share what is left pro rata. Everything that fills, fills at p*.
+            </li>
+            <li>
+              <strong>Settle.</strong> The settlement transaction carries an <code>auction_clear</code> proof that the clearing is correct, creates your
+              fill, refund and fee notes, and writes the print (p*, volume) to the public tape, all at once.
+            </li>
+          </ol>
+          <ul>
+            <li>
+              <strong>Fee:</strong> 0.05% (5 basis points) of the traded value, taken at settlement. The contract caps it at 1%.
+            </li>
+            <li>
+              <strong>Rolling:</strong> an order can ask to roll. Whatever is left unfilled then carries into the next call, up to 11 times.
+            </li>
+            <li>
+              <strong>Voided auctions:</strong> an auction is voided at the pin when it has no orders, when its price round is too old (over 25
+              hours) or missing, or when its market has been halted. Every lock in it can be reclaimed at once.
+            </li>
+            <li>
+              <strong>Abandoned auctions:</strong> if a pinned auction is not settled within an hour, anyone can abandon it, and every order owner
+              reclaims their lock.
+            </li>
+            <li>
+              <strong>Left-out orders:</strong> the settlement may leave out an order it cannot read. That order is not filled, and its owner reclaims
+              the lock.
+            </li>
+          </ul>
+        </Section>
+
+        <Section id="rfq" title="RFQ blocks">
+          <p>
+            Two parties who have agreed a trade can cross it as a private block. One of them opens an RFQ block on the desk with a call time, and both
+            place one order into it. After the call, an <code>rfq_cross</code> proof shows the two orders cross whole at the reference price (opposite
+            sides, the same size, inside both limits), or both locks are refunded. The print shows the reference and the block size; it does not show who
+            traded.
+          </p>
+          <p>
+            Anyone can place an order into an open block. A stranger's order cannot take the trade: it only makes the cross fail, and both parties are
+            refunded.
+          </p>
+        </Section>
+
+        <Section id="funds" title="Your funds">
+          <ul>
+            <li>
+              <strong>Notes.</strong> Your balance in the pool is a set of private notes, each a commitment only your keys can open. Your keys are
+              derived from a signature by your wallet in the browser and are never sent to a server.
+            </li>
+            <li>
+              <strong>Withdraw</strong> to any address. A withdrawal can be relayed, so your wallet does not send it, with a relayer fee paid in HYPE
+              from your notes; or you can submit it from your own wallet.
+            </li>
+            <li>
+              <strong>Ragequit.</strong> Every deposit can always go back to the address that made it, with no screening, no operator, no owner and
+              no pause able to stop it. It is a public function on the AuctionPool contract. The app does not have a button for it yet.
+            </li>
+            <li>
+              <strong>Nobody can move your notes.</strong> No role can spend a user's notes or create notes. Every movement needs a proof from the
+              note's owner.
+            </li>
+          </ul>
+        </Section>
+
+        <Section id="privacy" title="What is private, what is public">
+          <table className="stats-table">
+            <thead>
+              <tr>
+                <th>Public on chain</th>
+                <th>Private</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Deposits: wallet, token and amount</td>
+                <td>Which notes you hold after depositing, and their amounts</td>
+              </tr>
+              <tr>
+                <td>Withdrawals: recipient, token and amount</td>
+                <td>Which deposit a withdrawal comes from</td>
+              </tr>
+              <tr>
+                <td>Each auction's clearing price and volume</td>
+                <td>Individual orders, to other traders and the public</td>
+              </tr>
+              <tr>
+                <td>That an order was placed into an auction</td>
+                <td>Who placed it, when the order is relayed</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="docs-note">
+            Today one key, held by the operator, opens sealed orders at settlement, so the operator can read orders before the call. A threshold
+            committee is built and tested but <strong>not switched on yet</strong>. Once it is on, no single party can open an order before its auction
+            is pinned.
+          </p>
+          <p>
+            You can show your own history to an auditor without giving up control. The DisclosureRegistry publishes your viewing material sealed to
+            the auditor's key: they can rebuild your notes, orders and results from public data, but cannot spend. A grant cannot be taken back once
+            read.
+          </p>
+        </Section>
+
+        <Section id="proofs" title="Zero-knowledge proofs">
+          <p>
+            Every state change in the pool is backed by a proof written in Noir and proven with UltraHonk (Barretenberg). Proofs you need are generated
+            in your browser; the contracts check each one against an on-chain verifier.
+          </p>
+          <table className="stats-table">
+            <thead>
+              <tr>
+                <th>Circuit</th>
+                <th>Proves</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>deposit</code></td><td>the new note holds exactly the asset and amount the pool received</td></tr>
+              <tr><td><code>tree_update</code></td><td>a batch of notes was appended to the pool's Merkle tree</td></tr>
+              <tr><td><code>transact</code></td><td>up to two notes become two notes, releasing an amount and a relayer fee (withdrawals, transfers, merges)</td></tr>
+              <tr><td><code>order_validity</code></td><td>an order locks part of a note you own, above the market minimum, with valid terms</td></tr>
+              <tr><td><code>auction_clear</code></td><td>up to 64 orders cleared at one p* inside the band, volume maximized, every output correct</td></tr>
+              <tr><td><code>reclaim</code></td><td>an order's owner takes the lock back (cancel, voided or abandoned auction, left-out order)</td></tr>
+              <tr><td><code>rfq_cross</code></td><td>a two-party block crossed whole at the reference, or both sides refunded</td></tr>
+            </tbody>
+          </table>
+        </Section>
+
+        <Section id="prices" title="Prices">
+          <p>
+            Elysium has no price oracle of its own. Chainlink's feeds on HyperEVM are carried to Elysium by a permissionless relay: anyone can call it,
+            and the mirror on Elysium accepts only the relay's bridge messages and never rolls a price back. The operator relays before each call, but
+            cannot set a price.
+          </p>
+          <p>
+            The pool voids an auction whose price round is more than 25 hours old. A price can still lag within that window, for example when the feed
+            has not been relayed recently. <strong>Set a limit price</strong> on your orders; RFQ orders in particular cross at the reference.
+          </p>
+        </Section>
+
+        <Section id="screening" title="Screening">
+          <p>
+            Orders and withdrawals prove that their deposit is in an approved set (the association set) without saying which deposit it is. A deposit
+            is approved when its depositor passes Chainalysis's sanctions oracle, read on Ethereum, and is not on the owner's blocklist. Screening fails
+            closed: while the check cannot run, a new deposit waits. A deposit that is not approved can always ragequit back to its depositor.
+          </p>
+        </Section>
+
+        <Section id="governance" title="Governance and roles">
+          <ul>
+            <li>
+              <strong>Owner:</strong> a TimelockController with a 48-hour delay owns the pool and the gate. Every owner action is public 48 hours
+              before it can run. The deployer holds no role.
+            </li>
+            <li>
+              <strong>Safe (2-of-3):</strong> the only proposer of the timelock. As guardian it can pause deposits or halt a market at once; only the
+              timelock can resume either. Exits stay open throughout.
+            </li>
+            <li>
+              <strong>Operator:</strong> schedules calendar auctions, relays prices, pins, clears and settles, appends deposits to the tree, relays
+              users' transactions and posts the approved set. It cannot move user funds, set prices or change any setting.
+            </li>
+            <li>
+              <strong>The contracts are not upgradeable:</strong> no proxies and no <code>delegatecall</code>.
+            </li>
+          </ul>
+        </Section>
+
+        <Section id="risks" title="Known risks">
+          <p>
+            The full list, with what bounds each risk, is in the public repository's{" "}
+            <A href={`${REPO}/blob/main/SECURITY.md`}>SECURITY.md</A>. The main ones:
+          </p>
+          <ul>
+            <li>One operator key can read sealed orders before the call, until the threshold committee is switched on.</li>
+            <li>The Safe's three signer keys started on one machine. The 48-hour timelock bounds what a compromise could do.</li>
+            <li>The tokens are only as good as the bridges and issuers behind them.</li>
+            <li>Prices cross a bridge and can lag within the 25-hour limit. Use limit prices.</li>
+            <li>Deposits and withdrawals are linked to the wallets that make them.</li>
+          </ul>
+        </Section>
+
+        <Section id="contracts" title="Contracts">
+          <p>
+            Elysium mainnet, chain ID {CHAIN_ID}. Every contract below is verified on Sourcify as an exact match of the source at tag{" "}
+            <code>elysium-v1</code>, as are the seven proof verifiers, their libraries and the mirrored price feeds.
+          </p>
+          <table className="stats-table">
+            <thead>
+              <tr>
+                <th>Contract</th>
+                <th>Address</th>
+                <th>Role</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              {contracts.map(([name, address, role]) => (
+                <tr key={name}>
+                  <td>{name}</td>
+                  <td>
+                    <A href={addressUrl(address!)}>
+                      <code>{address}</code>
+                    </A>
+                  </td>
+                  <td>{role}</td>
+                  <td>
+                    <A href={sourcify(address!)}>Sourcify</A>
+                  </td>
+                </tr>
+              ))}
+              {d && (
+                <tr>
+                  <td>PriceRelay (HyperEVM, chain 999)</td>
+                  <td>
+                    <code>{d.PriceRelay}</code>
+                  </td>
+                  <td>carries Chainlink rounds to Elysium</td>
+                  <td>
+                    <A href={sourcify(d.PriceRelay, 999)}>Sourcify</A>
+                  </td>
+                </tr>
+              )}
+              {d && (
+                <tr>
+                  <td>Safe (2-of-3)</td>
+                  <td>
+                    <A href={addressUrl(d.safe)}>
+                      <code>{d.safe}</code>
+                    </A>
+                  </td>
+                  <td>proposer and guardian</td>
+                  <td>Safe's own contract</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+          <table className="stats-table">
+            <thead>
+              <tr>
+                <th>Token</th>
+                <th>Address on Elysium</th>
+                <th>Smallest order</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(d?.tokens ?? {}).map(([symbol, address]) => (
+                <tr key={symbol}>
+                  <td>{symbol}</td>
+                  <td>
+                    <A href={addressUrl(address)}>
+                      <code>{address}</code>
+                    </A>
+                  </td>
+                  <td>{{ USDC: "25", UBTC: "0.001", UETH: "0.02", USOL: "0.5", WHYPE: "0.5" }[symbol] ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Section>
+
+        <Section id="verify" title="Verify it yourself">
+          <ul>
+            <li>
+              <strong>Source:</strong> the code for the contracts, circuits, app and operator is public at <A href={REPO}>{REPO.replace("https://", "")}</A>,
+              with build and test instructions.
+            </li>
+            <li>
+              <strong>Deployed code:</strong> each contract's Sourcify page shows the exact source it runs.
+            </li>
+            <li>
+              <strong>Live build:</strong> <A href="/api/status">/api/status</A> shows the commit this site was built from and the matching public
+              commit.
+            </li>
+            <li>
+              <strong>Activity:</strong> <a href="/stats">/stats</a> counts deposits, orders, auctions, prints, RFQ blocks and withdrawals in your
+              browser, straight from the chain, and shows the query it uses.
+            </li>
+            <li>
+              <strong>Prints:</strong> every clearing price and volume is in the PrintRegistry's events and on the app's public prints view.
+            </li>
+          </ul>
+        </Section>
+      </div>
+      <SiteFooter />
+    </main>
+  );
+}
+
+export const Route = createFileRoute("/docs")({
+  head: () => ({
+    meta: [
+      { title: "Documentation — Luminary" },
+      { name: "description", content: "How Luminary's sealed call auctions on Elysium work: orders, clearing, proofs, prices, screening, governance, risks and contracts." },
+      { property: "og:title", content: "Documentation — Luminary" },
+      { property: "og:description", content: "How Luminary's sealed call auctions on Elysium work." },
+    ],
+  }),
+  component: Docs,
+});

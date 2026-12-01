@@ -15,7 +15,7 @@
 [![Mutation score](https://img.shields.io/badge/mutation%20score-90.4%25-0b0f12?labelColor=07090b&color=3fb950)](#testing-and-verification)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0b0f12?labelColor=07090b&color=9caab2)](LICENSE)
 
-**[App](https://useluminaries.com)** · **[X](https://x.com/LuminariesHL)** · **[How it works](#how-it-works)** · **[Deployments](#deployments)** · **[Security model](#security-model)** · **[Build & test](#build-and-test)**
+**[App](https://useluminaries.com)** · **[Docs](https://useluminaries.com/docs)** · **[X](https://x.com/LuminariesHL)** · **[How it works](#how-it-works)** · **[Deployments](#deployments)** · **[Security model](#security-model)** · **[Build & test](#build-and-test)**
 
 </div>
 
@@ -27,10 +27,12 @@
 
 Luminary is a venue for **sealed-bid, uniform-price call auctions** of crypto assets on Elysium, Kinetiq's Arbitrum
 Orbit L2 that settles to Hyperliquid's HyperEVM. Balances, orders and fills live in a **shielded note pool**, so what a
-participant holds and bids stays private, while every clearing result is public and verified on chain.
+participant holds and bids stays hidden from other traders and the public, while every clearing result is public and
+verified on chain.
 
 - **Sealed orders.** An order is encrypted in the browser and proven valid with a zero-knowledge proof before it rests
-  in an auction. Nobody sees the book.
+  in an auction. Other traders never see the book; until the threshold committee is switched on, the operator's
+  clearing key can read it (see [Security model](#security-model)).
 - **One clearing price.** At the call, every crossable order fills at a single price `p*` that maximizes volume inside
   a band around the Chainlink reference. The contract checks the clearing with an `AuctionClearProof` without ever
   seeing an order.

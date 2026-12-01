@@ -375,7 +375,7 @@ export default function Dashboard() {
         },
         (s) => toast.loading(t(s), { id }),
       );
-      toast.success(t("Order sealed. Your intent is private until the call."), { id });
+      toast.success(t("Order sealed. Only you and the operator can read it before the call."), { id });
       setModal(null);
       await refreshAccount();
     } catch (e) {
@@ -663,7 +663,7 @@ export default function Dashboard() {
           {view === "overview" && (
             <>
               <section className="dashboard-welcome">
-                <div><p className="eyebrow orange">{t("THE AUCTION FLOOR")}</p><h1>{t("Every order has its moment.")}</h1><p>{t("Your intent stays private. The outcome speaks for itself.")}</p></div>
+                <div><p className="eyebrow orange">{t("THE AUCTION FLOOR")}</p><h1>{t("Every order has its moment.")}</h1><p>{t("Your intent stays sealed. The outcome speaks for itself.")}</p></div>
                 <button className="icon-button" aria-label={t("Refresh")} disabled={busy} onClick={() => void run(async () => {}, "Refreshed.")}><RefreshCw className={busy ? "animate-spin" : ""} size={18} /></button>
               </section>
               <div className="dashboard-stats">
