@@ -2,7 +2,7 @@
 // an auditor creates a key and opens the grants sealed to it, rebuilding each account from public pool data. A grant
 // carries viewing material only (never the spending secret), so an auditor can read but never spend. Everything runs
 // in the browser; the auditor's private key never leaves it.
-import { Wallet, formatUnits, keccak256 } from "ethers";
+import { Wallet, formatUnits, getAddress, isAddress, keccak256 } from "ethers";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "@/components/language-provider";
@@ -17,9 +17,16 @@ import { ETH, ETH_UNIT, ready } from "@/shielded/protocol";
 
 type Row = Record<string, string | number | null>;
 
+/** A CSV cell that a spreadsheet will not run as a formula (=, +, -, @ and control characters get a leading quote). */
+export const csvCell = (v: unknown) => {
+  let s = String(v ?? "");
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return `"${s.replace(/"/g, '""')}"`;
+};
+
 function downloadCsv(rows: Row[], name: string) {
   const keys = Object.keys(rows[0] ?? {});
-  const csv = [keys.join(","), ...rows.map((r) => keys.map((k) => `"${String(r[k] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+  const csv = [keys.join(","), ...rows.map((r) => keys.map((k) => csvCell(r[k])).join(","))].join("\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   const a = document.createElement("a");
   a.href = url;
@@ -105,15 +112,18 @@ export function Disclosure({
         const text = await open(signer.privateKey, String(e.args["grant"]));
         if (!text) continue;
         const g = JSON.parse(text) as Grant;
+        // a grant only counts for the wallet that published it: one claiming another wallet is dropped
+        const from = String(e.args["from"]);
+        if (!isAddress(g.wallet) || !isAddress(from) || getAddress(g.wallet) !== getAddress(from)) continue;
         const seen = await rebuild({ owner: BigInt(g.owner), viewPriv: g.viewPriv, blindKey: BigInt(g.blindKey) }, g.wallet, data.leaves, data.events, unit);
         const totals = new Map<bigint, bigint>();
         for (const n of seen.notes) if (!n.spent && n.amount > 0n) totals.set(n.asset, (totals.get(n.asset) ?? 0n) + n.amount);
         out.push({
-          wallet: g.wallet,
+          wallet: getAddress(from),
           grantedAt: e.block,
           balances: [...totals].map(([asset, v]) => ({ symbol: symbol(asset), amount: fmt(asset, v) })),
           rows: [...seen.activity].reverse().map((a) => ({
-            wallet: g.wallet,
+            wallet: getAddress(from),
             block: a.block,
             type: a.type,
             asset: symbol(a.asset),

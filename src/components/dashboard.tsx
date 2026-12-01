@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Brand, ProtocolDialog, Socials } from "@/components/brand";
-import { Disclosure } from "@/components/disclosure";
+import { Disclosure, csvCell } from "@/components/disclosure";
 import { LanguageSwitcher, useTranslation } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -461,7 +461,7 @@ export default function Dashboard() {
       return;
     }
     const keys = Object.keys(rows[0]!);
-    const csv = [keys.join(","), ...rows.map((r) => keys.map((k) => `"${String(r[k] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+    const csv = [keys.join(","), ...rows.map((r) => keys.map((k) => csvCell(r[k])).join(","))].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
