@@ -17,12 +17,14 @@ import { Route as ProtocolRouteImport } from './routes/protocol'
 import { Route as StatsRouteImport } from './routes/stats'
 import { Route as TechnologyRouteImport } from './routes/technology'
 import { Route as VisionRouteImport } from './routes/vision'
+import { Route as VoteRouteImport } from './routes/vote'
 import { Route as ApiAuctionsRouteImport } from './routes/api/auctions'
 import { Route as ApiMarksRouteImport } from './routes/api/marks'
 import { Route as ApiPoolRouteImport } from './routes/api/pool'
 import { Route as ApiPrintsRouteImport } from './routes/api/prints'
 import { Route as ApiRfqRouteImport } from './routes/api/rfq'
 import { Route as ApiStatusRouteImport } from './routes/api/status'
+import { Route as ApiVotesRouteImport } from './routes/api/votes'
 import { Route as LegalPrivacyRouteImport } from './routes/legal/privacy'
 import { Route as LegalRisksRouteImport } from './routes/legal/risks'
 import { Route as LegalTermsRouteImport } from './routes/legal/terms'
@@ -75,6 +77,11 @@ const VisionRoute = VisionRouteImport.update({
   path: '/vision',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VoteRoute = VoteRouteImport.update({
+  id: '/vote',
+  path: '/vote',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuctionsRoute = ApiAuctionsRouteImport.update({
   id: '/api/auctions',
   path: '/api/auctions',
@@ -103,6 +110,11 @@ const ApiRfqRoute = ApiRfqRouteImport.update({
 const ApiStatusRoute = ApiStatusRouteImport.update({
   id: '/api/status',
   path: '/api/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVotesRoute = ApiVotesRouteImport.update({
+  id: '/api/votes',
+  path: '/api/votes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LegalPrivacyRoute = LegalPrivacyRouteImport.update({
@@ -170,12 +182,14 @@ export interface FileRoutesByFullPath {
   '/stats': typeof StatsRoute
   '/technology': typeof TechnologyRoute
   '/vision': typeof VisionRoute
+  '/vote': typeof VoteRoute
   '/api/auctions': typeof ApiAuctionsRoute
   '/api/marks': typeof ApiMarksRoute
   '/api/pool': typeof ApiPoolRoute
   '/api/prints': typeof ApiPrintsRoute
   '/api/rfq': typeof ApiRfqRoute
   '/api/status': typeof ApiStatusRoute
+  '/api/votes': typeof ApiVotesRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risks': typeof LegalRisksRoute
   '/legal/terms': typeof LegalTermsRoute
@@ -197,12 +211,14 @@ export interface FileRoutesByTo {
   '/stats': typeof StatsRoute
   '/technology': typeof TechnologyRoute
   '/vision': typeof VisionRoute
+  '/vote': typeof VoteRoute
   '/api/auctions': typeof ApiAuctionsRoute
   '/api/marks': typeof ApiMarksRoute
   '/api/pool': typeof ApiPoolRoute
   '/api/prints': typeof ApiPrintsRoute
   '/api/rfq': typeof ApiRfqRoute
   '/api/status': typeof ApiStatusRoute
+  '/api/votes': typeof ApiVotesRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risks': typeof LegalRisksRoute
   '/legal/terms': typeof LegalTermsRoute
@@ -225,12 +241,14 @@ export interface FileRoutesById {
   '/stats': typeof StatsRoute
   '/technology': typeof TechnologyRoute
   '/vision': typeof VisionRoute
+  '/vote': typeof VoteRoute
   '/api/auctions': typeof ApiAuctionsRoute
   '/api/marks': typeof ApiMarksRoute
   '/api/pool': typeof ApiPoolRoute
   '/api/prints': typeof ApiPrintsRoute
   '/api/rfq': typeof ApiRfqRoute
   '/api/status': typeof ApiStatusRoute
+  '/api/votes': typeof ApiVotesRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risks': typeof LegalRisksRoute
   '/legal/terms': typeof LegalTermsRoute
@@ -254,12 +272,14 @@ export interface FileRouteTypes {
     | '/stats'
     | '/technology'
     | '/vision'
+    | '/vote'
     | '/api/auctions'
     | '/api/marks'
     | '/api/pool'
     | '/api/prints'
     | '/api/rfq'
     | '/api/status'
+    | '/api/votes'
     | '/legal/privacy'
     | '/legal/risks'
     | '/legal/terms'
@@ -281,12 +301,14 @@ export interface FileRouteTypes {
     | '/stats'
     | '/technology'
     | '/vision'
+    | '/vote'
     | '/api/auctions'
     | '/api/marks'
     | '/api/pool'
     | '/api/prints'
     | '/api/rfq'
     | '/api/status'
+    | '/api/votes'
     | '/legal/privacy'
     | '/legal/risks'
     | '/legal/terms'
@@ -308,12 +330,14 @@ export interface FileRouteTypes {
     | '/stats'
     | '/technology'
     | '/vision'
+    | '/vote'
     | '/api/auctions'
     | '/api/marks'
     | '/api/pool'
     | '/api/prints'
     | '/api/rfq'
     | '/api/status'
+    | '/api/votes'
     | '/legal/privacy'
     | '/legal/risks'
     | '/legal/terms'
@@ -336,12 +360,14 @@ export interface RootRouteChildren {
   StatsRoute: typeof StatsRoute
   TechnologyRoute: typeof TechnologyRoute
   VisionRoute: typeof VisionRoute
+  VoteRoute: typeof VoteRoute
   ApiAuctionsRoute: typeof ApiAuctionsRoute
   ApiMarksRoute: typeof ApiMarksRoute
   ApiPoolRoute: typeof ApiPoolRoute
   ApiPrintsRoute: typeof ApiPrintsRoute
   ApiRfqRoute: typeof ApiRfqRoute
   ApiStatusRoute: typeof ApiStatusRoute
+  ApiVotesRoute: typeof ApiVotesRoute
   LegalPrivacyRoute: typeof LegalPrivacyRoute
   LegalRisksRoute: typeof LegalRisksRoute
   LegalTermsRoute: typeof LegalTermsRoute
@@ -413,6 +439,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VisionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/vote': {
+      id: '/vote'
+      path: '/vote'
+      fullPath: '/vote'
+      preLoaderRoute: typeof VoteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auctions': {
       id: '/api/auctions'
       path: '/api/auctions'
@@ -453,6 +486,13 @@ declare module '@tanstack/react-router' {
       path: '/api/status'
       fullPath: '/api/status'
       preLoaderRoute: typeof ApiStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/votes': {
+      id: '/api/votes'
+      path: '/api/votes'
+      fullPath: '/api/votes'
+      preLoaderRoute: typeof ApiVotesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/legal/privacy': {
@@ -544,12 +584,14 @@ const rootRouteChildren: RootRouteChildren = {
   StatsRoute: StatsRoute,
   TechnologyRoute: TechnologyRoute,
   VisionRoute: VisionRoute,
+  VoteRoute: VoteRoute,
   ApiAuctionsRoute: ApiAuctionsRoute,
   ApiMarksRoute: ApiMarksRoute,
   ApiPoolRoute: ApiPoolRoute,
   ApiPrintsRoute: ApiPrintsRoute,
   ApiRfqRoute: ApiRfqRoute,
   ApiStatusRoute: ApiStatusRoute,
+  ApiVotesRoute: ApiVotesRoute,
   LegalPrivacyRoute: LegalPrivacyRoute,
   LegalRisksRoute: LegalRisksRoute,
   LegalTermsRoute: LegalTermsRoute,

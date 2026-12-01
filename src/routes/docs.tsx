@@ -309,6 +309,11 @@ function Docs() {
             <li>
               <strong>The contracts are not upgradeable:</strong> no proxies and no <code>delegatecall</code>.
             </li>
+            <li>
+              <strong>Advisory votes:</strong> LUMI holders vote on <a href="/vote">/vote</a> about what the team builds and changes next. Votes are
+              signed in the wallet, weighed by LUMI at a snapshot block and public; they advise the team, and the Safe and the timelock still make every
+              change.
+            </li>
           </ul>
         </Section>
 

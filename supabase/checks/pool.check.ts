@@ -118,4 +118,16 @@ assert.equal(marks.nav.nav, "1004000");
 assert.equal(await val(`select has_table_privilege('anon', 'lum_pool_events', 'select')`), false);
 assert.equal(await val(`select has_function_privilege('anon', 'lum_pool_record(jsonb, bigint)', 'execute')`), false);
 
+// advisory votes (0009): one per wallet and proposal, changeable; the tally sums weight; receipts keep the signed text
+await q(`select lum_vote_put('p1', '0xAbC', 'yes', 10.5, 'msg1', '0xs1')`);
+await q(`select lum_vote_put('p1', '0xdef', 'no', 2, 'msg2', '0xs2')`);
+await q(`select lum_vote_put('p1', '0xabc', 'no', 10.5, 'msg3', '0xs3')`); // the same wallet changes its vote
+const tally = await val(`select lum_vote_tally('p1')`);
+assert.deepEqual(tally, [{ choice: "no", weight: "12.5", voters: 2 }]);
+const receipts = await val(`select lum_vote_receipts('p1')`);
+assert.equal(receipts.length, 2);
+assert.equal(receipts.find((r: any) => r.wallet === "0xabc").message, "msg3");
+await assert.rejects(q(`select lum_vote_put('p1', '0x1', 'yes', 0, 'm', 's')`), "a vote needs weight");
+assert.equal(await val(`select has_function_privilege('anon', 'lum_vote_put(text, text, text, numeric, text, text)', 'execute')`), false);
+
 console.log("pool.check: ok");
