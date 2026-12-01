@@ -3314,5 +3314,25 @@
   "Vote": [
     "投票",
     "投票"
+  ],
+  "Send privately": [
+    "私密转账",
+    "非公開で送る"
+  ],
+  "Send privately to a shielded address": [
+    "私密转账到隐私地址",
+    "シールドアドレスへ非公開で送る"
+  ],
+  "Recipient's shielded address": [
+    "收款人的隐私地址",
+    "受取人のシールドアドレス"
+  ],
+  "The amount and both parties stay hidden inside the pool; the recipient finds it in their Treasury. Token sends are submitted from your wallet, so the chain shows your wallet used the pool, not what it sent or to whom.": [
+    "金额和双方在资金池内均保持隐藏；收款人会在其资金库中看到。代币转账由您的钱包提交，因此链上会显示您的钱包使用了资金池，但不会显示发送了什么或发送给谁。",
+    "金額と双方はプール内で非公開のままです。受取人は自分のトレジャリーで確認できます。トークンの送金はウォレットから送信されるため、チェーン上ではウォレットがプールを使ったことは分かりますが、何を誰に送ったかは分かりません。"
+  ],
+  "Sent privately. It appears in the recipient's Treasury once it joins the pool tree.": [
+    "已私密发送。加入资金池树后，将显示在收款人的资金库中。",
+    "非公開で送りました。プールのツリーに加わると、受取人のトレジャリーに表示されます。"
   ]
 }
