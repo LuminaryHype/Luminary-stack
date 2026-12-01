@@ -3287,10 +3287,6 @@
     "结算提醒",
     "決済アラート"
   ],
-  "A browser notification when one of your orders settles, rolls or is voided, while this tab is open.": [
-    "在此标签页打开时，您的订单结算、顺延或作废时会收到浏览器通知。",
-    "このタブを開いている間、注文が決済・繰り越し・無効になると、ブラウザ通知でお知らせします。"
-  ],
   "Connect a wallet to check its LUMI balance.": [
     "连接钱包以查看其 LUMI 余额。",
     "ウォレットを接続して LUMI 残高を確認してください。"
@@ -3310,5 +3306,9 @@
   "Notifications are blocked for this site in your browser settings.": [
     "您的浏览器设置已阻止此网站的通知。",
     "ブラウザの設定で、このサイトの通知がブロックされています。"
+  ],
+  "A browser notification when one of your orders settles or is voided, while this tab is open. It never shows amounts, prices or markets: your operating system displays and keeps notifications.": [
+    "在此标签页打开时，您的订单结算或作废时会收到浏览器通知。通知不会显示数量、价格或市场：通知由您的操作系统显示并保存。",
+    "このタブを開いている間、注文が決済または無効になるとブラウザ通知でお知らせします。数量、価格、市場は表示しません。通知はオペレーティングシステムが表示・保存します。"
   ]
 }

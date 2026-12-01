@@ -16,7 +16,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { settlementAlert } from "@/lib/alerts";
+import { ALERT_TITLE, settlementAlert } from "@/lib/alerts";
 import { CHAIN_ID, DEPLOYMENT, LUMI, LUMI_HOLDER_MIN, MARKETS, NATIVE, QUOTE, addressUrl, assetOf, txUrl, type Market } from "@/lib/luminary-config";
 import { injectedWallet, loadLive, micro, type Live, type LiveAuction, type LivePrint } from "@/lib/luminary-client";
 import { ShieldedAccount, newSession, preloadProver, readIntents, sendIntent, type RfqIntent, type RfqSession } from "@/shielded/client";
@@ -210,7 +210,8 @@ export default function Dashboard() {
     if (!before || !alerts || !holder || typeof Notification === "undefined" || Notification.permission !== "granted") return;
     for (const o of snap.orders) {
       const body = settlementAlert(before.get(o.id), o);
-      if (body) new Notification(`Luminary · auction #${o.auctionId} · ${o.symbol}`, { body, icon: "/icon-192.png", tag: o.id });
+      // the OS shows and keeps notifications: a generic text and a random tag, never the order's details or id
+      if (body) new Notification(ALERT_TITLE, { body, icon: "/icon-192.png", tag: crypto.randomUUID() });
     }
   }, [snap, alerts, holder]);
 
@@ -938,7 +939,7 @@ export default function Dashboard() {
                     <div className="lumi-perk">
                       <div>
                         <strong>{t("Settlement alerts")}</strong>
-                        <small>{t("A browser notification when one of your orders settles, rolls or is voided, while this tab is open.")}</small>
+                        <small>{t("A browser notification when one of your orders settles or is voided, while this tab is open. It never shows amounts, prices or markets: your operating system displays and keeps notifications.")}</small>
                       </div>
                       <Switch checked={alerts && holder} disabled={!connected || !holder} onCheckedChange={(on) => void toggleAlerts(on)} aria-label={t("Settlement alerts")} />
                     </div>
