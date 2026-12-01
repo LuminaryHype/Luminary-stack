@@ -3334,5 +3334,129 @@
   "Sent privately. It appears in the recipient's Treasury once it joins the pool tree.": [
     "已私密发送。加入资金池树后，将显示在收款人的资金库中。",
     "非公開で送りました。プールのツリーに加わると、受取人のトレジャリーに表示されます。"
+  ],
+  "Disclosure": [
+    "信息披露",
+    "開示"
+  ],
+  "SELECTIVE DISCLOSURE": [
+    "选择性披露",
+    "選択的開示"
+  ],
+  "Show your account to an auditor": [
+    "向审计方展示您的账户",
+    "監査人にアカウントを見せる"
+  ],
+  "Read-only access for an accountant or auditor, and a statement of your activity. Nobody else can see either.": [
+    "为会计师或审计方提供只读访问权限，并提供您的活动报表。其他人都无法看到。",
+    "会計士や監査人向けの読み取り専用アクセスと、活動の明細書。ほかの誰にも見えません。"
+  ],
+  "Share with an auditor": [
+    "与审计方共享",
+    "監査人と共有"
+  ],
+  "READ-ONLY": [
+    "只读",
+    "読み取り専用"
+  ],
+  "Give an accountant or auditor read-only access to this account: every note, order and fill, past and future. They can never spend.": [
+    "为会计师或审计方提供此账户的只读访问权限：包括过去和未来的每个票据、订单和成交。他们永远无法动用资金。",
+    "会計士や監査人に、このアカウントの読み取り専用アクセスを与えます。過去と今後のすべてのノート、注文、約定が対象です。資金を動かすことは決してできません。"
+  ],
+  "Auditor's public key": [
+    "审计方的公钥",
+    "監査人の公開鍵"
+  ],
+  "I understand this cannot be taken back: once the auditor has read it, they can keep following this account.": [
+    "我了解此操作无法撤回：审计方读取后，可以持续查看此账户。",
+    "これは取り消せないことを理解しています。監査人が一度読むと、このアカウントを見続けることができます。"
+  ],
+  "Share read-only access": [
+    "共享只读访问权限",
+    "読み取り専用アクセスを共有"
+  ],
+  "The access is sealed to the auditor's key and published on chain; only that key can open it. Your wallet sends the transaction.": [
+    "访问权限被密封给审计方的密钥并发布在链上；只有该密钥可以打开。交易由您的钱包发送。",
+    "アクセスは監査人の鍵に向けて封印され、オンチェーンに公開されます。開けるのはその鍵だけです。トランザクションはウォレットから送信されます。"
+  ],
+  "Shared. The auditor can now read this account, but never spend from it.": [
+    "已共享。审计方现在可以读取此账户，但永远无法动用其资金。",
+    "共有しました。監査人はこのアカウントを読めますが、資金を動かすことは決してできません。"
+  ],
+  "Statement": [
+    "报表",
+    "明細書"
+  ],
+  "Every deposit, order, fill, refund, transfer and withdrawal of this account, rebuilt in your browser from public pool data.": [
+    "此账户的每笔存款、订单、成交、退款、转账和提取，均在您的浏览器中根据公开的资金池数据重建。",
+    "このアカウントのすべての入金、注文、約定、返金、送金、出金を、公開プールデータからブラウザ内で再構築します。"
+  ],
+  "Download statement": [
+    "下载报表",
+    "明細書をダウンロード"
+  ],
+  "For auditors": [
+    "审计方专用",
+    "監査人向け"
+  ],
+  "NO WALLET NEEDED": [
+    "无需钱包",
+    "ウォレット不要"
+  ],
+  "Create an auditor key, send its public key to the account owner, and open what they share with you here.": [
+    "创建审计方密钥，将其公钥发送给账户所有者，然后在此打开他们与您共享的内容。",
+    "監査人の鍵を作成し、その公開鍵をアカウントの所有者に送り、共有された内容をここで開きます。"
+  ],
+  "Create an auditor key": [
+    "创建审计方密钥",
+    "監査人の鍵を作成"
+  ],
+  "Public key (send this):": [
+    "公钥（发送此项）：",
+    "公開鍵（これを送る）："
+  ],
+  "Private key (keep this safe, it opens the grants):": [
+    "私钥（请妥善保管，用于打开授权）：",
+    "秘密鍵（安全に保管してください。共有を開くのに使います）："
+  ],
+  "Generated in your browser and not stored anywhere. Save the private key now; without it the grants cannot be opened.": [
+    "在您的浏览器中生成，不会存储在任何地方。请立即保存私钥；没有它将无法打开授权。",
+    "ブラウザ内で生成され、どこにも保存されません。今すぐ秘密鍵を保存してください。それがないと共有を開けません。"
+  ],
+  "Auditor private key": [
+    "审计方私钥",
+    "監査人の秘密鍵"
+  ],
+  "Opening…": [
+    "正在打开…",
+    "開いています…"
+  ],
+  "Open shared accounts": [
+    "打开共享的账户",
+    "共有されたアカウントを開く"
+  ],
+  "The key is used only in this page to open the grants; it is never sent anywhere.": [
+    "该密钥仅在此页面中用于打开授权，绝不会发送到任何地方。",
+    "鍵はこのページで共有を開くためだけに使われ、どこにも送信されません。"
+  ],
+  "shared at block ": [
+    "共享于区块 ",
+    "共有ブロック "
+  ],
+  "No balance in the pool.": [
+    "资金池中没有余额。",
+    "プールに残高はありません。"
+  ],
+  "Type": [
+    "类型",
+    "種類"
+  ],
+  "Download this account's statement": [
+    "下载此账户的报表",
+    "このアカウントの明細書をダウンロード"
+  ],
+  "No grants have been shared with this key yet.": [
+    "尚无授权与此密钥共享。",
+    "この鍵にはまだ共有がありません。"
   ]
 }

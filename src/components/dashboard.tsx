@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Brand, ProtocolDialog, Socials } from "@/components/brand";
+import { Disclosure } from "@/components/disclosure";
 import { LanguageSwitcher, useTranslation } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -28,6 +29,7 @@ const views = [
   { id: "prints", label: "Public prints", icon: ScanLine },
   { id: "rfq", label: "RFQ desk", icon: Handshake },
   { id: "treasury", label: "Treasury", icon: Wallet },
+  { id: "disclosure", label: "Disclosure", icon: ShieldCheck },
 ];
 const KIND_LABEL: Record<string, string> = { OPEN: "Opening call", CLOSE: "Closing call", MIDNIGHT: "Midnight call", RFQ: "RFQ block" };
 // a deposit's screening status (ShieldedAccount.view().deposits)
@@ -859,6 +861,13 @@ export default function Dashboard() {
                   <small className="muted">{t("An RFQ block crosses whole at the pinned reference, or both sides are refunded. It never rolls.")}</small>
                 </section>
               </div>
+            </>
+          )}
+
+          {view === "disclosure" && (
+            <>
+              <PageHeading kicker="SELECTIVE DISCLOSURE" title="Show your account to an auditor" description="Read-only access for an accountant or auditor, and a statement of your activity. Nobody else can see either." />
+              <Disclosure account={account} activity={snap?.activity ?? []} run={run} busy={busy} />
             </>
           )}
 

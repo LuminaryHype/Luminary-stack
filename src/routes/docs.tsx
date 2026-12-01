@@ -245,7 +245,7 @@ function Docs() {
           <p>
             You can show your own history to an auditor without giving up control. The DisclosureRegistry publishes your viewing material sealed to
             the auditor's key: they can rebuild your notes, orders and results from public data, but cannot spend. A grant cannot be taken back once
-            read.
+            read. In the app, the Disclosure page shares access, downloads your statement, and lets an auditor open what was shared with them.
           </p>
         </Section>
 
