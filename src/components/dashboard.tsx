@@ -1056,6 +1056,7 @@ export default function Dashboard() {
                 <>
                   <label className="modal-label">{t("Recipient's shielded address")}<Input value={recipient} onChange={(e) => setRecipient(e.target.value.trim())} placeholder="lm…" aria-label={t("Recipient's shielded address")} /></label>
                   <p className="footnote">{t("The amount and both parties stay hidden inside the pool; the recipient finds it in their Treasury. Token sends are submitted from your wallet, so the chain shows your wallet used the pool, not what it sent or to whom.")}</p>
+                  <p className="footnote">{t("The recipient can withdraw it once screening has approved your deposit; until then it can only go back to your deposit address.")}</p>
                 </>
               )}
               {fundAction === "unshield" && fundAsset !== NATIVE && <p className="footnote">{t("Token withdrawals are sent from your wallet; HYPE withdrawals go through the relayer.")}</p>}

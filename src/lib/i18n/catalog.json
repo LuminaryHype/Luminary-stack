@@ -3462,5 +3462,9 @@
   "Some shared grants could not be read and were skipped.": [
     "部分共享授权无法读取，已跳过。",
     "読み取れない共有があったため、スキップしました。"
+  ],
+  "The recipient can withdraw it once screening has approved your deposit; until then it can only go back to your deposit address.": [
+    "筛查批准您的存款后，收款方即可提取；在此之前，这笔资金只能退回您的存款地址。",
+    "審査があなたの入金を承認すると、受取人は出金できます。それまでは、あなたの入金アドレスにしか戻せません。"
   ]
 }

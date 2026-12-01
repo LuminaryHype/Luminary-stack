@@ -199,6 +199,12 @@ function Docs() {
               from your notes; or you can submit it from your own wallet.
             </li>
             <li>
+              <strong>Send privately</strong> to another account's shielded address (lm…, from its Treasury): the amount and both parties stay
+              hidden in the pool. The address carries a checksum, so a typo is refused. Received value keeps the label of the deposit it came
+              from: the recipient can withdraw it once screening has approved that deposit; until then it can only go back to the sender's
+              deposit address.
+            </li>
+            <li>
               <strong>Ragequit.</strong> Every deposit can always go back to the address that made it, with no screening, no operator, no owner and
               no pause able to stop it. In the app it is Treasury's Emergency exit; it is also a public function on the AuctionPool
               contract. It reveals which deposit the value came from, and your wallet pays the gas.
