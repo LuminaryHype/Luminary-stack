@@ -334,7 +334,7 @@ function Docs() {
               offered to wallets holding LUMI (checked in the browser, so a convenience, not a protocol feature).
             </li>
             <li>
-              <strong>What it does not do:</strong> it has no role in the protocol's contracts yet. No fees are paid in it or shared with holders, it
+              <strong>What it does not do:</strong> it has no role in the protocol's contracts yet. No fees are paid in it or shared with holders,
               holding it earns nothing, and orders and exits are the same for everyone.
             </li>
             <li>
