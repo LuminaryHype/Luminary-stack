@@ -108,14 +108,23 @@ export function Disclosure({
       const latest = new Map<string, PoolEvent>();
       for (const e of grants) latest.set(String(e.args["from"]).toLowerCase(), e);
       const out: Audited[] = [];
+      let skipped = 0;
       for (const e of latest.values()) {
-        const text = await open(signer.privateKey, String(e.args["grant"]));
-        if (!text) continue;
-        const g = JSON.parse(text) as Grant;
-        // a grant only counts for the wallet that published it: one claiming another wallet is dropped
+        // anyone can publish a grant to a public auditor key: a malformed one is skipped, never fatal for the rest
+        let g: Grant, seen: Awaited<ReturnType<typeof rebuild>>;
         const from = String(e.args["from"]);
-        if (!isAddress(g.wallet) || !isAddress(from) || getAddress(g.wallet) !== getAddress(from)) continue;
-        const seen = await rebuild({ owner: BigInt(g.owner), viewPriv: g.viewPriv, blindKey: BigInt(g.blindKey) }, g.wallet, data.leaves, data.events, unit);
+        try {
+          const text = await open(signer.privateKey, String(e.args["grant"]));
+          if (!text) throw new Error("unreadable");
+          g = JSON.parse(text) as Grant;
+          // a grant only counts for the wallet that published it: one claiming another wallet is dropped
+          if (!isAddress(g.wallet) || !isAddress(from) || getAddress(g.wallet) !== getAddress(from)) throw new Error("wrong wallet");
+          if (!/^\d+$/.test(String(g.owner)) || !/^\d+$/.test(String(g.blindKey)) || !/^0x[0-9a-fA-F]{64}$/.test(String(g.viewPriv))) throw new Error("malformed");
+          seen = await rebuild({ owner: BigInt(g.owner), viewPriv: g.viewPriv, blindKey: BigInt(g.blindKey) }, g.wallet, data.leaves, data.events, unit);
+        } catch {
+          skipped++;
+          continue;
+        }
         const totals = new Map<bigint, bigint>();
         for (const n of seen.notes) if (!n.spent && n.amount > 0n) totals.set(n.asset, (totals.get(n.asset) ?? 0n) + n.amount);
         out.push({
@@ -135,7 +144,8 @@ export function Disclosure({
         });
       }
       setAudited(out);
-      if (!out.length) toast.info(t("No grants have been shared with this key yet."));
+      if (skipped) toast.warning(t("Some shared grants could not be read and were skipped."));
+      if (!out.length && !skipped) toast.info(t("No grants have been shared with this key yet."));
     } catch (e) {
       toast.error(t(String((e as Error)?.message ?? e)));
     } finally {

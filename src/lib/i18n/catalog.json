@@ -3458,5 +3458,9 @@
   "No grants have been shared with this key yet.": [
     "尚无授权与此密钥共享。",
     "この鍵にはまだ共有がありません。"
+  ],
+  "Some shared grants could not be read and were skipped.": [
+    "部分共享授权无法读取，已跳过。",
+    "読み取れない共有があったため、スキップしました。"
   ]
 }
