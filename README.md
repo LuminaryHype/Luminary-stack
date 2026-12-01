@@ -133,17 +133,21 @@ flowchart LR
 
 **Elysium mainnet (chain ID 99901)** · explorer [elysium.kinetiq.xyz](https://elysium.kinetiq.xyz/explorer) · gas in HYPE
 
-| Contract | Address |
-| --- | --- |
-| AuctionPool | [`0xC6201e94FF6Ce6DD9a5918C493f9dE9d897Da33F`](https://elysium.kinetiq.xyz/address/0xC6201e94FF6Ce6DD9a5918C493f9dE9d897Da33F) |
-| RfqDesk | [`0xeA1C416d50a076bC69cD8B00A1346F8EFBB4057A`](https://elysium.kinetiq.xyz/address/0xeA1C416d50a076bC69cD8B00A1346F8EFBB4057A) |
-| ScreeningGate | [`0x354153a447b978b38c3a01E2503ad99e2796bdc5`](https://elysium.kinetiq.xyz/address/0x354153a447b978b38c3a01E2503ad99e2796bdc5) |
-| PrintRegistry | [`0x725721E2F9E332c0927fF6d895702E2A913f0F9F`](https://elysium.kinetiq.xyz/address/0x725721E2F9E332c0927fF6d895702E2A913f0F9F) |
-| DisclosureRegistry | [`0x8d366b92FD161e8b57a046d6046A06Df6b77C2e6`](https://elysium.kinetiq.xyz/address/0x8d366b92FD161e8b57a046d6046A06Df6b77C2e6) |
-| Owner · TimelockController (48 h) | [`0x7E52e5b210034DC3B252Faf740300A406C6eAd87`](https://elysium.kinetiq.xyz/address/0x7E52e5b210034DC3B252Faf740300A406C6eAd87) |
-| Safe (2-of-3, proposer and guardian) | [`0x6Cc54Bb49D9f26b2968A09F2019021D77381EA97`](https://elysium.kinetiq.xyz/address/0x6Cc54Bb49D9f26b2968A09F2019021D77381EA97) |
-| PriceMirror (mirrored Chainlink feeds) | [`0x11FFef5BA283cC80d85a680aB992EfE3cd82D04a`](https://elysium.kinetiq.xyz/address/0x11FFef5BA283cC80d85a680aB992EfE3cd82D04a) |
-| PriceRelay (on HyperEVM, chain 999) | `0x6C141FB723fDE136D0686B14830Edc9508A2665f` |
+| Contract | Address | Source |
+| --- | --- | --- |
+| AuctionPool | [`0xC6201e94FF6Ce6DD9a5918C493f9dE9d897Da33F`](https://elysium.kinetiq.xyz/address/0xC6201e94FF6Ce6DD9a5918C493f9dE9d897Da33F) | [Sourcify, exact](https://repo.sourcify.dev/99901/0xC6201e94FF6Ce6DD9a5918C493f9dE9d897Da33F) |
+| RfqDesk | [`0xeA1C416d50a076bC69cD8B00A1346F8EFBB4057A`](https://elysium.kinetiq.xyz/address/0xeA1C416d50a076bC69cD8B00A1346F8EFBB4057A) | [Sourcify, exact](https://repo.sourcify.dev/99901/0xeA1C416d50a076bC69cD8B00A1346F8EFBB4057A) |
+| ScreeningGate | [`0x354153a447b978b38c3a01E2503ad99e2796bdc5`](https://elysium.kinetiq.xyz/address/0x354153a447b978b38c3a01E2503ad99e2796bdc5) | [Sourcify, exact](https://repo.sourcify.dev/99901/0x354153a447b978b38c3a01E2503ad99e2796bdc5) |
+| PrintRegistry | [`0x725721E2F9E332c0927fF6d895702E2A913f0F9F`](https://elysium.kinetiq.xyz/address/0x725721E2F9E332c0927fF6d895702E2A913f0F9F) | [Sourcify, exact](https://repo.sourcify.dev/99901/0x725721E2F9E332c0927fF6d895702E2A913f0F9F) |
+| DisclosureRegistry | [`0x8d366b92FD161e8b57a046d6046A06Df6b77C2e6`](https://elysium.kinetiq.xyz/address/0x8d366b92FD161e8b57a046d6046A06Df6b77C2e6) | [Sourcify, exact](https://repo.sourcify.dev/99901/0x8d366b92FD161e8b57a046d6046A06Df6b77C2e6) |
+| Owner · TimelockController (48 h) | [`0x7E52e5b210034DC3B252Faf740300A406C6eAd87`](https://elysium.kinetiq.xyz/address/0x7E52e5b210034DC3B252Faf740300A406C6eAd87) | [Sourcify, exact](https://repo.sourcify.dev/99901/0x7E52e5b210034DC3B252Faf740300A406C6eAd87) |
+| Safe (2-of-3, proposer and guardian) | [`0x6Cc54Bb49D9f26b2968A09F2019021D77381EA97`](https://elysium.kinetiq.xyz/address/0x6Cc54Bb49D9f26b2968A09F2019021D77381EA97) | Safe's own proxy (not this repository's code) |
+| PriceMirror (mirrored Chainlink feeds) | [`0x11FFef5BA283cC80d85a680aB992EfE3cd82D04a`](https://elysium.kinetiq.xyz/address/0x11FFef5BA283cC80d85a680aB992EfE3cd82D04a) | [Sourcify, exact](https://repo.sourcify.dev/99901/0x11FFef5BA283cC80d85a680aB992EfE3cd82D04a) |
+| PriceRelay (on HyperEVM, chain 999) | `0x6C141FB723fDE136D0686B14830Edc9508A2665f` | [Sourcify, exact](https://repo.sourcify.dev/999/0x6C141FB723fDE136D0686B14830Edc9508A2665f) |
+
+The seven UltraHonk proof verifiers, their 14 linked libraries and the five mirrored feeds are exact matches on
+Sourcify too: every address is in [`contracts/deployments/99901.json`](contracts/deployments/99901.json) and the deploy
+broadcast, and `https://repo.sourcify.dev/99901/<address>` shows each one's source at tag `elysium-v1`.
 
 | Market | Token on Elysium | Decimals | Minimum lock |
 | --- | --- | --- | --- |
