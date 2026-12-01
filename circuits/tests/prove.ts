@@ -5,14 +5,17 @@ import { hex } from "./hash";
 
 export const DIR = "C:/luminarylah/circuits";
 const WSL_DIR = "/mnt/c/luminarylah/circuits";
-const NARGO = "/home/powerz/.nargo/bin/nargo";
-const BB = "/home/powerz/.bb/bb";
+// the WSL user's own installs (noirup, bbup); `~` is expanded by bash inside WSL
+const NARGO = "~/.nargo/bin/nargo";
+const BB = "~/.bb/bb";
 
 export type Value = bigint | boolean | Value[] | { [field: string]: Value };
 
 function wsl(cmd: string, args: string[]) {
-  // absolute paths only: wsl.exe expands $VARS from the Windows environment before bash sees them
-  const r = spawnSync("wsl.exe", ["-d", "Ubuntu", "--cd", WSL_DIR, "--", cmd, ...args], { encoding: "utf8" });
+  // wsl.exe expands $VARS before bash sees them, so arguments stay plain (paths and flags, no $ or quotes); bash then
+  // expands the command's ~. Quoting only keeps a space inside one argument.
+  const quote = (a: string) => `'${a}'`;
+  const r = spawnSync("wsl.exe", ["-d", "Ubuntu", "--cd", WSL_DIR, "--", "bash", "-c", [cmd, ...args.map(quote)].join(" ")], { encoding: "utf8" });
   if (r.status !== 0) throw new Error(`${cmd} ${args.join(" ")}\n${r.stdout}\n${r.stderr}`);
 }
 
