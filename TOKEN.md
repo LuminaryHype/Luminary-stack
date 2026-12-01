@@ -20,8 +20,7 @@ block numbers and transaction hashes are links to the Elysium explorer.
 
 ## Burns
 
-Sent to the dead address `0x000000000000000000000000000000000000dEaD`, all from
-[`0xd261…f6aa`](https://elysium.kinetiq.xyz/address/0xd261181f93f87716d8c6c73b736dd60c12a2f6aa):
+Sent to the dead address `0x000000000000000000000000000000000000dEaD`, all from one wallet (each transaction is linked):
 
 | Block | LUMI | Transaction |
 | --- | ---: | --- |
