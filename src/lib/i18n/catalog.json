@@ -231,9 +231,9 @@
     "风险与资格",
     "リスクと参加資格"
   ],
-  "Private before the call.": [
-    "竞价前保持私密。",
-    "オークション前は非公開。"
+  "Sealed before the call.": [
+    "竞价前保持密封。",
+    "オークション前は封印。"
   ],
   "Verifiable after it.": [
     "结束后可供验证。",
@@ -287,9 +287,9 @@
     "确定时刻。",
     "実行の瞬間を定める。"
   ],
-  "AuctionCalendar defines each collection window and its call block. The scheduler opens three calls for every market each day, weekends included: 00:00, 08:00 and 16:00 UTC.": [
-    "AuctionCalendar 定义各个订单收集窗口及其竞价区块。调度器每天为每个市场开启三场竞价，周末无休：UTC 00:00、08:00 与 16:00。",
-    "AuctionCalendar が注文の受付期間と実行ブロックを定義します。スケジューラーは週末も含めて毎日、各市場に 3 回のコールを設けます：UTC 00:00、08:00、16:00。"
+  "The operator’s scheduler, off chain, opens three calls for every market each day, weekends included: 00:00, 08:00 and 16:00 UTC. At the call, pin fixes the call block and the reference price on chain.": [
+    "运营方的链下调度器每天为每个市场开启三场竞价，周末无休：UTC 00:00、08:00 与 16:00。竞价时，pin 在链上固定竞价区块与参考价格。",
+    "運営者のオフチェーンのスケジューラーは、週末も含めて毎日、各市場に 3 回のコールを設けます：UTC 00:00、08:00、16:00。コール時に pin がオンチェーンで実行ブロックと参照価格を確定します。"
   ],
   "Compute the cross.": [
     "计算撮合。",
@@ -1527,9 +1527,9 @@
     "让结果透明。",
     "結果に透明性を。"
   ],
-  "Each scheduled call publishes one uniform price. Individual orders stay private.": [
-    "每场预定竞价公布一个统一价格。单笔订单保持私密。",
-    "予定された各回で単一価格を公開します。個別注文は非公開です。"
+  "Each scheduled call publishes one uniform price. Individual orders stay hidden from other traders.": [
+    "每场预定竞价公布一个统一价格。单笔订单对其他交易者保持隐藏。",
+    "予定された各回で単一価格を公開します。個別注文は他の参加者には見えません。"
   ],
   "SAMPLE RECORDS": [
     "示例记录",
@@ -1971,9 +1971,9 @@
     "待审阅草案",
     "確認用の草案"
   ],
-  "Prepared 21 September 2026": [
-    "编写于 2026 年 9 月 21 日",
-    "2026 年 9 月 21 日作成"
+  "Prepared 1 December 2026 (updated for Elysium mainnet)": [
+    "编写于 2026 年 12 月 1 日（已针对 Elysium 主网更新）",
+    "2026 年 12 月 1 日作成（Elysium メインネット向けに更新）"
   ],
   "ON THIS PAGE": [
     "本页内容",
@@ -2683,9 +2683,9 @@
     "每天三场竞价，周末无休：UTC 00:00、08:00 与 16:00。若中继的参考价格已超过 25 小时，该场竞价作废。",
     "毎日 3 回のコールを週末も含めて実施します：UTC 00:00、08:00、16:00。中継された参照価格が 25 時間より古い場合、そのコールは無効になります。"
   ],
-  "Each settled call publishes one uniform price, in the same transaction that verifies its clearing proof. Individual orders stay private.": [
-    "每次结算的竞价会在验证其清算证明的同一笔交易中公布统一价格。个人订单保持私密。",
-    "決済された各コールは、清算証明を検証するのと同じトランザクションで単一価格を公開します。個々の注文は非公開のままです。"
+  "Each settled call publishes one uniform price, in the same transaction that verifies its clearing proof. Individual orders stay hidden from other traders.": [
+    "每次结算的竞价会在验证其清算证明的同一笔交易中公布统一价格。单笔订单对其他交易者保持隐藏。",
+    "決済された各コールは、清算証明を検証するのと同じトランザクションで単一価格を公開します。個々の注文は他の参加者には見えません。"
   ],
   "ON CHAIN": [
     "链上",
@@ -3075,9 +3075,9 @@
     "本服务仅面向允许使用本服务的司法辖区内符合条件的参与者。本网站不核实您的资格，仅根据制裁名单核查存款人。您有责任仅在获准的地区使用本服务。",
     "本サービスは、利用が認められている法域の適格な参加者のみを対象としています。本サイトは参加資格を確認せず、入金者を制裁リストと照合するのみです。利用が認められている場合に限って利用する責任は利用者にあります。"
   ],
-  "Do not rely on access to this website as permission to purchase, sell, hold or transfer an asset in any jurisdiction. The terms of the bridges and issuers behind UBTC, UETH, USOL and USDC apply.": [
-    "请勿将访问本网站视为在任何司法辖区购买、出售、持有或转让资产的许可。UBTC、UETH、USOL 与 USDC 背后的跨链桥及发行方条款同样适用。",
-    "本サイトへのアクセスを、いずれかの法域で資産を購入、売却、保有、移転する許可とみなさないでください。UBTC、UETH、USOL、USDC の背後にあるブリッジと発行者の規約が適用されます。"
+  "Do not rely on access to this website as permission to purchase, sell, hold or transfer an asset in any jurisdiction. The terms of the bridges and issuers behind UBTC, UETH, USOL, WHYPE and USDC apply.": [
+    "请勿将访问本网站视为在任何司法辖区购买、出售、持有或转让资产的许可。UBTC、UETH、USOL、WHYPE 与 USDC 背后的跨链桥及发行方条款同样适用。",
+    "本サイトへのアクセスを、いずれかの法域で資産を購入、売却、保有、移転する許可とみなさないでください。UBTC、UETH、USOL、WHYPE、USDC の背後にあるブリッジと発行者の規約が適用されます。"
   ],
   "Never share a private key or seed phrase. The interface never asks for them: it asks your wallet for one signature, from which your shielded keys are derived in your browser.": [
     "切勿分享私钥或助记词。界面从不索取这些信息：它只请求您的钱包签署一次，您的隐私密钥由该签名在浏览器中派生。",
@@ -3127,9 +3127,9 @@
     "制裁筛查",
     "制裁スクリーニング"
   ],
-  "Depositor wallet addresses, which are public on chain, are checked against Chainalysis’s on-chain sanctions oracle on Ethereum, read through a public Ethereum node. The operator keeps each result and re-checks it daily. A deposit that is not cleared is left out of the association set; its depositor can still take it back with a ragequit.": [
-    "存款人的钱包地址在链上公开，会通过以太坊上 Chainalysis 的链上制裁预言机（经由公共以太坊节点读取）进行核查。运营方会保留每次结果并每日重新核查。未通过筛查的存款不会纳入关联集合；其存款人仍可通过 ragequit 取回。",
-    "オンチェーンで公開されている入金者のウォレットアドレスは、Ethereum 上の Chainalysis のオンチェーン制裁オラクル（公開 Ethereum ノード経由で読み取り）で照合されます。運営者は各結果を保持し、毎日再確認します。承認されなかった入金はアソシエーションセットから除外されますが、入金者は ragequit で取り戻すことができます。"
+  "Depositor wallet addresses, which are public on chain, are checked against Chainalysis’s on-chain sanctions oracle on Ethereum, read through a public Ethereum node (PublicNode by default), which receives each address as part of the query. The operator keeps each result and re-checks it daily. A deposit that is not cleared is left out of the association set; its depositor can still take it back with a ragequit.": [
+    "存款人的钱包地址在链上公开，会通过以太坊上 Chainalysis 的链上制裁预言机进行核查，查询经由公共以太坊节点（默认为 PublicNode）完成，该节点会在查询中收到每个地址。运营方会保留每次结果并每日重新核查。未通过筛查的存款不会纳入关联集合；其存款人仍可通过 ragequit 取回。",
+    "オンチェーンで公開されている入金者のウォレットアドレスは、Ethereum 上の Chainalysis のオンチェーン制裁オラクルで照合されます。照会は公開 Ethereum ノード（既定では PublicNode）経由で行われ、そのノードは照会の一部として各アドレスを受け取ります。運営者は各結果を保持し、毎日再確認します。承認されなかった入金はアソシエーションセットから除外されますが、入金者は ragequit で取り戻すことができます。"
   ],
   "The site caches public pool data (the note tree and pool events) in IndexedDB so later visits load faster. It holds nothing secret. The luminary_language local storage preference remembers your language, and the sidebar_state cookie remembers navigation preferences for up to seven days. Clearing site data removes all of it.": [
     "本网站会在 IndexedDB 中缓存公开的隐私池数据（票据树与隐私池事件），以便之后访问时加载更快。其中不含任何机密信息。luminary_language 本地存储偏好会记住您的语言，sidebar_state Cookie 会记住导航偏好，最长七天。清除网站数据即可将其全部删除。",
@@ -3183,9 +3183,9 @@
     "跨链代币",
     "ブリッジされたトークン"
   ],
-  "UBTC, UETH, USOL and USDC on Elysium are canonical-bridge representations of tokens on HyperEVM, which in turn depend on their own issuers and bridges. Each step adds bridge, issuer, custody and smart-contract risk: a failure or pause anywhere along the way can leave a token unredeemable or worth less than the asset it tracks. WHYPE is wrapped HYPE, the native coin of Elysium.": [
-    "Elysium 上的 UBTC、UETH、USOL 与 USDC 是 HyperEVM 上代币经官方跨链桥映射的代表，而这些代币本身又依赖各自的发行方与跨链桥。每一环节都会增加跨链桥、发行方、托管与智能合约风险：任何环节出现故障或暂停，都可能导致代币无法赎回，或价值低于其所跟踪的资产。WHYPE 是 Elysium 原生币 HYPE 的封装版本。",
-    "Elysium 上の UBTC、UETH、USOL、USDC は、HyperEVM 上のトークンを正規ブリッジで表したものであり、それらのトークン自体もそれぞれの発行者とブリッジに依存しています。各段階でブリッジ、発行者、保管、スマートコントラクトのリスクが加わり、どこかで障害や停止が起きると、トークンが償還できなくなったり、追跡する資産より価値が下がったりする可能性があります。WHYPE は Elysium のネイティブコインである HYPE をラップしたものです。"
+  "UBTC, UETH, USOL, WHYPE and USDC on Elysium are canonical-bridge representations of tokens on HyperEVM, which in turn depend on their own issuers and bridges. Each step adds bridge, issuer, custody and smart-contract risk: a failure or pause anywhere along the way can leave a token unredeemable or worth less than the asset it tracks. WHYPE is the bridged form of HyperEVM’s wrapped HYPE: it crosses through its own bridge gateway, and its token contract is upgradeable.": [
+    "Elysium 上的 UBTC、UETH、USOL、WHYPE 与 USDC 是 HyperEVM 上代币经官方跨链桥映射的代表，而这些代币本身又依赖各自的发行方与跨链桥。每一环节都会增加跨链桥、发行方、托管与智能合约风险：任何环节出现故障或暂停，都可能导致代币无法赎回，或价值低于其所跟踪的资产。WHYPE 是 HyperEVM 上封装 HYPE 的跨链形式：它通过自己的跨链网关传输，其代币合约可升级。",
+    "Elysium 上の UBTC、UETH、USOL、WHYPE、USDC は、HyperEVM 上のトークンを正規ブリッジで表したものであり、それらのトークン自体もそれぞれの発行者とブリッジに依存しています。各段階でブリッジ、発行者、保管、スマートコントラクトのリスクが加わり、どこかで障害や停止が起きると、トークンが償還できなくなったり、追跡する資産より価値が下がったりする可能性があります。WHYPE は HyperEVM 上のラップされた HYPE をブリッジしたもので、専用のブリッジゲートウェイを通り、トークンコントラクトはアップグレード可能です。"
   ],
   "Public metrics": [
     "公开数据",

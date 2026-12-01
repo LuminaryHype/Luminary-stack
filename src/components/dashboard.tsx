@@ -755,7 +755,7 @@ export default function Dashboard() {
           {view === "prints" && (
             <>
               <PageHeading kicker="AN OPEN RECORD" title="Public prints" description="A clearing price and crossed volume. Nothing about your identity." action={<Button variant="outline" onClick={() => exportData(filteredPrints as unknown as Record<string, unknown>[], "public-prints")}><Download size={16} />{t(" Export prints")}</Button>} />
-              <div className="print-summary"><ScanLine size={34} /><div><span>{t("Transparency at the outcome.")}</span><p>{t("Each settled call publishes one uniform price, in the same transaction that verifies its clearing proof. Individual orders stay private.")}</p></div><span className="demo-pill">{t("ON CHAIN")}</span></div>
+              <div className="print-summary"><ScanLine size={34} /><div><span>{t("Transparency at the outcome.")}</span><p>{t("Each settled call publishes one uniform price, in the same transaction that verifies its clearing proof. Individual orders stay hidden from other traders.")}</p></div><span className="demo-pill">{t("ON CHAIN")}</span></div>
               <div className="toolbar">
                 <Tabs value={filter} onValueChange={setFilter}><TabsList><TabsTrigger value="all">{t("All assets")}</TabsTrigger>{MARKETS.map((s) => <TabsTrigger value={s} key={s}>{s}</TabsTrigger>)}</TabsList></Tabs>
                 <SearchField value={search} onChange={setSearch} />

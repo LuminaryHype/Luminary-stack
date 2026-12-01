@@ -248,8 +248,8 @@ cd circuits && nargo test --workspace
 | End-to-end (local chain) | 21 app tests: deposits, sealed orders, settlement, RFQ, withdrawals, ragequit, screening, committee, alerts |
 | Off-chain line coverage | 95.2% of the SDK, workers and API |
 
-Every push runs the full suite in CI, together with Slither, Semgrep and a gitleaks secret scan; every Action is
-pinned to a commit.
+Every push runs the tests, circuits, end-to-end suite and coverage in CI, together with Slither, Semgrep and a gitleaks
+secret scan; every Action is pinned to a commit. The Halmos checks and mutation testing are run locally (results above).
 
 ## Security disclosure
 

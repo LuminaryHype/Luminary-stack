@@ -318,7 +318,7 @@ function Docs() {
           <ul>
             <li>One operator key can read sealed orders before the call, until the threshold committee is switched on.</li>
             <li>The Safe's three signer keys started on one machine. The 48-hour timelock bounds what a compromise could do.</li>
-            <li>The tokens are only as good as the bridges and issuers behind them.</li>
+            <li>The tokens are only as good as the bridges and issuers behind them. WHYPE crosses through its own bridge gateway, and its token contract is upgradeable.</li>
             <li>Prices cross a bridge and can lag within the 25-hour limit. Use limit prices.</li>
             <li>Deposits and withdrawals are linked to the wallets that make them.</li>
           </ul>
