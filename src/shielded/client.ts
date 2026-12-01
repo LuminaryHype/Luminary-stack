@@ -991,6 +991,11 @@ export class ShieldedAccount {
     return [{ symbol: "HYPE", amount: formatUnits(eth, 18) }, ...tokens];
   }
 
+  /** This wallet's balance of any ERC-20 on Elysium (for holder perks), as a decimal string. */
+  async tokenBalance(token: string, decimals: number) {
+    return formatUnits(BigInt(await this.call(token, ERC20.encodeFunctionData("balanceOf", [this.wallet]))), decimals);
+  }
+
   /**
    * Selective disclosure: seal this account's viewing material (never the spending secret) to an auditor's public key
    * and publish it in DisclosureRegistry. The auditor can then read every note, order and result of this account.

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, ArrowUpRight, BookOpen, CalendarDays, Check, CheckCheck, ChevronRight, Clock3, Coins, Copy, Download, ExternalLink, Handshake,
   Info, LayoutDashboard, Loader2, LockKeyhole, LogOut, Moon, Plus, RefreshCw, ScanLine, Search, ShieldCheck, Sunrise, Sunset, Wallet,
@@ -16,7 +16,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CHAIN_ID, DEPLOYMENT, MARKETS, NATIVE, QUOTE, addressUrl, assetOf, txUrl, type Market } from "@/lib/luminary-config";
+import { settlementAlert } from "@/lib/alerts";
+import { CHAIN_ID, DEPLOYMENT, LUMI, LUMI_HOLDER_MIN, MARKETS, NATIVE, QUOTE, addressUrl, assetOf, txUrl, type Market } from "@/lib/luminary-config";
 import { injectedWallet, loadLive, micro, type Live, type LiveAuction, type LivePrint } from "@/lib/luminary-client";
 import { ShieldedAccount, newSession, preloadProver, readIntents, sendIntent, type RfqIntent, type RfqSession } from "@/shielded/client";
 
@@ -166,6 +167,11 @@ export default function Dashboard() {
   const [rfqQty, setRfqQty] = useState("1");
   const [rfqLimit, setRfqLimit] = useState("");
   const [inbox, setInbox] = useState<{ id: number; from: string; intent: RfqIntent; mine?: boolean }[]>([]);
+  // LUMI holder perks: the balance is read in the browser; settlement alerts are browser notifications, nothing leaves it
+  const [lumi, setLumi] = useState<string | null>(null);
+  const [alerts, setAlerts] = useState(false);
+  const seenOrders = useRef<Map<string, string> | null>(null);
+  const holder = lumi !== null && Number(lumi) >= LUMI_HOLDER_MIN;
 
   const load = useCallback(async () => {
     try {
@@ -181,7 +187,44 @@ export default function Dashboard() {
     await acc.sync();
     setSnap(acc.view());
     setWalletBal(await acc.walletBalances().catch(() => []));
+    if (LUMI) setLumi(await acc.tokenBalance(LUMI.address, LUMI.decimals).catch(() => null));
   }, [account]);
+
+  // read the LUMI balance as soon as a wallet connects (the 20 s poll keeps it fresh), and restore the alerts choice
+  useEffect(() => {
+    if (!account) return setLumi(null);
+    if (LUMI) void account.tokenBalance(LUMI.address, LUMI.decimals).then(setLumi, () => setLumi(null));
+    try {
+      setAlerts(localStorage.getItem("luminary:alerts") === "on" && typeof Notification !== "undefined" && Notification.permission === "granted");
+    } catch {
+      // storage blocked: alerts start off
+    }
+  }, [account]);
+
+  // settlement alerts: tell the holder when one of their orders leaves "open" or "pinned"
+  useEffect(() => {
+    if (!snap) return void (seenOrders.current = null);
+    const now = new Map(snap.orders.map((o) => [o.id, o.status]));
+    const before = seenOrders.current;
+    seenOrders.current = now;
+    if (!before || !alerts || !holder || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    for (const o of snap.orders) {
+      const body = settlementAlert(before.get(o.id), o);
+      if (body) new Notification(`Luminary · auction #${o.auctionId} · ${o.symbol}`, { body, icon: "/icon-192.png", tag: o.id });
+    }
+  }, [snap, alerts, holder]);
+
+  async function toggleAlerts(on: boolean) {
+    if (on && typeof Notification !== "undefined" && Notification.permission !== "granted") {
+      if ((await Notification.requestPermission()) !== "granted") return void toast.error(t("Notifications are blocked for this site in your browser settings."));
+    }
+    setAlerts(on);
+    try {
+      localStorage.setItem("luminary:alerts", on ? "on" : "off");
+    } catch {
+      // storage blocked: the choice lasts for this visit
+    }
+  }
 
   useEffect(() => {
     void load();
@@ -883,6 +926,29 @@ export default function Dashboard() {
                 ) : <Empty title="No deposits yet." description="Each deposit appears here with its screening status." />}
                 {snap?.associationRoot && <p className="screen-root">{t("Current approved set: ")}<code>{snap.associationRoot.slice(0, 10)}…{snap.associationRoot.slice(-6)}</code>{t(", checked against the screening gate on chain.")}</p>}
               </section>
+              {LUMI && (
+                <section className="panel lumi-panel">
+                  <div className="panel-title"><h2>{t("LUMI holder perks")}</h2><span className="small-label">{t("HOLDERS")}</span></div>
+                  <div className="lumi-body">
+                    <div className="lumi-balance">
+                      <span>{t("LUMI in this wallet")}</span>
+                      <strong>{connected ? (lumi === null ? "—" : fmtQty(Number(lumi), locale)) : "—"}</strong>
+                      <a className="small-link" href={addressUrl(LUMI.address)} target="_blank" rel="noreferrer">{LUMI.address.slice(0, 8)}…{LUMI.address.slice(-6)} <ArrowUpRight size={13} /></a>
+                    </div>
+                    <div className="lumi-perk">
+                      <div>
+                        <strong>{t("Settlement alerts")}</strong>
+                        <small>{t("A browser notification when one of your orders settles, rolls or is voided, while this tab is open.")}</small>
+                      </div>
+                      <Switch checked={alerts && holder} disabled={!connected || !holder} onCheckedChange={(on) => void toggleAlerts(on)} aria-label={t("Settlement alerts")} />
+                    </div>
+                    <p className="lumi-note">
+                      {!connected ? t("Connect a wallet to check its LUMI balance.") : holder ? t("Unlocked: this wallet holds LUMI.") : t("Hold LUMI in this wallet to unlock holder perks.")}{" "}
+                      {t("The balance is read in your browser; nothing is sent to our servers. Exits, orders and every protocol function stay the same for everyone.")}
+                    </p>
+                  </div>
+                </section>
+              )}
               <section className="panel activity-panel">
                 <div className="panel-title"><h2>{t("Recent activity")}</h2><Activity size={17} /></div>
                 {snap?.activity.length ? snap.activity.slice(0, 12).map((a, i) => (

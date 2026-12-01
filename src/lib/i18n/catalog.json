@@ -3270,5 +3270,45 @@
   "It reveals which of your deposits the value came from, and your wallet pays the gas. For an ordinary withdrawal, choose Withdraw to my wallet instead.": [
     "它会公开这笔资金来自您的哪一笔存款，并由您的钱包支付 Gas。普通提取请改选“提取到我的钱包”。",
     "資金がどの入金から来たかが公開され、ガス代はウォレットが支払います。通常の出金には「ウォレットへ出金」を選んでください。"
+  ],
+  "LUMI holder perks": [
+    "LUMI 持有者权益",
+    "LUMI ホルダー特典"
+  ],
+  "HOLDERS": [
+    "持有者",
+    "ホルダー"
+  ],
+  "LUMI in this wallet": [
+    "此钱包中的 LUMI",
+    "このウォレットの LUMI"
+  ],
+  "Settlement alerts": [
+    "结算提醒",
+    "決済アラート"
+  ],
+  "A browser notification when one of your orders settles, rolls or is voided, while this tab is open.": [
+    "在此标签页打开时，您的订单结算、顺延或作废时会收到浏览器通知。",
+    "このタブを開いている間、注文が決済・繰り越し・無効になると、ブラウザ通知でお知らせします。"
+  ],
+  "Connect a wallet to check its LUMI balance.": [
+    "连接钱包以查看其 LUMI 余额。",
+    "ウォレットを接続して LUMI 残高を確認してください。"
+  ],
+  "Unlocked: this wallet holds LUMI.": [
+    "已解锁：此钱包持有 LUMI。",
+    "解除済み：このウォレットは LUMI を保有しています。"
+  ],
+  "Hold LUMI in this wallet to unlock holder perks.": [
+    "在此钱包中持有 LUMI 即可解锁持有者权益。",
+    "このウォレットで LUMI を保有すると、ホルダー特典が使えます。"
+  ],
+  "The balance is read in your browser; nothing is sent to our servers. Exits, orders and every protocol function stay the same for everyone.": [
+    "余额在您的浏览器中读取，不会发送到我们的服务器。退出、下单及所有协议功能对每个人都相同。",
+    "残高はブラウザ内で読み取り、当社のサーバーには何も送信しません。退出、注文、すべてのプロトコル機能は全員に同じです。"
+  ],
+  "Notifications are blocked for this site in your browser settings.": [
+    "您的浏览器设置已阻止此网站的通知。",
+    "ブラウザの設定で、このサイトの通知がブロックされています。"
   ]
 }

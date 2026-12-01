@@ -61,6 +61,12 @@ export const CONFIG = {
 /** HyperEVM, where the Chainlink feeds and PriceRelay live. */
 export const RELAY_CHAIN = { chainId: 999, rpcUrl: "https://rpc.hyperliquid.xyz/evm", explorer: "https://hyperevmscan.io" } as const;
 
+/** LUMI on Elysium: the address the homepage shows as its CA (VITE_CA, a plain Vercel variable), or null while unset. */
+const CA = (import.meta.env?.VITE_CA ?? "").trim();
+export const LUMI = /^0x[0-9a-fA-F]{40}$/.test(CA) ? { address: CA, decimals: 18 } : null;
+/** The LUMI a wallet holds to unlock holder perks in the terminal (checked in the browser; nothing is sent to a server). */
+export const LUMI_HOLDER_MIN = 1;
+
 export const assetOf = (symbol: string): Asset | undefined => (symbol === QUOTE.symbol ? QUOTE : ASSETS.find((a) => a.symbol === symbol));
 
 export const txUrl = (hash: string) => `${CONFIG.explorer}/tx/${hash}`;
