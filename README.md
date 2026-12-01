@@ -252,6 +252,23 @@ cd circuits && nargo test --workspace
 Every push runs the tests, circuits, end-to-end suite and coverage in CI, together with Slither, Semgrep and a gitleaks
 secret scan; every Action is pinned to a commit. The Halmos checks and mutation testing are run locally (results above).
 
+## V2 (in development)
+
+V2 is a new shielded pool with typed notes, built next to the live V1 stack. **Nothing of V2 is deployed and it takes
+no funds**; V1 stays exactly as above. Its code is kept private while it is built and will be published here, with its
+tests and verifiers, before any deployment.
+
+| Milestone | Status |
+| --- | --- |
+| Typed notes (asset, margin, position, ticket, Square, outcome), `PoolV2`, `MarketRegistry`, V1 → V2 migration | Built and tested |
+| Sharded calls: up to 256 sealed orders in four 64-order proofs settled at one price, in one transaction | Built and tested with real proofs |
+| HyperCore integration on HyperEVM: reference prices from the read precompiles, a desk that hedges through CoreWriter and confirms every fill by reading its position back | Built and tested |
+| Capped Tickets and margin perps: sealed leveraged calls, public liquidation buckets with private sizes, remainder claims, margin changes, funding | Built and tested locally |
+| Square Notes | In progress |
+| Lane between Elysium and HyperEVM, layered swap, outcome markets, LUMI staking tiers, web app and SDK | Planned |
+
+Every V2 milestone ships with Noir circuit tests and Foundry tests; the commits of this repository name each step.
+
 ## Security disclosure
 
 Please report vulnerabilities privately through **GitHub private vulnerability reporting**
