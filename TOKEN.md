@@ -47,6 +47,6 @@ Tokens at the dead address still count in `totalSupply()`; nobody can move them.
 
 ## Allocation and team wallets
 
-To be published by the team: the allocation, any vesting, and which wallets the team holds LUMI in. The wallets the
-team uses to test the protocol are listed on [useluminaries.com/stats](https://useluminaries.com/stats) and are never
+There is no vesting and no reserved allocation: no tokens are locked, scheduled or set aside for the team, investors or
+a treasury. The wallets the team uses to test the protocol are listed on [useluminaries.com/stats](https://useluminaries.com/stats) and are never
 counted as outside use.
