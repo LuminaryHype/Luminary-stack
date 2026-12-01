@@ -15,7 +15,7 @@
 [![Mutation score](https://img.shields.io/badge/mutation%20score-90.4%25-0b0f12?labelColor=07090b&color=3fb950)](#testing-and-verification)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0b0f12?labelColor=07090b&color=9caab2)](LICENSE)
 
-**[App](https://luminariesrh.com)** · **[How it works](#how-it-works)** · **[Deployments](#deployments)** · **[Security model](#security-model)** · **[Build & test](#build-and-test)**
+**[App](https://useluminaries.com)** · **[How it works](#how-it-works)** · **[Deployments](#deployments)** · **[Security model](#security-model)** · **[Build & test](#build-and-test)**
 
 </div>
 

@@ -90,11 +90,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "The call auction for crypto. Private orders. One clearing price.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "https://luminariesrh.com/social-preview.jpg" },
+      { property: "og:image", content: "https://useluminaries.com/social-preview.jpg" },
       { property: "og:image:width", content: "1600" },
       { property: "og:image:height", content: "913" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: "https://luminariesrh.com/social-preview.jpg" },
+      { name: "twitter:image", content: "https://useluminaries.com/social-preview.jpg" },
     ],
     links: [
       {

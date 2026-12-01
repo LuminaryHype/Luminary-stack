@@ -7,7 +7,7 @@
 // that pins earlier would open the original; with it, only the sealer's own order can be served. A rolled order rests
 // without a ciphertext on chain, so members skip it; the settlement leaves it out and its owner reclaims the lock.
 // Run one per member, on a host the operator does not control:
-//   MEMBER=<index> KEY_SHARE=<0x… from the DKG> RPC_URL=<your own Elysium RPC> BASE_URL=https://luminariesrh.com \
+//   MEMBER=<index> KEY_SHARE=<0x… from the DKG> RPC_URL=<your own Elysium RPC> BASE_URL=https://useluminaries.com \
 //     bun scripts/committee-member.ts [--once]
 import { Contract, JsonRpcProvider } from "ethers";
 import { DEPLOYMENT } from "@/lib/luminary-config";
@@ -17,7 +17,7 @@ import { operatorCiphertext, operatorKeyProof } from "@/shielded/orders";
 export interface Member {
   member: number; // 1..n
   keyShare: string; // this member's DKG key share (0x hex)
-  base: string; // the app, e.g. https://luminariesrh.com ("" for same-origin fetch)
+  base: string; // the app, e.g. https://useluminaries.com ("" for same-origin fetch)
   rpcUrl: string; // the member's own RPC, so the chain check does not depend on the operator
   pool?: string; // AuctionPool (default: the bundled deployment)
   fromBlock?: number; // where to look for OrderResting events (default: the deployment block)
@@ -87,7 +87,7 @@ if (import.meta.main) {
   const m: Member = {
     member: Number(process.env["MEMBER"]),
     keyShare: process.env["KEY_SHARE"]?.trim() ?? "",
-    base: (process.env["BASE_URL"] ?? "https://luminariesrh.com").replace(/\/$/, ""),
+    base: (process.env["BASE_URL"] ?? "https://useluminaries.com").replace(/\/$/, ""),
     rpcUrl: process.env["RPC_URL"]?.trim() ?? "",
   };
   if (!Number.isInteger(m.member) || m.member < 1 || !m.keyShare || !m.rpcUrl) throw new Error("set MEMBER (1..n), KEY_SHARE and RPC_URL");

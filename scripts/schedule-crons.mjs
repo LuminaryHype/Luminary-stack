@@ -1,9 +1,9 @@
 // Schedules the workers with Supabase pg_cron + pg_net: each job GETs a /api/cron route with the x-cron-secret header.
 // The secret is kept in Supabase Vault (read by the job at run time), never in git or in the job text. Re-runnable.
-// node --env-file=.env.local scripts/schedule-crons.mjs [base URL, default https://luminariesrh.com]
+// node --env-file=.env.local scripts/schedule-crons.mjs [base URL, default https://useluminaries.com]
 import postgres from "postgres";
 
-const base = (process.argv[2] ?? "https://luminariesrh.com").replace(/\/$/, "");
+const base = (process.argv[2] ?? "https://useluminaries.com").replace(/\/$/, "");
 const JOBS = [
   ["lum-tick", "* * * * *", "/api/cron/tick"],
   ["lum-nav", "*/5 * * * *", "/api/cron/nav"],
