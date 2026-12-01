@@ -129,6 +129,7 @@ assert.equal(await put("0xabc", "yes", 10.5, "msg1", "2026-12-01T20:00:00Z"), fa
 assert.equal(await put("0xabc", "yes", 10.5, "msg1", "2026-12-01T20:05:00Z"), false, "and so is one issued at the same time");
 const tally = await val(`select lum_vote_tally('p1')`);
 assert.deepEqual(tally, [{ choice: "no", weight: "12.5", voters: 2 }]);
+assert.deepEqual(await val(`select lum_vote_tally_split('p1', array['0xdef'])`), [{ choice: "no", weight: "12.5", voters: 2, teamWeight: "2", teamVoters: 1 }]);
 const receipts = await val(`select lum_vote_receipts('p1')`);
 assert.equal(receipts.length, 2);
 assert.equal(receipts.find((r: any) => r.wallet === "0xabc").message, "msg3");

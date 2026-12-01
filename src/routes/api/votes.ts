@@ -13,24 +13,22 @@ export const Route = createFileRoute("/api/votes")({
     handlers: {
       GET: ({ request }) =>
         handle(async () => {
+          const refused = limit(request, "votes-get", 120);
+          if (refused) return refused;
           const id = new URL(request.url).searchParams.get("receipts");
           if (id) return ok({ receipts: await rpc("lum_vote_receipts", { p_proposal: id }) });
           // per choice: all votes, and the part from team wallets (the same list /stats uses), shown apart for honesty
-          const team = teamWallets();
+          const team = [...teamWallets()];
+          type Row = { choice: string; weight: string; voters: number; teamWeight: string; teamVoters: number };
           const proposals = await Promise.all(
             PROPOSALS.map(async (p) => {
-              const votes = await rpc<{ wallet: string; choice: string; weight: string }[]>("lum_vote_receipts", { p_proposal: p.id });
-              const tally = p.options.map((choice) => {
-                const mine = votes.filter((v) => v.choice === choice);
-                const ofTeam = mine.filter((v) => team.has(v.wallet.toLowerCase()));
-                const sum = (vs: typeof votes) => String(vs.reduce((s, v) => s + Number(v.weight), 0));
-                return { choice, weight: sum(mine), voters: mine.length, teamWeight: sum(ofTeam), teamVoters: ofTeam.length };
-              });
+              const rows = await rpc<Row[]>("lum_vote_tally_split", { p_proposal: p.id, p_team: team });
+              const tally = p.options.map((choice) => rows.find((r) => r.choice === choice) ?? { choice, weight: "0", voters: 0, teamWeight: "0", teamVoters: 0 });
               return { ...p, open: isOpen(p), tally };
             }),
           );
           const res = ok({ proposals });
-          res.headers.set("Cache-Control", "public, max-age=10");
+          res.headers.set("Cache-Control", "public, max-age=10, s-maxage=10"); // the edge serves repeats
           return res;
         }),
       POST: ({ request }) =>

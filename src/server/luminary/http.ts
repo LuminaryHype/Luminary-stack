@@ -5,6 +5,8 @@ export const ok = (data: unknown, status = 200) => Response.json({ ok: true, dat
 /** A JSON error response: { ok: false, error } with `status`. */
 export const fail = (error: string, status = 400) => Response.json({ ok: false, error }, { status });
 
+const MAX_BODY_BYTES = 64 * 1024;
+
 /** A message that is safe to show the user. */
 export class UserError extends Error {}
 
@@ -20,11 +22,18 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
   }
 }
 
-/** The request body as a JSON object, or a 400 error when it is not one. */
-export const readJson = (request: Request): Promise<Record<string, unknown>> =>
-  request.json().then((b) => (b && typeof b === "object" ? b : {}), () => ({}));
+/** The request body as a JSON object ({} when it is not one). Bodies over 64 KB are refused on the bytes actually read. */
+export async function readJson(request: Request): Promise<Record<string, unknown>> {
+  const bytes = await request.arrayBuffer().catch(() => new ArrayBuffer(0));
+  if (bytes.byteLength > MAX_BODY_BYTES) throw new UserError("Request too large.");
+  try {
+    const b = JSON.parse(new TextDecoder().decode(bytes));
+    return b && typeof b === "object" ? b : {};
+  } catch {
+    return {};
+  }
+}
 
-const MAX_BODY_BYTES = 64 * 1024;
 const hits = new Map<string, number[]>();
 
 /**
@@ -37,8 +46,9 @@ export function limit(request: Request, route: string, max: number, windowMs = 6
   if (process.env["REQUEST_LIMITS"] === "off") return null; // the in-process end-to-end suite only
   const size = Number(request.headers.get("content-length") ?? 0);
   if (size > MAX_BODY_BYTES) return fail("Request too large.", 413);
-  // Vercel sets x-real-ip to the client's address; x-forwarded-for's first entry is the fallback
-  const ip = (request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for") ?? "unknown").split(",")[0]!.trim();
+  // only the platform's own header (Vercel sets x-real-ip to the client address); a caller-set header is never trusted, and
+  // requests without it share one bucket
+  const ip = request.headers.get("x-real-ip")?.trim() || "unknown";
   const key = `${route}:${ip}`;
   const now = Date.now();
   const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
