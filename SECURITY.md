@@ -59,7 +59,7 @@ relay).
 | PriceMirror (Elysium) | `update` | only the PriceRelay's aliased (L1→L2) address | store relayed rounds in the MirroredFeeds | no owner; a round older than or as old as the one held, or non-positive, is skipped |
 
 Off chain the operator also holds `SEAL_KEY` (opens sealed orders), `FEE_SECRET` (fee-note blindings), the database
-credentials, `CRON_SECRET` and `CHAINALYSIS_API_KEY`.
+credentials and `CRON_SECRET`.
 
 **What no role can do:** move a user's notes, mint notes (the desk is fixed and settles only with a proof), change a
 clearing away from the published rule, set a price (the mirror holds only rounds the relay read from Chainlink, and
@@ -112,11 +112,11 @@ These are known, documented and accepted at launch. Each names what would change
    queued call is alerted at once, and no owner power can block an exit, so users have two days to leave; at once they
    can only stop deposits or halt markets (the guardian powers). Changes when each signer moves to its own hardware
    wallet.
-4. **Screening depends on an outside API** (`offchain-backend|src/server/luminary/pool/association.ts|screening-api-dependency`).
-   Elysium has no on-chain sanctions oracle, so the association publisher screens depositors with Chainalysis's
-   free sanctions API. It fails closed (an unscreened depositor is not approved and can only ragequit) and re-checks
+4. **Screening depends on an oracle on another chain** (`offchain-backend|src/server/luminary/pool/association.ts|screening-api-dependency`).
+   Elysium has no sanctions oracle of its own, so the association publisher reads Chainalysis's sanctions oracle on
+   Ethereum (`0x40C5…C8fb`, through a public node). It fails closed (an unscreened depositor is not approved and can only ragequit) and re-checks
    every 24 hours; an outage delays approvals. A depositor sanctioned after approval stays approved until the next
-   successful check (an API error keeps the last verdict, so through an outage longer than a day), and a label
+   successful check (a read error keeps the last verdict, so through an outage longer than a day), and a label
    removed from the set still proves against the gate's previous roots (it keeps the last eight) until newer roots
    replace them, which happens only when the set changes. The gate's blocklist (owner, 48 h) is the on-chain backstop.
 5. **The tokens are only as good as the bridge** (was `rwa-tokenized-stocks|contracts/src/auctionpool.sol|forced-burn-insolvency`, Low).
@@ -225,7 +225,7 @@ from one place.
 | Price feed wrong or stale | Stale rounds void auctions by themselves; for a wrong price, `haltMarket(token)` from the Safe | Queue a `setMarket` with a corrected feed through the timelock |
 | Price relay stalled | Check `/api/status` and the operator's HYPE on HyperEVM; anyone can call `PriceRelay.relay()` or redeem a pending ticket on Elysium | Auctions void until a fresh round lands; nothing is at risk |
 | Bridge or token problem (a bridged token stops moving, loses its backing, or USDC depegs) | `haltMarket(token)` from the Safe (for USDC, every market): no new orders, pins void | Tell holders; withdrawals of a token that cannot move revert until it does |
-| Screening API down or key missing | Nothing is lost: new depositors wait (ragequit stays open) | Check `/api/status`; renew `CHAINALYSIS_API_KEY` |
+| Sanctions oracle unreadable | Nothing is lost: new depositors wait (ragequit stays open) | Check `/api/status`; point `SANCTIONS_RPC_URL` at another Ethereum node |
 | Workers down | Nothing is at risk: auctions void or are abandoned after an hour and every lock is reclaimable | Check `/api/status`, Vercel logs, Supabase `pg_cron` |
 
 ## Static analysis triage

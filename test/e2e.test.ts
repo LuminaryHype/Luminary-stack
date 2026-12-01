@@ -24,6 +24,7 @@ let S: Account;
 let ticking = true;
 let tickerNav = true; // the ticker's own alert runs would consume the events the alerts test watches
 let drained = false; // a test emptied the operator wallet on purpose: the ticker's sends fail for that reason meanwhile
+let drains = 0; // drains so far: a tick that overlapped one (started before, ended after the refill) is quiet too
 let ticker: Promise<void>;
 let ticks = 0;
 const errors: string[] = [];
@@ -45,9 +46,9 @@ async function tick() {
     const size = Number(await app.contract.pool().getFunction("treeSize")());
     await app.db.rpc("lum_pool_put_state", { p_name: "treeQueue", p_value: { size, since: 0 } });
   }
-  const quiet = drained;
+  const [quiet, epoch] = [drained, drains];
   const r = await cron("tick");
-  if (quiet || drained) return r;
+  if (quiet || drained || drains !== epoch) return r;
   for (const [step, v] of Object.entries(r)) if (v && typeof v === "object" && "error" in v) errors.push(`${step}: ${v.error}`);
   return r;
 }
@@ -425,6 +426,7 @@ test("the relayer refuses malformed, underpaid and replayed calls", async () => 
   const op = await L.operator.getAddress();
   const funds = await L.chain.getBalance(op);
   drained = true;
+  drains++;
   await L.chain.send("anvil_setBalance", [op, "0x0"]);
   try {
     expect((await post({ ...sent, id: hexlify(randomBytes(16)).slice(2) })).ok).toBe(false);
@@ -460,6 +462,7 @@ test("alerts reach the webhook, and a failed delivery is retried", async () => {
     await L.chain.send("anvil_mine", ["0x1"]);
     await Bun.sleep(300);
     drained = true;
+    drains++;
     await L.chain.send("anvil_setBalance", [op, "0x" + parseUnits("0.001", 18).toString(16)]);
     expect((await cron("nav"))["alerts"].sent).toBe(false);
     process.env["ALERT_WEBHOOK_URL"] = "http://hook.local";

@@ -157,7 +157,7 @@ export async function startLocal(): Promise<Local> {
   Object.assign(process.env, {
     RPC_URL: url,
     RELAY_RPC_URL: url,
-    CHAINALYSIS_API_KEY: "local-key",
+    SANCTIONS_RPC_URL: "http://sanctions.local",
     DATABASE_URL: "postgres://local:5432/luminary",
     OPERATOR_PRIVATE_KEY: account(0).privateKey,
     SEAL_KEY: seal.privateKey,
@@ -185,7 +185,7 @@ export async function startLocal(): Promise<Local> {
 }
 
 /** fetch() of "/api/..." goes to the route handlers in-process; the alert webhook (http://hook.local, /fail answers 500)
- * and the Chainalysis sanctions API are faked. */
+ * and the node serving Chainalysis's sanctions oracle are faked. */
 async function routeFetch(webhook: string[], relayed: Record<string, unknown>[], sanctioned: Set<string>) {
   const native = globalThis.fetch;
   const routes = new Map<string, Record<string, (ctx: { request: Request }) => Promise<Response>>>();
@@ -213,10 +213,11 @@ async function routeFetch(webhook: string[], relayed: Record<string, unknown>[],
       webhook.push(String(init?.body ?? ""));
       return new Response("ok");
     }
-    if (href.startsWith("https://public.chainalysis.com/api/v1/address/")) {
-      const address = href.split("/").pop()!.toLowerCase();
-      if (new Headers(init?.headers).get("X-API-Key") !== "local-key") return new Response("unauthorized", { status: 403 });
-      return Response.json({ identifications: sanctioned.has(address) ? [{ category: "sanctions", name: "test" }] : [] });
+    if (href.startsWith("http://sanctions.local")) {
+      // eth_call isSanctioned(address) on the oracle: the address is the last 20 bytes of the calldata
+      const { id, params } = JSON.parse(String(init?.body)) as { id: number; params: [{ data: string }] };
+      const address = "0x" + params[0].data.slice(-40).toLowerCase();
+      return Response.json({ jsonrpc: "2.0", id, result: "0x" + "0".repeat(63) + (sanctioned.has(address) ? "1" : "0") });
     }
     return native(input, init);
   }) as typeof fetch;

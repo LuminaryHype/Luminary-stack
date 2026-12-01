@@ -1,10 +1,10 @@
 // Association set publisher. The approved labels are the settlement fee label plus every deposit whose depositor
-// passes screening: not sanctioned (Chainalysis's free sanctions API; Elysium has no on-chain sanctions oracle)
-// and allowed by the screening gate (its blocklist). The operator (the gate's poster) publishes their root, and a
+// passes screening: not sanctioned (Chainalysis's sanctions oracle, read on Ethereum since Elysium has none; no key
+// needed) and allowed by the screening gate (its blocklist). The operator (the gate's poster) publishes their root, and a
 // withdrawal proves its label is in a recent root without saying which deposit it is. The list behind each root is
 // kept so clients can build their membership path.
-// Screening fails closed: a depositor is approved only after a clean check; without CHAINALYSIS_API_KEY, or while the
-// API errs, a new depositor stays out (their deposit can always ragequit back to them). Verdicts are kept and
+// Screening fails closed: a depositor is approved only after a clean check; while the oracle cannot be read, a new
+// depositor stays out (their deposit can always ragequit back to them). Verdicts are kept and
 // re-checked every SCREEN_EVERY_SEC, so a passing outage does not drop depositors already approved.
 import { FEE_LABEL, aspLeaf, hex, ready, rootOf } from "@/shielded/protocol";
 import { rpc } from "../db";
@@ -13,7 +13,10 @@ import { sendOperator } from "./sends";
 
 const SCREEN_EVERY_SEC = 24 * 3_600;
 const MAX_CHECKS_PER_RUN = 40; // API calls per run; the rest are screened on the next runs
-const SANCTIONS_API = "https://public.chainalysis.com/api/v1/address/";
+// Chainalysis's sanctions oracle (same address on every chain it is deployed to); SANCTIONS_RPC_URL overrides the node
+const SANCTIONS_ORACLE = "0x40C57923924B5c5c5455c48D93317139ADDaC8fb";
+const SANCTIONS_RPC = "https://ethereum-rpc.publicnode.com";
+const IS_SANCTIONED = "0xdf592f7d"; // isSanctioned(address)
 
 export interface Association {
   root: string;
@@ -25,33 +28,35 @@ interface Verdict {
   at: number; // unix seconds of the check
 }
 
-/** One address against the sanctions API: true when it has no sanctions identification. */
-async function notSanctioned(address: string, key: string) {
-  const res = await fetch(SANCTIONS_API + address, { headers: { "X-API-Key": key, accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) throw new Error(`sanctions API ${res.status}`);
-  const body = (await res.json()) as { identifications?: unknown[] };
-  if (!Array.isArray(body.identifications)) throw new Error("sanctions API: unexpected reply");
-  return body.identifications.length === 0;
+/** One address against the sanctions oracle: true when it is not sanctioned. Throws when the answer is not a clean bool. */
+async function notSanctioned(address: string) {
+  const data = IS_SANCTIONED + address.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+  const res = await fetch(process.env["SANCTIONS_RPC_URL"]?.trim() || SANCTIONS_RPC, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: SANCTIONS_ORACLE, data }, "latest"] }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`sanctions oracle RPC ${res.status}`);
+  const result = ((await res.json()) as { result?: string }).result;
+  if (result !== "0x" + "0".repeat(64) && result !== "0x" + "0".repeat(63) + "1") throw new Error("sanctions oracle: unexpected reply");
+  return result.endsWith("0");
 }
 
 /** Screening verdicts for `addresses`: cached, refreshed when older than SCREEN_EVERY_SEC, missing when never checked. */
 async function screen(addresses: string[]) {
   const now = Math.floor(Date.now() / 1000);
   const verdicts = (await rpc<Record<string, Verdict> | null>("lum_pool_get_state", { p_name: "screening" })) ?? {};
-  const key = process.env["CHAINALYSIS_API_KEY"]?.trim();
   const due = addresses.filter((a) => !verdicts[a] || now - verdicts[a]!.at > SCREEN_EVERY_SEC).slice(0, MAX_CHECKS_PER_RUN);
   const errors: string[] = [];
-  if (!key && due.length) errors.push(`CHAINALYSIS_API_KEY missing: ${due.length} depositor(s) not screened`);
-  if (key) {
-    for (const a of due) {
-      try {
-        verdicts[a] = { ok: await notSanctioned(a, key), at: now };
-      } catch (e) {
-        errors.push(`${a}: ${String((e as Error)?.message ?? e).slice(0, 80)}`); // keeps the last verdict, if any
-      }
+  for (const a of due) {
+    try {
+      verdicts[a] = { ok: await notSanctioned(a), at: now };
+    } catch (e) {
+      errors.push(`${a}: ${String((e as Error)?.message ?? e).slice(0, 80)}`); // keeps the last verdict, if any
     }
-    if (due.length) await rpc("lum_pool_put_state", { p_name: "screening", p_value: verdicts });
   }
+  if (due.length) await rpc("lum_pool_put_state", { p_name: "screening", p_value: verdicts });
   return { verdicts, errors };
 }
 
