@@ -39,7 +39,7 @@ export function checkVote(v: VoteInput, now = Date.now()) {
     // falls through to the mismatch below
   }
   if (signer !== wallet) throw new UserError("The signature does not match this wallet.");
-  return { proposal: p, choice: v.choice, wallet, message, signature: String(v.signature) };
+  return { proposal: p, choice: v.choice, wallet, message, signature: String(v.signature), issued: new Date(issued).toISOString() };
 }
 
 /** Records a vote weighted by the wallet's LUMI at the snapshot block; returns that weight. */
@@ -49,6 +49,8 @@ export async function castVote(v: VoteInput) {
   const raw = await archiveProvider().call({ to: LUMI.address, data: ERC20.encodeFunctionData("balanceOf", [c.wallet]), blockTag: c.proposal.snapshotBlock });
   const weight = formatUnits(BigInt(raw), LUMI.decimals);
   if (Number(weight) < LUMI_HOLDER_MIN) throw new UserError(`This wallet held no LUMI at the snapshot (block ${c.proposal.snapshotBlock}).`);
-  await rpc("lum_vote_put", { p_proposal: c.proposal.id, p_wallet: c.wallet, p_choice: c.choice, p_weight: weight, p_message: c.message, p_signature: c.signature });
+  // only a vote issued after the wallet's current one replaces it: an older signature (say, from the public receipts) is refused
+  const put = await rpc<boolean>("lum_vote_put", { p_proposal: c.proposal.id, p_wallet: c.wallet, p_choice: c.choice, p_weight: weight, p_message: c.message, p_signature: c.signature, p_issued: c.issued });
+  if (!put) throw new UserError("A newer vote from this wallet is already counted. Sign again to change it.");
   return weight;
 }

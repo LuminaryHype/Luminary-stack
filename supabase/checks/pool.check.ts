@@ -118,16 +118,21 @@ assert.equal(marks.nav.nav, "1004000");
 assert.equal(await val(`select has_table_privilege('anon', 'lum_pool_events', 'select')`), false);
 assert.equal(await val(`select has_function_privilege('anon', 'lum_pool_record(jsonb, bigint)', 'execute')`), false);
 
-// advisory votes (0009): one per wallet and proposal, changeable; the tally sums weight; receipts keep the signed text
-await q(`select lum_vote_put('p1', '0xAbC', 'yes', 10.5, 'msg1', '0xs1')`);
-await q(`select lum_vote_put('p1', '0xdef', 'no', 2, 'msg2', '0xs2')`);
-await q(`select lum_vote_put('p1', '0xabc', 'no', 10.5, 'msg3', '0xs3')`); // the same wallet changes its vote
+// advisory votes (0009, 0010): one per wallet and proposal; a later-issued vote replaces it, an older one is refused (no
+// replay from the public receipts); the tally sums weight; receipts keep the signed text
+const put = (w: string, c: string, weight: number, msg: string, issued: string) =>
+  val(`select lum_vote_put('p1', $1, $2, $3, $4, '0xs', $5::timestamptz)`, [w, c, weight, msg, issued]);
+assert.equal(await put("0xAbC", "yes", 10.5, "msg1", "2026-12-01T20:00:00Z"), true);
+assert.equal(await put("0xdef", "no", 2, "msg2", "2026-12-01T20:00:00Z"), true);
+assert.equal(await put("0xabc", "no", 10.5, "msg3", "2026-12-01T20:05:00Z"), true); // the same wallet changes its vote
+assert.equal(await put("0xabc", "yes", 10.5, "msg1", "2026-12-01T20:00:00Z"), false, "replaying the older signed vote is refused");
+assert.equal(await put("0xabc", "yes", 10.5, "msg1", "2026-12-01T20:05:00Z"), false, "and so is one issued at the same time");
 const tally = await val(`select lum_vote_tally('p1')`);
 assert.deepEqual(tally, [{ choice: "no", weight: "12.5", voters: 2 }]);
 const receipts = await val(`select lum_vote_receipts('p1')`);
 assert.equal(receipts.length, 2);
 assert.equal(receipts.find((r: any) => r.wallet === "0xabc").message, "msg3");
-await assert.rejects(q(`select lum_vote_put('p1', '0x1', 'yes', 0, 'm', 's')`), "a vote needs weight");
-assert.equal(await val(`select has_function_privilege('anon', 'lum_vote_put(text, text, text, numeric, text, text)', 'execute')`), false);
+await assert.rejects(put("0x1", "yes", 0, "m", "2026-12-01T20:00:00Z"), "a vote needs weight");
+assert.equal(await val(`select has_function_privilege('anon', 'lum_vote_put(text, text, text, numeric, text, text, timestamptz)', 'execute')`), false);
 
 console.log("pool.check: ok");
