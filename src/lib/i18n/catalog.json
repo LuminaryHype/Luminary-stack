@@ -3194,5 +3194,61 @@
   "Docs": [
     "文档",
     "ドキュメント"
+  ],
+  "Deposits": [
+    "存款",
+    "入金"
+  ],
+  "SCREENING": [
+    "筛查",
+    "スクリーニング"
+  ],
+  "Transaction": [
+    "交易",
+    "トランザクション"
+  ],
+  "Screened and approved": [
+    "已筛查并批准",
+    "スクリーニング済み・承認済み"
+  ],
+  "Waiting for screening": [
+    "等待筛查",
+    "スクリーニング待ち"
+  ],
+  "Status unavailable": [
+    "状态暂不可用",
+    "ステータスを取得できません"
+  ],
+  "In the approved set: it can fund orders and withdrawals.": [
+    "已纳入批准集合：可用于下单和提取。",
+    "承認セットに含まれています。注文と出金に使えます。"
+  ],
+  "Screening usually takes a few minutes. Until it passes, you can still take this deposit back with a ragequit.": [
+    "筛查通常需要几分钟。在通过之前，您仍可通过 ragequit 取回这笔存款。",
+    "スクリーニングは通常数分で完了します。通過するまでの間も、ragequit でこの入金を取り戻せます。"
+  ],
+  "Being added to the pool's tree, usually within a minute.": [
+    "正在加入资金池的默克尔树，通常在一分钟内完成。",
+    "プールのツリーに追加中です。通常 1 分以内に完了します。"
+  ],
+  "The approved set could not be read just now. Refresh to try again.": [
+    "暂时无法读取批准集合。请刷新后重试。",
+    "現在、承認セットを読み取れません。更新して再試行してください。"
+  ],
+  "Current approved set:": [
+    "当前批准集合：",
+    "現在の承認セット："
+  ],
+  ", checked against the screening gate on chain.": [
+    "，已与链上筛查合约核对。",
+    "（オンチェーンのスクリーニングゲートで確認済み）。"
+  ],
+  "No deposits yet.": [
+    "尚无存款。",
+    "まだ入金はありません。"
+  ],
+  "Each deposit appears here with its screening status.": [
+    "每笔存款都会连同其筛查状态显示在这里。",
+    "各入金はスクリーニングの状態とともにここに表示されます。"
   ]
 }

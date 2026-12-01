@@ -121,7 +121,8 @@ function Docs() {
             </li>
             <li>
               <strong>Deposit.</strong> In the app, open Treasury and add funds. A deposit creates a private note in the pool. It joins the pool's tree
-              within about a minute, and screening approves it shortly after (see <a href="#screening">Screening</a>). There is no deposit minimum and
+              within about a minute, and screening approves it shortly after (see <a href="#screening">Screening</a>). Treasury shows each
+              deposit's status: joining the pool, waiting for screening, or screened and approved. There is no deposit minimum and
               no deposit fee.
             </li>
             <li>

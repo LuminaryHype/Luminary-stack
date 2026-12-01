@@ -300,6 +300,8 @@ export class ShieldedAccount {
   orders: (MyOrder & { symbol: string })[] = [];
   activity: Activity[] = [];
   auctions = new Map<number, PoolAuction>();
+  /** The newest association set the gate accepts (its root and approved labels), or null when it could not be read. */
+  approval: { root: string | null; labels: Set<string> } | null = null;
 
   private constructor(
     private readonly eth: Eth,
@@ -378,6 +380,12 @@ export class ShieldedAccount {
     this.orders = orders.map((o) => ({ ...o, symbol: this.symbol(o.asset) }));
     this.activity = activity;
     this.auctions = auctions;
+    try {
+      const { association } = await get<{ association: Association | null }>("/api/pool/association");
+      this.approval = { root: association?.root ?? null, labels: new Set(association?.labels ?? []) };
+    } catch {
+      this.approval = null; // the screening status shows as unknown; nothing else depends on it
+    }
   }
 
   /** Unspent, non-empty notes of `asset` already in the tree, largest first (an unfilled order leaves a 0 fill note). */
@@ -1022,6 +1030,19 @@ export class ShieldedAccount {
       disclosure: Boolean(this.config.disclosure),
       markets: this.config.markets.map((m) => ({ symbol: m.symbol, kind: m.kind })),
       tree: this.config.tree,
+      // this wallet's deposits, newest first, with their screening status: joining (not in the tree yet), approved (its
+      // label is in the gate's current association set), waiting (not in it yet) or unknown (the set could not be read)
+      deposits: this.events
+        .filter((e) => e.name === "Deposited" && getAddress(e.args["from"]) === this.wallet)
+        .map((e) => {
+          const asset = BigInt(e.args["asset"]);
+          const index = this.leaves.indexOf(BigInt(e.args["commitment"]));
+          const status: "joining" | "approved" | "waiting" | "unknown" =
+            index < 0 || index >= size ? "joining" : !this.approval ? "unknown" : this.approval.labels.has(String(BigInt(e.args["label"]))) ? "approved" : "waiting";
+          return { tx: e.tx_hash, block: e.block, symbol: this.symbol(asset), amount: fmt(asset, BigInt(e.args["amount"])), status };
+        })
+        .reverse(),
+      associationRoot: this.approval?.root ?? null,
       balances: assets.map((asset) => {
         const mine = this.notes.filter((n) => !n.spent && n.amount > 0n && n.asset === asset);
         const inOrders = this.orders

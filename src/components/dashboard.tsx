@@ -29,6 +29,14 @@ const views = [
   { id: "treasury", label: "Treasury", icon: Wallet },
 ];
 const KIND_LABEL: Record<string, string> = { OPEN: "Opening call", CLOSE: "Closing call", MIDNIGHT: "Midnight call", RFQ: "RFQ block" };
+// a deposit's screening status (ShieldedAccount.view().deposits)
+const SCREEN_LABEL = { approved: "Screened and approved", waiting: "Waiting for screening", joining: "Joining the pool", unknown: "Status unavailable" } as const;
+const SCREEN_NOTE = {
+  approved: "In the approved set: it can fund orders and withdrawals.",
+  waiting: "Screening usually takes a few minutes. Until it passes, you can still take this deposit back with a ragequit.",
+  joining: "Being added to the pool's tree, usually within a minute.",
+  unknown: "The approved set could not be read just now. Refresh to try again.",
+} as const;
 const BALANCES = [NATIVE, QUOTE.symbol, ...MARKETS];
 const nameOf = (s: string) => assetOf(s)?.name ?? "";
 // the market tokens are prefixed U (bridged) or W (wrapped): the badge shows the asset's own letter
@@ -851,6 +859,27 @@ export default function Dashboard() {
                     })}
                   </TableBody>
                 </Table>
+              </section>
+              <section className="panel">
+                <div className="panel-title"><h2>{t("Deposits")}</h2><span className="small-label">{t("SCREENING")}</span></div>
+                {snap?.deposits.length ? (
+                  <Table>
+                    <TableHeader><TableRow><TableHead>{t("Amount")}</TableHead><TableHead>{t("Status")}</TableHead><TableHead>{t("Transaction")}</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {snap.deposits.map((d) => (
+                        <TableRow key={d.tx}>
+                          <TableCell><strong>{fmtQty(Number(d.amount), locale)} {d.symbol}</strong></TableCell>
+                          <TableCell>
+                            <span className={`screen-badge screen-${d.status}`}>{d.status === "approved" ? <ShieldCheck size={13} /> : d.status === "joining" ? <Loader2 size={13} className="animate-spin" /> : <Clock3 size={13} />}{t(SCREEN_LABEL[d.status])}</span>
+                            <small>{t(SCREEN_NOTE[d.status])}</small>
+                          </TableCell>
+                          <TableCell><a className="small-link" href={txUrl(d.tx)} target="_blank" rel="noreferrer">{d.tx.slice(0, 10)}… <ArrowUpRight size={13} /></a></TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                ) : <Empty title="No deposits yet." description="Each deposit appears here with its screening status." />}
+                {snap?.associationRoot && <p className="screen-root">{t("Current approved set: ")}<code>{snap.associationRoot.slice(0, 10)}…{snap.associationRoot.slice(-6)}</code>{t(", checked against the screening gate on chain.")}</p>}
               </section>
               <section className="panel activity-panel">
                 <div className="panel-title"><h2>{t("Recent activity")}</h2><Activity size={17} /></div>
