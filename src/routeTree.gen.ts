@@ -16,6 +16,7 @@ import { Route as DocsRouteImport } from './routes/docs'
 import { Route as ProtocolRouteImport } from './routes/protocol'
 import { Route as StatsRouteImport } from './routes/stats'
 import { Route as TechnologyRouteImport } from './routes/technology'
+import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as VisionRouteImport } from './routes/vision'
 import { Route as VoteRouteImport } from './routes/vote'
 import { Route as ApiAuctionsRouteImport } from './routes/api/auctions'
@@ -70,6 +71,11 @@ const StatsRoute = StatsRouteImport.update({
 const TechnologyRoute = TechnologyRouteImport.update({
   id: '/technology',
   path: '/technology',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyRoute = VerifyRouteImport.update({
+  id: '/verify',
+  path: '/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VisionRoute = VisionRouteImport.update({
@@ -181,6 +187,7 @@ export interface FileRoutesByFullPath {
   '/protocol': typeof ProtocolRoute
   '/stats': typeof StatsRoute
   '/technology': typeof TechnologyRoute
+  '/verify': typeof VerifyRoute
   '/vision': typeof VisionRoute
   '/vote': typeof VoteRoute
   '/api/auctions': typeof ApiAuctionsRoute
@@ -210,6 +217,7 @@ export interface FileRoutesByTo {
   '/protocol': typeof ProtocolRoute
   '/stats': typeof StatsRoute
   '/technology': typeof TechnologyRoute
+  '/verify': typeof VerifyRoute
   '/vision': typeof VisionRoute
   '/vote': typeof VoteRoute
   '/api/auctions': typeof ApiAuctionsRoute
@@ -240,6 +248,7 @@ export interface FileRoutesById {
   '/protocol': typeof ProtocolRoute
   '/stats': typeof StatsRoute
   '/technology': typeof TechnologyRoute
+  '/verify': typeof VerifyRoute
   '/vision': typeof VisionRoute
   '/vote': typeof VoteRoute
   '/api/auctions': typeof ApiAuctionsRoute
@@ -271,6 +280,7 @@ export interface FileRouteTypes {
     | '/protocol'
     | '/stats'
     | '/technology'
+    | '/verify'
     | '/vision'
     | '/vote'
     | '/api/auctions'
@@ -300,6 +310,7 @@ export interface FileRouteTypes {
     | '/protocol'
     | '/stats'
     | '/technology'
+    | '/verify'
     | '/vision'
     | '/vote'
     | '/api/auctions'
@@ -329,6 +340,7 @@ export interface FileRouteTypes {
     | '/protocol'
     | '/stats'
     | '/technology'
+    | '/verify'
     | '/vision'
     | '/vote'
     | '/api/auctions'
@@ -359,6 +371,7 @@ export interface RootRouteChildren {
   ProtocolRoute: typeof ProtocolRoute
   StatsRoute: typeof StatsRoute
   TechnologyRoute: typeof TechnologyRoute
+  VerifyRoute: typeof VerifyRoute
   VisionRoute: typeof VisionRoute
   VoteRoute: typeof VoteRoute
   ApiAuctionsRoute: typeof ApiAuctionsRoute
@@ -430,6 +443,13 @@ declare module '@tanstack/react-router' {
       path: '/technology'
       fullPath: '/technology'
       preLoaderRoute: typeof TechnologyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify': {
+      id: '/verify'
+      path: '/verify'
+      fullPath: '/verify'
+      preLoaderRoute: typeof VerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/vision': {
@@ -583,6 +603,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProtocolRoute: ProtocolRoute,
   StatsRoute: StatsRoute,
   TechnologyRoute: TechnologyRoute,
+  VerifyRoute: VerifyRoute,
   VisionRoute: VisionRoute,
   VoteRoute: VoteRoute,
   ApiAuctionsRoute: ApiAuctionsRoute,

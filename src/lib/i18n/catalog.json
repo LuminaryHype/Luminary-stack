@@ -3466,5 +3466,33 @@
   "The recipient can withdraw it once screening has approved your deposit; until then it can only go back to your deposit address.": [
     "筛查批准您的存款后，收款方即可提取；在此之前，这笔资金只能退回您的存款地址。",
     "審査があなたの入金を承認すると、受取人は出金できます。それまでは、あなたの入金アドレスにしか戻せません。"
+  ],
+  "Verify ": [
+    "验证 ",
+    "検証 "
+  ],
+  "Sealed to the operator key (1 of 1)": [
+    "已密封给运营方密钥（1/1）",
+    "オペレーター鍵に封印（1/1）"
+  ],
+  "Sealed to the committee (2 of 3)": [
+    "已密封给委员会（2/3）",
+    "委員会に封印（2/3）"
+  ],
+  ": only you and the operator can see your order before the call. ": [
+    "：开盘前只有您和运营方能看到您的订单。",
+    "：コール前に注文を見られるのはあなたとオペレーターだけです。"
+  ],
+  ": no single party can open it before the call. ": [
+    "：开盘前任何单一方都无法打开它。",
+    "：コール前に単独で開ける者はいません。"
+  ],
+  "Check the key": [
+    "核对密钥",
+    "鍵を確認"
+  ],
+  "Your orders, opened only by the committee after the call": [
+    "您的订单，仅在开盘后由委员会打开",
+    "あなたの注文。コール後に委員会だけが開きます"
   ]
 }

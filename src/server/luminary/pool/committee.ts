@@ -9,10 +9,13 @@ import { operatorCiphertext, operatorKeyProof } from "@/shielded/orders";
 import { chainId } from "../chain";
 import { rpc } from "../db";
 import { env } from "../env";
+import { PUBLISHED } from "@/lib/sealing";
 import { poolAddress } from "./contract";
 
-/** The threshold committee configuration from COMMITTEE, or null when the operator key opens orders alone. */
+/** The threshold committee: the one published in src/lib/committee.json (what the app seals to), else COMMITTEE (tests),
+ * or null when the operator key opens orders alone. */
 export function committee(): Committee | null {
+  if (PUBLISHED.committee) return PUBLISHED.committee;
   const raw = process.env["COMMITTEE"]?.trim();
   return raw ? (JSON.parse(raw) as Committee) : null;
 }

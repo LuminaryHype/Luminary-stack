@@ -9,6 +9,7 @@
 import { AbiCoder, Interface, ZeroAddress, formatUnits, getAddress, hexlify, isHexString, keccak256, toUtf8Bytes } from "ethers";
 import { CHAIN_HEX, CONFIG, DEPLOYMENT, NATIVE, QUOTE } from "@/lib/luminary-config";
 import { orderKeyContext, proveEphemeral } from "./committee";
+import { assertSealingKey, sealingKey } from "@/lib/sealing";
 import { KEY_MESSAGE, keysFromSignature, parseShieldedAddress, seal, sealKeyed, shieldedAddress, type ShieldedKeys } from "./crypto";
 import { DEPOSIT_DOMAIN, loadPool, memoOpener, rebuild, type Activity, type Grant, type MyOrder, type Note, type Opener, type OrderMemo, type PoolAuction, type PoolEvent, type PoolSnapshot, type TransactMemo } from "./ledger";
 import { FEE_NOTE_ORDERS, commitmentOf, feeNoteSource, openingToJson, type OrderOpening } from "./orders";
@@ -813,7 +814,9 @@ export class ShieldedAccount {
         : {}),
     };
     // the committee opens `o` only for this order: a proof of its ephemeral key, bound to the auction and commitment
-    const o = await sealKeyed(this.config.sealPublic, openingToJson(opening));
+    // seal only to the published key (src/lib/sealing.ts), and not at all if the server serves another one
+    assertSealingKey(this.config.sealPublic);
+    const o = await sealKeyed(sealingKey(), openingToJson(opening));
     const k = proveEphemeral(o.ephemeral, orderKeyContext(this.config.chainId, this.config.pool, auction.id, hex(commitment)));
     const envelope = JSON.stringify({ o: o.sealed, u: await seal(viewPub, JSON.stringify(memo)), k });
     const sealedOrder = utf8Hex(envelope);
