@@ -12,8 +12,8 @@
 //          own transport key is the one in it (`roster` prints each member's key)
 //      bun scripts/committee-keygen.ts deal <member> transport-1.json transport-2.json transport-3.json --roster <fingerprint>
 //        → writes dealing-<member>.json (public): commitments to a random polynomial, and one share for each member
-//          sealed to that member's transport key (only they can open it), bound to the roster
-//   3. bun scripts/committee-keygen.ts finish <member> dealing-1.json dealing-2.json dealing-3.json --roster <fingerprint>
+//          sealed to that member's transport key (only they can open it), bound to the roster and signed by the dealer
+//   3. bun scripts/committee-keygen.ts finish <member> transport-1.json transport-2.json transport-3.json dealing-1.json dealing-2.json dealing-3.json --roster <fingerprint>
 //        → opens the shares sealed to this member, checks each against its dealer's commitments, saves this member's
 //          key share in the state folder (never printed) and prints committee.json and its fingerprint. Every member
 //          must print the same fingerprint; then committee.json goes into src/lib/committee.json ("committee") and the
@@ -45,7 +45,11 @@ export interface SealedDealing {
   members: number[];
   commitments: string[];
   sealedShares: Record<number, string>; // f(j) sealed to member j's transport key
+  sig: string; // the dealer's transport key signs all of the above, so a relay cannot swap in its own dealing
 }
+
+const dealingDigest = (d: Omit<SealedDealing, "sig">) =>
+  sha256(toUtf8Bytes(JSON.stringify([d.from, d.roster, d.threshold, d.members, d.commitments, d.sealedShares])));
 
 const write = (file: string, data: string, secret: boolean) => {
   writeFileSync(file, data, { mode: secret ? 0o600 : 0o644 });
@@ -87,17 +91,26 @@ export async function dealSealed(state: MemberState, transports: Transport[], ch
   const d = deal(state.member, state.threshold, state.members);
   const sealedShares: Record<number, string> = {};
   for (const j of state.members) sealedShares[j] = await seal(byMember.get(j)!, d.shares[j]!);
-  return { from: state.member, roster: fingerprint, threshold: state.threshold, members: state.members, commitments: d.commitments, sealedShares };
+  const body = { from: state.member, roster: fingerprint, threshold: state.threshold, members: state.members, commitments: d.commitments, sealedShares };
+  return { ...body, sig: new SigningKey(state.transportKey).sign(dealingDigest(body)).serialized };
 }
 
 /** Round 3: open this member's shares, check them, and derive its key share and the committee. */
-export async function finish(state: MemberState, dealings: SealedDealing[], checked: string): Promise<{ keyShare: string; committee: Committee; fingerprint: string }> {
+export async function finish(state: MemberState, transports: Transport[], dealings: SealedDealing[], checked: string): Promise<{ keyShare: string; committee: Committee; fingerprint: string }> {
+  const { byMember, fingerprint: rosterFp } = roster(state, transports);
+  if (rosterFp !== checked) throw new Error("finish: these transport keys are not the roster the members checked: stop, a file was changed");
   const froms = dealings.map((d) => d.from).sort((a, b) => a - b);
   if (JSON.stringify(froms) !== JSON.stringify([...state.members].sort((a, b) => a - b))) throw new Error("finish: one dealing from every member");
   const opened: Dealing[] = [];
   for (const d of dealings) {
     if (d.threshold !== state.threshold || JSON.stringify(d.members) !== JSON.stringify(state.members)) throw new Error(`finish: dealing ${d.from} is for another committee`);
     if (d.roster !== checked) throw new Error(`finish: dealing ${d.from} was made for another roster: stop`);
+    const { sig, ...body } = d;
+    let signer = "";
+    try {
+      signer = SigningKey.computePublicKey(SigningKey.recoverPublicKey(dealingDigest(body), sig), true).toLowerCase();
+    } catch {}
+    if (signer !== byMember.get(d.from)) throw new Error(`finish: dealing ${d.from} is not signed by member ${d.from}'s transport key: stop`);
     const share = await open(state.transportKey, d.sealedShares[state.member] ?? "0x");
     if (!share) throw new Error(`finish: the share from member ${d.from} does not open with this transport key`);
     const dealing: Dealing = { from: d.from, commitments: d.commitments, shares: { [state.member]: share } };
@@ -148,10 +161,12 @@ async function main() {
     console.log(`Share dealing-${member}.json with the other members. Its shares are sealed: only each receiver opens theirs.`);
   } else if (cmd === "finish") {
     const state = JSON.parse(readFileSync(stateFile, "utf8")) as MemberState;
-    const dealings = files.map((f) => JSON.parse(readFileSync(f, "utf8")) as SealedDealing);
+    const parsed = files.map((f) => JSON.parse(readFileSync(f, "utf8")));
+    const transports = parsed.filter((x) => "transport" in x) as Transport[];
+    const dealings = parsed.filter((x) => "sealedShares" in x) as SealedDealing[];
     const checked = flag("roster");
     if (!checked) throw new Error("finish: pass the same --roster <fingerprint> as for deal");
-    const { keyShare, committee, fingerprint } = await finish(state, dealings, checked);
+    const { keyShare, committee, fingerprint } = await finish(state, transports, dealings, checked);
     write(join(dir, `key-share-${member}.txt`), keyShare + "\n", true);
     write("committee.json", JSON.stringify(committee, null, 2) + "\n", false);
     console.log(`committee.json written. Fingerprint: ${fingerprint}`);

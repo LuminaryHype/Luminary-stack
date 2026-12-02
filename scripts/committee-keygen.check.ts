@@ -14,7 +14,7 @@ const dealings = await Promise.all(rounds1.map((r) => dealSealed(r.state, transp
 
 // the public files hold no share in the clear
 const publicFiles = JSON.stringify({ transports, dealings });
-const results = await Promise.all(rounds1.map((r) => finish(r.state, dealings, checked)));
+const results = await Promise.all(rounds1.map((r) => finish(r.state, transports, dealings, checked)));
 for (const r of results) assert.ok(!publicFiles.includes(r.keyShare.slice(2)), "a key share never appears in what members exchange");
 assert.equal(new Set(results.map((r) => r.fingerprint)).size, 1, "every member derives the same committee");
 const committee = results[0]!.committee;
@@ -37,7 +37,13 @@ await assert.rejects(async () => {
 // a tampered dealing is caught by its receivers
 const bad = structuredClone(dealings);
 bad[0]!.commitments[1] = dealings[1]!.commitments[1]!;
-await assert.rejects(finish(rounds1[1]!.state, bad, checked), /does not match its commitments/);
+await assert.rejects(finish(rounds1[1]!.state, transports, bad, checked), /not signed by member 1/);
+// a relay that replaces whole dealings with its own (it would know every share) is refused: it cannot sign as a member
+const fake = init(1, 2, members).state;
+const forgedDealing = await dealSealed({ ...fake, transportKey: fake.transportKey }, transports.map((t) => (t.member === 1 ? init(1, 2, members).transport : t)), checked).catch(() => null);
+assert.equal(forgedDealing, null, "a stranger cannot even deal against the checked roster");
+const resigned = { ...dealings[0]!, commitments: dealings[1]!.commitments, sig: dealings[1]!.sig };
+await assert.rejects(finish(rounds1[1]!.state, transports, [resigned, dealings[1]!, dealings[2]!], checked), /not signed by member 1/);
 
 // a relay that swaps in its own transport key is caught before anything is dealt
 const mallory = init(2, 2, members).transport;
@@ -48,5 +54,6 @@ const { fingerprint: forged } = roster({ members }, swapped);
 await assert.rejects(dealSealed(rounds1[1]!.state, swapped, forged), /not its own/);
 assert.throws(() => roster({ members }, [...transports, transports[0]!]), /duplicate/);
 // a dealing made for another roster is refused at finish
-await assert.rejects(finish(rounds1[2]!.state, dealings.map((d, i) => (i === 0 ? { ...d, roster: forged } : d)), checked), /another roster/);
+await assert.rejects(finish(rounds1[2]!.state, transports, dealings.map((d, i) => (i === 0 ? { ...d, roster: forged } : d)), checked), /another roster/);
+await assert.rejects(finish(rounds1[2]!.state, swapped, dealings, checked), /not the roster the members checked/);
 console.log(`committee-keygen.check: 3 members, 2 of 3, one committee (${committee.groupKey.slice(0, 12)}…); shares stay with their members`);
