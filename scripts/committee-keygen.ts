@@ -1,13 +1,19 @@
 // The sealing committee's key ceremony (Feldman DKG, src/shielded/committee.ts). Each member runs it on their own
 // machine; nobody, the operator included, ever holds the whole key or another member's share. Three rounds, with only
-// public files passed between members (a shared folder or chat is fine: nothing in them is secret):
+// public files passed between members. They hold nothing secret, but they MUST be authentic: whoever relays them (a
+// chat, a shared folder, the operator) could swap in its own transport key and receive that member's share. So before
+// dealing, the members read the roster fingerprint (the hash of every transport key) aloud to each other on a call, and
+// `deal` refuses to run without it:
 //
 //   1. bun scripts/committee-keygen.ts init <member> --threshold 2 --members 1,2,3
 //        → keeps a transport key in the member's own state folder; prints transport-<member>.json (public) to share
-//   2. bun scripts/committee-keygen.ts deal <member> transport-1.json transport-2.json transport-3.json
+//   2. bun scripts/committee-keygen.ts roster transport-1.json transport-2.json transport-3.json
+//        → prints the roster fingerprint: every member reads it aloud and checks it matches the others' and that their
+//          own transport key is the one in it (`roster` prints each member's key)
+//      bun scripts/committee-keygen.ts deal <member> transport-1.json transport-2.json transport-3.json --roster <fingerprint>
 //        → writes dealing-<member>.json (public): commitments to a random polynomial, and one share for each member
-//          sealed to that member's transport key (only they can open it)
-//   3. bun scripts/committee-keygen.ts finish <member> dealing-1.json dealing-2.json dealing-3.json
+//          sealed to that member's transport key (only they can open it), bound to the roster
+//   3. bun scripts/committee-keygen.ts finish <member> dealing-1.json dealing-2.json dealing-3.json --roster <fingerprint>
 //        → opens the shares sealed to this member, checks each against its dealer's commitments, saves this member's
 //          key share in the state folder (never printed) and prints committee.json and its fingerprint. Every member
 //          must print the same fingerprint; then committee.json goes into src/lib/committee.json ("committee") and the
@@ -34,6 +40,7 @@ export interface Transport {
 }
 export interface SealedDealing {
   from: number;
+  roster: string; // the roster fingerprint the dealer checked
   threshold: number;
   members: number[];
   commitments: string[];
@@ -57,23 +64,40 @@ export function init(member: number, threshold: number, members: number[]): { st
   };
 }
 
-/** Round 2: this member's dealing, each share sealed to its receiver's transport key. */
-export async function dealSealed(state: MemberState, transports: Transport[]): Promise<SealedDealing> {
-  const byMember = new Map(transports.map((t) => [t.member, t.transport]));
-  if (state.members.some((j) => !byMember.has(j))) throw new Error("deal: a transport key per member is needed");
+/** The roster: exactly one transport key per member, and its fingerprint. Refuses duplicates and strangers. */
+export function roster(state: Pick<MemberState, "members">, transports: Transport[]) {
+  const byMember = new Map<number, string>();
+  for (const t of transports) {
+    if (!state.members.includes(t.member) || byMember.has(t.member)) throw new Error(`roster: transport ${t.member} is a duplicate or not a member`);
+    if (!/^0x0[23][0-9a-fA-F]{64}$/.test(t.transport)) throw new Error(`roster: transport ${t.member} is not a public key`);
+    byMember.set(t.member, t.transport.toLowerCase());
+  }
+  if (state.members.some((j) => !byMember.has(j))) throw new Error("roster: a transport key per member is needed");
+  const sorted = [...byMember.entries()].sort((a, b) => a[0] - b[0]);
+  return { byMember, fingerprint: sha256(toUtf8Bytes(JSON.stringify(sorted))) };
+}
+
+/** Round 2: this member's dealing, each share sealed to its receiver's transport key. `checked` is the roster
+ * fingerprint the members compared aloud; the dealing is refused when the transport files give another one. */
+export async function dealSealed(state: MemberState, transports: Transport[], checked: string): Promise<SealedDealing> {
+  const { byMember, fingerprint } = roster(state, transports);
+  if (fingerprint !== checked) throw new Error("deal: these transport keys are not the roster the members checked: stop, a file was changed");
+  const mine = new SigningKey(state.transportKey).compressedPublicKey.toLowerCase();
+  if (byMember.get(state.member) !== mine) throw new Error("deal: this member's transport key in the roster is not its own: stop");
   const d = deal(state.member, state.threshold, state.members);
   const sealedShares: Record<number, string> = {};
   for (const j of state.members) sealedShares[j] = await seal(byMember.get(j)!, d.shares[j]!);
-  return { from: state.member, threshold: state.threshold, members: state.members, commitments: d.commitments, sealedShares };
+  return { from: state.member, roster: fingerprint, threshold: state.threshold, members: state.members, commitments: d.commitments, sealedShares };
 }
 
 /** Round 3: open this member's shares, check them, and derive its key share and the committee. */
-export async function finish(state: MemberState, dealings: SealedDealing[]): Promise<{ keyShare: string; committee: Committee; fingerprint: string }> {
+export async function finish(state: MemberState, dealings: SealedDealing[], checked: string): Promise<{ keyShare: string; committee: Committee; fingerprint: string }> {
   const froms = dealings.map((d) => d.from).sort((a, b) => a - b);
   if (JSON.stringify(froms) !== JSON.stringify([...state.members].sort((a, b) => a - b))) throw new Error("finish: one dealing from every member");
   const opened: Dealing[] = [];
   for (const d of dealings) {
     if (d.threshold !== state.threshold || JSON.stringify(d.members) !== JSON.stringify(state.members)) throw new Error(`finish: dealing ${d.from} is for another committee`);
+    if (d.roster !== checked) throw new Error(`finish: dealing ${d.from} was made for another roster: stop`);
     const share = await open(state.transportKey, d.sealedShares[state.member] ?? "0x");
     if (!share) throw new Error(`finish: the share from member ${d.from} does not open with this transport key`);
     const dealing: Dealing = { from: d.from, commitments: d.commitments, shares: { [state.member]: share } };
@@ -84,7 +108,7 @@ export async function finish(state: MemberState, dealings: SealedDealing[]): Pro
   const keyShare = keyShareOf(state.member, opened);
   // this member's share must be the one the committee's public shares say
   if (new SigningKey(keyShare).compressedPublicKey.toLowerCase() !== committee.publicShares[state.member]!.toLowerCase()) throw new Error("finish: key share mismatch");
-  return { keyShare, committee, fingerprint: sha256(toUtf8Bytes(JSON.stringify(committee))) };
+  return { keyShare, committee, fingerprint: sha256(toUtf8Bytes(JSON.stringify({ committee, roster: checked }))) };
 }
 
 // --- command line ------------------------------------------------------------
@@ -108,15 +132,26 @@ async function main() {
     write(stateFile, JSON.stringify(state), true);
     write(`transport-${member}.json`, JSON.stringify(transport, null, 2), false);
     console.log(`Share transport-${member}.json with the other members. Your state stays in ${stateFile}.`);
+  } else if (cmd === "roster") {
+    const transports = [memberArg!, ...files].map((f) => JSON.parse(readFileSync(f, "utf8")) as Transport);
+    const members = transports.map((t) => t.member);
+    const { byMember, fingerprint } = roster({ members }, transports);
+    for (const [m, k] of byMember) console.log(`member ${m}: ${k}`);
+    console.log(`Roster fingerprint: ${fingerprint}`);
+    console.log("Read it aloud with the other members, and check your own transport key above, before dealing.");
   } else if (cmd === "deal") {
     const state = JSON.parse(readFileSync(stateFile, "utf8")) as MemberState;
     const transports = files.map((f) => JSON.parse(readFileSync(f, "utf8")) as Transport);
-    write(`dealing-${member}.json`, JSON.stringify(await dealSealed(state, transports), null, 2), false);
+    const checked = flag("roster");
+    if (!checked) throw new Error("deal: pass --roster <fingerprint> after comparing it aloud with the other members");
+    write(`dealing-${member}.json`, JSON.stringify(await dealSealed(state, transports, checked), null, 2), false);
     console.log(`Share dealing-${member}.json with the other members. Its shares are sealed: only each receiver opens theirs.`);
   } else if (cmd === "finish") {
     const state = JSON.parse(readFileSync(stateFile, "utf8")) as MemberState;
     const dealings = files.map((f) => JSON.parse(readFileSync(f, "utf8")) as SealedDealing);
-    const { keyShare, committee, fingerprint } = await finish(state, dealings);
+    const checked = flag("roster");
+    if (!checked) throw new Error("finish: pass the same --roster <fingerprint> as for deal");
+    const { keyShare, committee, fingerprint } = await finish(state, dealings, checked);
     write(join(dir, `key-share-${member}.txt`), keyShare + "\n", true);
     write("committee.json", JSON.stringify(committee, null, 2) + "\n", false);
     console.log(`committee.json written. Fingerprint: ${fingerprint}`);

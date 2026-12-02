@@ -4,16 +4,17 @@
 import assert from "node:assert/strict";
 import { openWithPartials, partialOf, verifyPartial } from "../src/shielded/committee";
 import { open, seal } from "../src/shielded/crypto";
-import { dealSealed, finish, init } from "./committee-keygen";
+import { dealSealed, finish, init, roster } from "./committee-keygen";
 
 const members = [1, 2, 3];
 const rounds1 = members.map((m) => init(m, 2, members));
 const transports = rounds1.map((r) => r.transport);
-const dealings = await Promise.all(rounds1.map((r) => dealSealed(r.state, transports)));
+const { fingerprint: checked } = roster({ members }, transports);
+const dealings = await Promise.all(rounds1.map((r) => dealSealed(r.state, transports, checked)));
 
 // the public files hold no share in the clear
 const publicFiles = JSON.stringify({ transports, dealings });
-const results = await Promise.all(rounds1.map((r) => finish(r.state, dealings)));
+const results = await Promise.all(rounds1.map((r) => finish(r.state, dealings, checked)));
 for (const r of results) assert.ok(!publicFiles.includes(r.keyShare.slice(2)), "a key share never appears in what members exchange");
 assert.equal(new Set(results.map((r) => r.fingerprint)).size, 1, "every member derives the same committee");
 const committee = results[0]!.committee;
@@ -36,5 +37,16 @@ await assert.rejects(async () => {
 // a tampered dealing is caught by its receivers
 const bad = structuredClone(dealings);
 bad[0]!.commitments[1] = dealings[1]!.commitments[1]!;
-await assert.rejects(finish(rounds1[1]!.state, bad), /does not match its commitments/);
+await assert.rejects(finish(rounds1[1]!.state, bad, checked), /does not match its commitments/);
+
+// a relay that swaps in its own transport key is caught before anything is dealt
+const mallory = init(2, 2, members).transport;
+const swapped = transports.map((t) => (t.member === 2 ? mallory : t));
+await assert.rejects(dealSealed(rounds1[0]!.state, swapped, checked), /not the roster the members checked/);
+// and so is a member whose own key was replaced, even with a matching roster
+const { fingerprint: forged } = roster({ members }, swapped);
+await assert.rejects(dealSealed(rounds1[1]!.state, swapped, forged), /not its own/);
+assert.throws(() => roster({ members }, [...transports, transports[0]!]), /duplicate/);
+// a dealing made for another roster is refused at finish
+await assert.rejects(finish(rounds1[2]!.state, dealings.map((d, i) => (i === 0 ? { ...d, roster: forged } : d)), checked), /another roster/);
 console.log(`committee-keygen.check: 3 members, 2 of 3, one committee (${committee.groupKey.slice(0, 12)}…); shares stay with their members`);
