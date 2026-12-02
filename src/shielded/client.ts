@@ -11,7 +11,7 @@ import { CHAIN_HEX, CONFIG, DEPLOYMENT, NATIVE, QUOTE } from "@/lib/luminary-con
 import { orderKeyContext, proveEphemeral } from "./committee";
 import { assertSealingKey, sealingKey } from "@/lib/sealing";
 import { KEY_MESSAGE, keysFromSignature, parseShieldedAddress, seal, sealKeyed, shieldedAddress, type ShieldedKeys } from "./crypto";
-import { DEPOSIT_DOMAIN, loadPool, memoOpener, rebuild, type Activity, type Grant, type MyOrder, type Note, type Opener, type OrderMemo, type PoolAuction, type PoolEvent, type PoolSnapshot, type TransactMemo } from "./ledger";
+import { DEPOSIT_DOMAIN, loadPool, memoOpener, rebuild, verdictOf, type Activity, type Grant, type MyOrder, type Note, type Opener, type OrderMemo, type PoolAuction, type PoolEvent, type PoolSnapshot, type TransactMemo } from "./ledger";
 import { FEE_NOTE_ORDERS, commitmentOf, feeNoteSource, openingToJson, type OrderOpening } from "./orders";
 import { CAPACITY, DEPTH, ETH, ETH_UNIT, FIELD, PLAIN, aspLeaf, blind, currentBase, depositLabel, hex, note, nullifier, orderNullifier, pathOf, ready, rootOf, treeOf } from "./protocol";
 import type { Input } from "./prove";
@@ -1085,6 +1085,8 @@ export class ShieldedAccount {
             filled: o.result ? formatUnits(BigInt(o.result.qty), 6) : "0",
             pStar: o.result ? formatUnits(BigInt(o.result.pStar), 6) : null,
             rolled: Boolean(o.result?.rolls),
+            leftOut: Boolean(o.leftOut),
+            verdict: verdictOf(o),
             // past its call time an order is committed (AuctionPool.reclaim): it settles, or is reclaimed once voided
             cancellable: (o.status === "open" && (auction?.callTime ?? Infinity) > Date.now() / 1000) || o.status === "void" || o.status === "pinned",
           };

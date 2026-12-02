@@ -70,6 +70,19 @@ export interface MyOrder {
   /** open: collecting, cancellable. pinned: past its call, waiting for settlement. void: reclaimable. */
   status: "open" | "pinned" | "settled" | "void" | "cancelled" | "reclaimed";
   result?: SettledOrder;
+  /** The settlement left it out (AuctionSettled.excluded): its sealed copy did not open, so it cleared to nothing. */
+  leftOut?: boolean;
+}
+
+/** Fairness watch: what the call did with an order, once it is past it (null while it still waits). */
+export function verdictOf(o: Pick<MyOrder, "status" | "result" | "leftOut" | "opening">): string | null {
+  if (o.leftOut) return "left out by the settlement";
+  if (o.status === "void" || (o.status === "reclaimed" && !o.result)) return "auction voided";
+  if (o.status !== "settled" || !o.result) return null;
+  const q = BigInt(o.result.qty);
+  if (q === 0n) return o.result.rolls ? "not crossed, rolled" : "not crossed";
+  if (q < o.opening.qty) return o.result.rolls ? "partly filled, rest rolled" : "partly filled";
+  return "filled";
 }
 
 /** One line of this account's own pool history. Amounts are in base units. */
@@ -346,6 +359,7 @@ export async function rebuild(keys: ViewKeys, wallet: string, leaves: bigint[], 
         if ((excluded >> BigInt(o.slot)) & 1n) {
           // its sealed copy could not be opened, so the settlement left it out: the lock is reclaimable (cancel)
           o.status = "void";
+          o.leftOut = true;
           log(e, "Left out", `Auction #${o.auctionId} settled without this order. Take the lock back with Cancel.`, lockAsset(o), o.opening.lock * unit(lockAsset(o)));
           continue;
         }

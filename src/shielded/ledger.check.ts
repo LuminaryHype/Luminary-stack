@@ -4,13 +4,14 @@
 // emitted before its AuctionSettled, in the next auction).
 import { hexlify, toUtf8Bytes } from "ethers";
 import { keysFromSignature, seal, type ShieldedKeys } from "./crypto";
-import { DEPOSIT_DOMAIN, rebuild, type OrderMemo, type PoolEvent } from "./ledger";
+import { DEPOSIT_DOMAIN, rebuild, verdictOf, type OrderMemo, type PoolEvent } from "./ledger";
 import { commitmentOf, openingToJson, settleAuction, type OrderOpening, type SettledOrder } from "./settle";
 import { PLAIN, blind, depositLabel, hex, note, nullifier, ownerPub, ready } from "./protocol";
 
 const assert = (ok: unknown, msg: string) => {
   if (!ok) throw new Error(`ledger.check: ${msg}`);
 };
+const is = (got: unknown, want: unknown, msg = "") => assert(got === want, `${msg} expected ${String(want)}, got ${String(got)}`);
 const U = 1_000_000n;
 const UNIT = 10n ** 12n;
 const POOL = "0x3b0f468A1022AEcdA5E9E3c631D858b77377ec7C";
@@ -94,6 +95,7 @@ has(B, "Order change", USDC, 100n * U);
 has(B, "Fill", UETH, 3n * U * UNIT);
 has(B, "Released lock", USDC, b!.left);
 assert(B.orders.length === 1 && B.orders[0]!.status === "settled", "buyer order settled");
+is(verdictOf(B.orders[0]!), "filled");
 assert(B.notes.find((n) => n.origin === "Deposit")!.spent, "buyer deposit spent by the order");
 
 const S = await mine(seller);
@@ -101,6 +103,14 @@ has(S, "Order change", UETH, 1n * 10n ** 18n);
 has(S, "Fill", USDC, sl!.quote - sl!.fee);
 assert(S.orders.length === 2, `seller sees the settled order and its roll, got ${S.orders.length}`);
 const rolled = S.orders.find((o) => o.auctionId === 1)!;
+is(verdictOf(S.orders.find((o) => o.auctionId === 0)!), "partly filled, rest rolled");
+is(verdictOf(rolled), null, "a resting order has no verdict yet");
+// the other verdicts
+const base = B.orders[0]!;
+is(verdictOf({ ...base, status: "void", leftOut: true, result: undefined }), "left out by the settlement");
+is(verdictOf({ ...base, status: "reclaimed", leftOut: true, result: undefined }), "left out by the settlement");
+is(verdictOf({ ...base, status: "void", result: undefined }), "auction voided");
+is(verdictOf({ ...base, result: { ...base.result!, qty: "0", rolls: false } }), "not crossed");
 assert(rolled.status === "open" && rolled.opening.qty === 1n * U && rolled.opening.rollsLeft === 10, "rolled remainder rests in auction 1");
 assert(!S.notes.some((n) => n.origin === "Released lock"), "a rolled order releases nothing");
 

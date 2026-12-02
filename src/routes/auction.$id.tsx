@@ -3,7 +3,7 @@ import { JsonRpcProvider, formatUnits } from "ethers";
 import { useEffect, useState } from "react";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { CONFIG, DEPLOYMENT, addressUrl, txUrl } from "@/lib/luminary-config";
-import { readSettlement, verifyClearing, type Check, type Settlement } from "@/shielded/verify-clearing";
+import { leftOutSlots, readSettlement, verifyClearing, type Check, type Settlement } from "@/shielded/verify-clearing";
 
 // One auction's settlement, and "Verify in my browser": the proof is re-checked here with bb.js against inputs rebuilt
 // from the chain alone (src/shielded/verify-clearing.ts). Nothing on this page comes from our server.
@@ -12,6 +12,26 @@ const PUBLIC_REPO = "https://github.com/luminaryRH/Luminary-stack";
 
 const symbolOf = (address: string) =>
   Object.entries(DEPLOYMENT?.tokens ?? {}).find(([, t]) => t.toLowerCase() === address.toLowerCase())?.[0] ?? address.slice(0, 10);
+
+/** Fairness watch: which orders this settlement left out, read from its own calldata. */
+function FairnessRow({ list, excluded }: { list: string[]; excluded: bigint }) {
+  const orders = list.filter((x) => BigInt(x) !== 0n).length;
+  const out = leftOutSlots(list, excluded);
+  return (
+    <div className="verify-row">
+      <strong>{out.length ? "✗ " : "✓ "}Orders left out</strong>
+      <span className={out.length ? "verify-bad" : undefined}>
+        {out.length
+          ? `${out.length} of ${orders} orders left out (slot${out.length > 1 ? "s" : ""} ${out.join(", ")}). They cleared to nothing and their owners can reclaim their locks.`
+          : `None: all ${orders} orders went through the clearing proof.`}
+      </span>
+      <small className="muted">
+        A settlement may leave out an order whose sealed copy does not open; the operator chooses which, so every left-out order is shown here and on
+        /stats (SECURITY.md, accepted risk 11). An owner whose order was left out sees it in the dashboard, with Reclaim.
+      </small>
+    </div>
+  );
+}
 
 function AuctionPage() {
   const { id } = Route.useParams();
@@ -72,6 +92,7 @@ function AuctionPage() {
                   {Number(c.capBps) / 100}%, fee {Number(c.feeBps) / 100}%.
                 </span>
               </div>
+              <FairnessRow list={c.list} excluded={c.clearing.excluded} />
               <div className="verify-row">
                 <strong>Settlement transaction</strong>
                 <span>

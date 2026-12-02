@@ -4,7 +4,7 @@
 // refuse it with a changed clearing price; and the key check must notice a verifier missing a word of the key.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { clearingInputs, keyInCode, verifyClearing, type ClearingSource } from "./verify-clearing";
+import { clearingInputs, keyInCode, leftOutSlots, verifyClearing, type ClearingSource } from "./verify-clearing";
 
 const fx = JSON.parse(readFileSync("contracts/test/fixtures/flow.json", "utf8"));
 const raw = readFileSync("contracts/test/fixtures/flow_settle/public_inputs");
@@ -38,6 +38,11 @@ tampered[8] = "0x" + (BigInt(tampered[8]!) + 1n).toString(16).padStart(64, "0");
 assert.equal((await verifyClearing(proof, tampered)).ok, false, "a changed p* fails");
 // an excluded slot proves as empty
 assert.equal(clearingInputs({ ...source, clearing: { ...source.clearing, excluded: 2n } })[11], "0x" + "0".repeat(64));
+
+// fairness watch: left-out slots are the excluded bits that hold an order
+assert.deepEqual(leftOutSlots(source.list, 0n), []);
+assert.deepEqual(leftOutSlots(source.list, 0b101n), [0, 2]);
+assert.deepEqual(leftOutSlots([...source.list, "0x" + "0".repeat(64)], 1n << 3n), [], "an empty slot is not an order");
 
 // the key check: a code that pushes every key word passes; drop one and it fails
 const vk = new Uint8Array(96);

@@ -80,6 +80,9 @@ function Stats() {
   const outside = depositors.filter((a) => !team.has(a));
   const withdrawals = of("Transacted").filter((r) => BigInt(r.args.released!) > 0n && r.args.to !== "0x0000000000000000000000000000000000000000");
   const prints = of("Printed");
+  // fairness watch: orders each settlement left out (AuctionSettled.excluded, one bit per slot)
+  const bits = (x: string | undefined) => [...BigInt(x ?? 0).toString(2)].filter((b) => b === "1").length;
+  const leftOut = new Map(of("AuctionSettled").map((r) => [r.args.id!, bits(r.args.excluded)]));
   const rested = new Set(of("OrderResting").map((r) => r.args.id));
   const voidedIds = of("AuctionVoided").map((r) => r.args.id!);
   const voidedEmpty = voidedIds.filter((id) => !rested.has(id)).length;
@@ -93,6 +96,7 @@ function Stats() {
     ["Deposits", deposits.length],
     ["Orders placed", of("OrderResting").length],
     ["Auctions settled", of("AuctionSettled").length],
+    ["Orders left out by settlements", [...leftOut.values()].reduce((a, b) => a + b, 0)],
     // AuctionVoided carries no reason: an auction that never held an order voids at its pin by design (nothing to clear)
     ["Auctions with no orders (voided by design)", voidedEmpty],
     ["Auctions voided with orders in them", voidedWithOrders],
@@ -199,6 +203,7 @@ function Stats() {
                     <th>Market</th>
                     <th>Clearing price (USD)</th>
                     <th>Volume</th>
+                    <th>Left out</th>
                     <th>Tx</th>
                   </tr>
                 </thead>
@@ -212,6 +217,7 @@ function Stats() {
                       <td>{token(r.args.asset!).symbol}</td>
                       <td>{formatUnits(r.args.pStar!, 6)}</td>
                       <td>{formatUnits(r.args.crossedQty!, 6)}</td>
+                      <td>{leftOut.get(r.args.auctionId!) ?? 0}</td>
                       <td>
                         <a href={txUrl(r.tx)}>{short(r.tx)}</a>
                       </td>

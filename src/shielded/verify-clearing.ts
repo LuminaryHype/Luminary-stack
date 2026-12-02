@@ -51,6 +51,10 @@ export function clearingInputs(s: ClearingSource): string[] {
   return inputs;
 }
 
+/** Fairness watch: the order slots a settlement left out (set in `excluded` and holding an order). */
+export const leftOutSlots = (list: string[], excluded: bigint) =>
+  list.flatMap((c, i) => (BigInt(c) !== 0n && ((excluded >> BigInt(i)) & 1n) === 1n ? [i] : []));
+
 const POOL = new Interface([
   "event AuctionSettled(uint256 indexed id, uint256 pStar, uint256 crossedQty, uint64 excluded, bytes notes)",
   "function settleAuction(uint256 id, (uint256 pStar, uint256 crossedQty, bytes32[64] fills, bytes32[64] residuals, bool[64] rolls, bytes32 feeNote, bool roll, uint64 excluded) c, uint256 rollInto, bytes proof, bytes notes)",

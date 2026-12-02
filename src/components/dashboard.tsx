@@ -615,7 +615,9 @@ export default function Dashboard() {
                 <span className={`order-status ${o.status === "open" || o.status === "pinned" ? "sealed" : o.status === "settled" ? "filled" : "cancelled"}`}>
                   {(o.status === "open" || o.status === "pinned") && <LockKeyhole size={11} />} {t(o.status)}
                 </span>
-                {o.pStar && <small className="muted"> @ {formatMoney(Number(o.pStar))}{o.rolled ? ` · ${t("rolled")}` : ""}</small>}
+                {o.pStar && <small className="muted"> @ {formatMoney(Number(o.pStar))}</small>}
+                {o.verdict && <small className={o.leftOut ? "orange" : "muted"}> · {t(o.verdict)}</small>}
+                {o.leftOut && <small className="muted" style={{ display: "block" }}>{t("Its sealed copy did not open, so the settlement cleared it to nothing. Your lock is safe: Reclaim takes it back.")} <a href={`/auction/${o.auctionId}`}>{t("Details")}</a></small>}
               </TableCell>
               <TableCell className="text-right">
                 {o.cancellable ? (

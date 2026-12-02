@@ -3510,5 +3510,37 @@
   " Verify the proof in my browser ": [
     " 在我的浏览器中验证证明 ",
     " ブラウザで証明を検証 "
+  ],
+  "left out by the settlement": [
+    "被结算排除",
+    "決済で除外"
+  ],
+  "auction voided": [
+    "拍卖已作废",
+    "オークション無効"
+  ],
+  "not crossed": [
+    "未成交",
+    "約定せず"
+  ],
+  "not crossed, rolled": [
+    "未成交，已顺延",
+    "約定せず、次回へ繰越"
+  ],
+  "partly filled": [
+    "部分成交",
+    "一部約定"
+  ],
+  "partly filled, rest rolled": [
+    "部分成交，其余顺延",
+    "一部約定、残りは繰越"
+  ],
+  "Its sealed copy did not open, so the settlement cleared it to nothing. Your lock is safe: Reclaim takes it back.": [
+    "其密封副本无法打开，因此结算未处理该订单。你的锁定资金是安全的：点击取回即可收回。",
+    "封印コピーが開けなかったため、決済はこの注文を処理しませんでした。ロックは安全です。「取り戻す」で回収できます。"
+  ],
+  "Details": [
+    "详情",
+    "詳細"
   ]
 }

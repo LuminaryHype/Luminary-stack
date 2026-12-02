@@ -300,6 +300,11 @@ test("an order sealed to the wrong key is left out of the settlement and its loc
   await warpTo(a.callTime);
   await until("left out of the settlement", async () => (await B.sync(), ordersIn(B, a.id)[0]?.status === "void"));
   expect(BigInt(await app.contract.pool().getFunction("excludedSlots")(a.id))).not.toBe(0n);
+  // fairness watch: the owner's dashboard says so, and the auction page reads it from the settlement alone
+  expect(ordersIn(B, a.id)[0]).toMatchObject({ leftOut: true, verdict: "left out by the settlement", cancellable: true });
+  const { leftOutSlots, readSettlement } = await import("@/shielded/verify-clearing");
+  const s = (await readSettlement(L.url, L.deployment.AuctionPool, a.id, 0))!;
+  expect(leftOutSlots(s.source.list, s.source.clearing.excluded)).toEqual([s.source.list.findIndex((c) => BigInt(c) === BigInt(ordersIn(B, a.id)[0]!.id))]);
   await B.cancel(ordersIn(B, a.id)[0]!.id);
   await until("lock reclaimed", async () => (await B.sync(), ordersIn(B, a.id)[0]?.status === "reclaimed"));
 }, 240_000);
