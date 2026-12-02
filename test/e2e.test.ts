@@ -169,6 +169,18 @@ test("a CLOSE auction clears at one p* inside the band; a cancel before the call
   expect(pStar * 10_000n >= refUsd * 9_500n && pStar * 10_000n <= refUsd * 10_500n).toBe(true);
   expect(p.crossedQty).toBe("1000000");
   expect(row.proofTx).toBe(p.tx);
+  // "Verify it yourself" reads the same settlement from the chain alone: the proof from its calldata, the inputs rebuilt
+  // from the pool's storage at the block before (src/shielded/verify-clearing.check.ts checks the rebuild on a real proof)
+  const { readSettlement } = await import("@/shielded/verify-clearing");
+  const s = (await readSettlement(L.url, L.deployment.AuctionPool, a.id, 0))!;
+  expect(s.txHash).toBe(p.tx);
+  expect(s.inputs.length).toBe(269);
+  expect(BigInt(s.inputs[8]!)).toBe(pStar);
+  expect(BigInt(s.inputs[9]!)).toBe(1_000_000n);
+  expect(BigInt(s.inputs[4]!)).toBe(refUsd);
+  expect(s.source.list.length).toBeGreaterThan(0);
+  expect(s.proof.length).toBeGreaterThan(2);
+  expect(await readSettlement(L.url, L.deployment.AuctionPool, 10_000, 0)).toBeNull();
   await until("owners read their fills", async () => (await B.sync(), await S.sync(), ordersIn(B, a.id).some((o) => o.status === "settled") && ordersIn(S, a.id).every((o) => o.status === "settled")));
   expect(ordersIn(B, a.id).find((o) => o.status === "settled")!.filled).toBe("1.0");
   const sells = ordersIn(S, a.id);

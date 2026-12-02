@@ -26,6 +26,7 @@ import { Route as ApiPrintsRouteImport } from './routes/api/prints'
 import { Route as ApiRfqRouteImport } from './routes/api/rfq'
 import { Route as ApiStatusRouteImport } from './routes/api/status'
 import { Route as ApiVotesRouteImport } from './routes/api/votes'
+import { Route as AuctionIdRouteImport } from './routes/auction.$id'
 import { Route as LegalPrivacyRouteImport } from './routes/legal/privacy'
 import { Route as LegalRisksRouteImport } from './routes/legal/risks'
 import { Route as LegalTermsRouteImport } from './routes/legal/terms'
@@ -123,6 +124,11 @@ const ApiVotesRoute = ApiVotesRouteImport.update({
   path: '/api/votes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuctionIdRoute = AuctionIdRouteImport.update({
+  id: '/auction/$id',
+  path: '/auction/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LegalPrivacyRoute = LegalPrivacyRouteImport.update({
   id: '/legal/privacy',
   path: '/legal/privacy',
@@ -197,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/api/rfq': typeof ApiRfqRoute
   '/api/status': typeof ApiStatusRoute
   '/api/votes': typeof ApiVotesRoute
+  '/auction/$id': typeof AuctionIdRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risks': typeof LegalRisksRoute
   '/legal/terms': typeof LegalTermsRoute
@@ -227,6 +234,7 @@ export interface FileRoutesByTo {
   '/api/rfq': typeof ApiRfqRoute
   '/api/status': typeof ApiStatusRoute
   '/api/votes': typeof ApiVotesRoute
+  '/auction/$id': typeof AuctionIdRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risks': typeof LegalRisksRoute
   '/legal/terms': typeof LegalTermsRoute
@@ -258,6 +266,7 @@ export interface FileRoutesById {
   '/api/rfq': typeof ApiRfqRoute
   '/api/status': typeof ApiStatusRoute
   '/api/votes': typeof ApiVotesRoute
+  '/auction/$id': typeof AuctionIdRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risks': typeof LegalRisksRoute
   '/legal/terms': typeof LegalTermsRoute
@@ -290,6 +299,7 @@ export interface FileRouteTypes {
     | '/api/rfq'
     | '/api/status'
     | '/api/votes'
+    | '/auction/$id'
     | '/legal/privacy'
     | '/legal/risks'
     | '/legal/terms'
@@ -320,6 +330,7 @@ export interface FileRouteTypes {
     | '/api/rfq'
     | '/api/status'
     | '/api/votes'
+    | '/auction/$id'
     | '/legal/privacy'
     | '/legal/risks'
     | '/legal/terms'
@@ -350,6 +361,7 @@ export interface FileRouteTypes {
     | '/api/rfq'
     | '/api/status'
     | '/api/votes'
+    | '/auction/$id'
     | '/legal/privacy'
     | '/legal/risks'
     | '/legal/terms'
@@ -381,6 +393,7 @@ export interface RootRouteChildren {
   ApiRfqRoute: typeof ApiRfqRoute
   ApiStatusRoute: typeof ApiStatusRoute
   ApiVotesRoute: typeof ApiVotesRoute
+  AuctionIdRoute: typeof AuctionIdRoute
   LegalPrivacyRoute: typeof LegalPrivacyRoute
   LegalRisksRoute: typeof LegalRisksRoute
   LegalTermsRoute: typeof LegalTermsRoute
@@ -515,6 +528,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVotesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auction/$id': {
+      id: '/auction/$id'
+      path: '/auction/$id'
+      fullPath: '/auction/$id'
+      preLoaderRoute: typeof AuctionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/legal/privacy': {
       id: '/legal/privacy'
       path: '/legal/privacy'
@@ -613,6 +633,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiRfqRoute: ApiRfqRoute,
   ApiStatusRoute: ApiStatusRoute,
   ApiVotesRoute: ApiVotesRoute,
+  AuctionIdRoute: AuctionIdRoute,
   LegalPrivacyRoute: LegalPrivacyRoute,
   LegalRisksRoute: LegalRisksRoute,
   LegalTermsRoute: LegalTermsRoute,

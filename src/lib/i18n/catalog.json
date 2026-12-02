@@ -3506,5 +3506,9 @@
   "Your orders, visible to you and the team": [
     "你的订单，你和团队可见",
     "あなたの注文（あなたとチームが閲覧可能）"
+  ],
+  " Verify the proof in my browser ": [
+    " 在我的浏览器中验证证明 ",
+    " ブラウザで証明を検証 "
   ]
 }

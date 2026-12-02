@@ -1,0 +1,145 @@
+// "Verify it yourself": re-checks an auction's clearing proof in the browser, trusting neither our server nor the
+// chain's verifier. From the public chain alone it reads the settlement transaction (the proof and the clearing it
+// carries), rebuilds the proof's public inputs exactly as AuctionPool._clearingInputs does, and runs the UltraHonk
+// verifier for auction_clear with bb.js. It also derives the verification key from the published circuit and checks
+// every word of it is a constant in the deployed verifier's code, so the key used here is the one the chain uses.
+// bb.js and the circuit (a few megabytes) load only when a check runs.
+import { Contract, Interface, JsonRpcProvider, getBytes, hexlify, zeroPadValue, toBeHex, id as topicOf } from "ethers";
+
+export const ORDERS = 64; // AuctionPool.ORDERS
+
+export interface Clearing {
+  pStar: bigint;
+  crossedQty: bigint;
+  fills: string[];
+  residuals: string[];
+  rolls: boolean[];
+  feeNote: string;
+  roll: boolean;
+  excluded: bigint;
+}
+
+/** Everything _clearingInputs reads: the auction's pinned storage, the markets' units, the order list, the fee owner and
+ * the clearing from the settlement calldata. */
+export interface ClearingSource {
+  asset: string;
+  assetUnit: bigint;
+  quote: string;
+  quoteUnit: bigint;
+  refUsd: bigint;
+  capBps: bigint;
+  quoteUsd: bigint;
+  feeBps: bigint;
+  list: string[];
+  feeOwner: string;
+  clearing: Clearing;
+}
+
+const word = (v: bigint | string | boolean) =>
+  typeof v === "string" ? zeroPadValue(v, 32).toLowerCase() : toBeHex(typeof v === "boolean" ? (v ? 1n : 0n) : v, 32);
+
+/** auction_clear's public inputs in circuit order: AuctionPool._clearingInputs in TypeScript. */
+export function clearingInputs(s: ClearingSource): string[] {
+  const c = s.clearing;
+  const zero = word(0n);
+  const inputs = [word(s.asset), word(s.assetUnit), word(s.quote), word(s.quoteUnit), word(s.refUsd), word(s.capBps), word(s.quoteUsd), word(s.feeBps), word(c.pStar), word(c.crossedQty)];
+  const excluded = (i: number) => ((c.excluded >> BigInt(i)) & 1n) === 1n;
+  const block = (f: (i: number) => string) => Array.from({ length: ORDERS }, (_, i) => f(i));
+  inputs.push(...block((i) => (i < s.list.length && !excluded(i) ? word(s.list[i]!) : zero))); // an excluded slot proves as empty
+  inputs.push(...block((i) => word(c.fills[i]!)), ...block((i) => word(c.residuals[i]!)), ...block((i) => word(c.rolls[i]!)));
+  inputs.push(word(s.feeOwner), word(c.feeNote), word(c.roll));
+  return inputs;
+}
+
+const POOL = new Interface([
+  "event AuctionSettled(uint256 indexed id, uint256 pStar, uint256 crossedQty, uint64 excluded, bytes notes)",
+  "function settleAuction(uint256 id, (uint256 pStar, uint256 crossedQty, bytes32[64] fills, bytes32[64] residuals, bool[64] rolls, bytes32 feeNote, bool roll, uint64 excluded) c, uint256 rollInto, bytes proof, bytes notes)",
+  "function auctions(uint256 id) view returns ((address asset, uint64 callTime, uint8 kind, bool settled, bool voided, address quote, uint64 callBlock, uint16 capBps, uint16 feeBps, uint64 refUsd, uint64 quoteUsd, uint64 pinnedAt, uint16 live))",
+  "function markets(address token) view returns (address feed, uint88 unit, bool listed, uint16 capBps, uint32 maxAge)",
+  "function orderList(uint256 id) view returns (bytes32[])",
+  "function feeOwner() view returns (bytes32)",
+  "function clearVerifier() view returns (address)",
+]);
+const LOG_CHUNK = 5_000_000; // public RPCs cap a log query's block range
+
+export interface Settlement {
+  id: number;
+  txHash: string;
+  block: number;
+  proof: string;
+  inputs: string[];
+  source: ClearingSource;
+  verifier: string;
+}
+
+/** Reads auction `id`'s settlement from the chain: null if it has not settled through settleAuction (an RFQ settles
+ * through RfqDesk, which verifies a different circuit). State is read at the block before the settlement, as the
+ * contract saw it. */
+export async function readSettlement(rpcUrl: string, pool: string, id: number, fromBlock: number): Promise<Settlement | null> {
+  const rpc = new JsonRpcProvider(rpcUrl, undefined, { staticNetwork: true });
+  const head = await rpc.getBlockNumber();
+  const topics = [topicOf("AuctionSettled(uint256,uint256,uint256,uint64,bytes)"), toBeHex(id, 32)];
+  let log: { transactionHash: string; blockNumber: number } | undefined;
+  for (let from = fromBlock; from <= head && !log; from += LOG_CHUNK) [log] = await rpc.getLogs({ address: pool, topics, fromBlock: from, toBlock: Math.min(head, from + LOG_CHUNK - 1) });
+  if (!log) return null;
+  const tx = await rpc.getTransaction(log.transactionHash);
+  if (!tx || tx.to?.toLowerCase() !== pool.toLowerCase()) return null;
+  const call = POOL.parseTransaction({ data: tx.data });
+  if (call?.name !== "settleAuction") return null;
+  const c = call.args[1];
+  const at = { blockTag: log.blockNumber - 1 };
+  const p = new Contract(pool, POOL, rpc);
+  const a = await p.getFunction("auctions")(id, at);
+  const [assetMarket, quoteMarket, list, feeOwner, verifier] = await Promise.all([
+    p.getFunction("markets")(a.asset, at),
+    p.getFunction("markets")(a.quote, at),
+    p.getFunction("orderList")(id, at),
+    p.getFunction("feeOwner")(at),
+    p.getFunction("clearVerifier")(at),
+  ]);
+  const source: ClearingSource = {
+    asset: a.asset,
+    assetUnit: assetMarket.unit,
+    quote: a.quote,
+    quoteUnit: quoteMarket.unit,
+    refUsd: a.refUsd,
+    capBps: a.capBps,
+    quoteUsd: a.quoteUsd,
+    feeBps: a.feeBps,
+    list: [...list],
+    feeOwner,
+    clearing: { pStar: c.pStar, crossedQty: c.crossedQty, fills: [...c.fills], residuals: [...c.residuals], rolls: [...c.rolls], feeNote: c.feeNote, roll: c.roll, excluded: c.excluded },
+  };
+  return { id, txHash: log.transactionHash, block: log.blockNumber, proof: hexlify(call.args[3]), inputs: clearingInputs(source), source, verifier };
+}
+
+export interface Check {
+  ok: boolean; // the proof verifies against the rebuilt inputs
+  ms: number;
+  vkHash: string; // keccak of the verification key derived from the published circuit
+  vkInVerifier: boolean | null; // every key word is a constant in the deployed verifier (null: code not given)
+}
+
+/** Verifies a clearing proof with bb.js against the published auction_clear circuit. `verifierCode` is the deployed
+ * verifier's runtime code (eth_getCode); its constants must include every word of the key. */
+export async function verifyClearing(proof: string, inputs: string[], verifierCode?: string): Promise<Check> {
+  const [{ Barretenberg, UltraHonkBackend }, circuit, { keccak256 }] = await Promise.all([import("@aztec/bb.js"), import("./circuits/auction_clear.json"), import("ethers")]);
+  const threads = typeof crossOriginIsolated !== "undefined" && crossOriginIsolated ? Math.max(1, Math.min(navigator.hardwareConcurrency || 1, 8)) : 1;
+  const backend = new UltraHonkBackend((circuit.default as { bytecode: string }).bytecode, await Barretenberg.new({ threads }));
+  const t = performance.now();
+  const ok = await backend.verifyProof({ proof: getBytes(proof), publicInputs: inputs }, { verifierTarget: "evm" });
+  const ms = Math.round(performance.now() - t);
+  const vk = await backend.getVerificationKey({ verifierTarget: "evm" });
+  return { ok, ms, vkHash: keccak256(vk), vkInVerifier: verifierCode === undefined ? null : keyInCode(vk, verifierCode) };
+}
+
+/** Every 32-byte word of the key appears in the code as a PUSH of that value (the compiler drops leading zero bytes). */
+export function keyInCode(vk: Uint8Array, code: string) {
+  const hex = code.toLowerCase().replace(/^0x/, "");
+  for (let i = 0; i < vk.length; i += 32) {
+    const value = hexlify(vk.subarray(i, i + 32)).slice(2).replace(/^(00)+/, "") || "00";
+    const push = value === "00" ? "5f" : (0x5f + value.length / 2).toString(16) + value;
+    if (!hex.includes(push)) return false;
+  }
+  return true;
+}

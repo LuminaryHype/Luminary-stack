@@ -206,7 +206,9 @@ function Stats() {
                   {prints.map((r) => (
                     <tr key={r.tx + r.args.index}>
                       <td>{new Date(r.ts * 1000).toISOString().slice(0, 16).replace("T", " ")}</td>
-                      <td>#{r.args.auctionId}</td>
+                      <td>
+                        <a href={`/auction/${r.args.auctionId}`}>#{r.args.auctionId}</a>
+                      </td>
                       <td>{token(r.args.asset!).symbol}</td>
                       <td>{formatUnits(r.args.pStar!, 6)}</td>
                       <td>{formatUnits(r.args.crossedQty!, 6)}</td>

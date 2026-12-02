@@ -1089,6 +1089,7 @@ export default function Dashboard() {
               </dl>
               <div className="proof-record"><ShieldCheck size={19} /><code>{proof.tx}</code></div>
               <TxLink hash={proof.tx} label=" View the settlement and its proof " />
+              <a className="proof-link" href={`/auction/${proof.auctionId}`}><ShieldCheck size={15} />{t(" Verify the proof in my browser ")}</a>
             </>
           )}
         </DialogContent>
