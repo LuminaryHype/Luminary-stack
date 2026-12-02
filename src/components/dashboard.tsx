@@ -20,7 +20,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ALERT_TITLE, settlementAlert } from "@/lib/alerts";
 import { CHAIN_ID, DEPLOYMENT, LUMI, LUMI_HOLDER_MIN, MARKETS, NATIVE, QUOTE, addressUrl, assetOf, txUrl, type Market } from "@/lib/luminary-config";
 import { injectedWallet, loadLive, micro, type Live, type LiveAuction, type LivePrint } from "@/lib/luminary-client";
-import { PUBLISHED, sealingLabel } from "@/lib/sealing";
+import { independent, sealingLabel } from "@/lib/sealing";
 import { ShieldedAccount, newSession, preloadProver, readIntents, sendIntent, type RfqIntent, type RfqSession } from "@/shielded/client";
 
 const views = [
@@ -692,7 +692,7 @@ export default function Dashboard() {
         {!chosen && <p className="ticket-note"><Info size={13} />{t(" No auction of this asset is taking orders right now. The next ones go on chain up to 36 hours ahead.")}</p>}
         <p className="ticket-note">
           <ShieldCheck size={13} /> {t(sealingLabel())}
-          {t(PUBLISHED.committee ? ": no single party can open it before the call. " : ": only you and the operator can see your order before the call. ")}
+          {t(independent() ? ": no single party can open it before the call. " : ": only you and the team can see your order before the call. ")}
           <a href="/verify" className="small-link">{t("Check the key")}</a>
         </p>
       </div>
@@ -730,7 +730,7 @@ export default function Dashboard() {
               </section>
               <div className="dashboard-stats">
                 <div><span>{t("Shielded collateral ")}<Wallet size={14} /></span><strong>{connected ? formatMoney(cash("spendable")) : "—"}</strong><small>{t("USDC · cash for buys")}</small></div>
-                <div><span>{t("Sealed orders ")}<LockKeyhole size={14} /></span><strong>{connected ? String(openOrders.length).padStart(2, "0") : "00"}<em>{connected ? formatMoney(cash("inOrders")) : "$0.00"}{t(" reserved")}</em></strong><small>{t(PUBLISHED.committee ? "Your orders, opened only by the committee after the call" : "Your orders, visible to you and the operator")}</small></div>
+                <div><span>{t("Sealed orders ")}<LockKeyhole size={14} /></span><strong>{connected ? String(openOrders.length).padStart(2, "0") : "00"}<em>{connected ? formatMoney(cash("inOrders")) : "$0.00"}{t(" reserved")}</em></strong><small>{t(independent() ? "Your orders, opened only by the committee after the call" : "Your orders, visible to you and the team")}</small></div>
                 <div><span>{t("Next auction ")}<Clock3 size={14} /></span><strong className="countdown">{countdown}</strong><small>{t(nextEvent ? KIND_LABEL[nextEvent.kind] : "Finding the next call")}{t(" · UTC")}</small></div>
               </div>
               <div className="terminal-grid">

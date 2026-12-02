@@ -3,7 +3,7 @@ import { Contract, JsonRpcProvider } from "ethers";
 import { useEffect, useState } from "react";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { CONFIG, DEPLOYMENT, addressUrl } from "@/lib/luminary-config";
-import { PUBLISHED, sealingKey, sealingLabel } from "@/lib/sealing";
+import { PUBLISHED, independent, sealingKey, sealingLabel } from "@/lib/sealing";
 
 // Check it yourself: every line below is read live in your browser, from this site's public API and Elysium's public
 // RPC, and compared with what this repository publishes. Nothing is cached or asserted by the server alone.
@@ -107,7 +107,9 @@ function Verify() {
           repository publishes. A red line means something does not match: do not place orders until it is explained.
         </p>
         <p className="muted">
-          {c
+          {c && !independent()
+            ? `Orders are sealed to a ${c.threshold}-of-${c.members.length} committee key, but all ${c.members.length} member shares are held by the team for now, so the team can read orders before the call. Independent members will replace them with a fresh key ceremony (SECURITY.md).`
+            : c
             ? `Orders are sealed to the committee's key (${c.threshold} of ${c.members.length}): no single party, the operator included, can open one before the call.`
             : "Orders are sealed to the operator's key until the threshold committee is switched on: until then the operator can read orders before the call (SECURITY.md)."}
         </p>

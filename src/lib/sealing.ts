@@ -6,7 +6,10 @@
 import published from "./committee.json";
 import type { Committee } from "@/shielded/committee";
 
-export const PUBLISHED = published as { operatorKey: string; committee: Committee | null };
+export const PUBLISHED = published as { operatorKey: string; committee: Committee | null; heldBy?: "team" | "members" };
+
+/** True only when the committee's shares are held by members other than the team: only then can nobody read orders early. */
+export const independent = () => Boolean(PUBLISHED.committee) && PUBLISHED.heldBy !== "team";
 
 /** The key orders are sealed to. */
 export const sealingKey = () => PUBLISHED.committee?.groupKey ?? PUBLISHED.operatorKey;
@@ -14,7 +17,9 @@ export const sealingKey = () => PUBLISHED.committee?.groupKey ?? PUBLISHED.opera
 /** What the order ticket says about it. */
 export const sealingLabel = () => {
   const c = PUBLISHED.committee;
-  return c ? `Sealed to the committee (${c.threshold} of ${c.members.length})` : "Sealed to the operator key (1 of 1)";
+  if (!c) return "Sealed to the operator key (1 of 1)";
+  const label = `Sealed to the committee (${c.threshold} of ${c.members.length})`;
+  return independent() ? label : `${label}, all shares held by the team`;
 };
 
 /** Throws unless `served` (the key the server sends) is the published key. */

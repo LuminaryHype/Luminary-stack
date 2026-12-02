@@ -244,9 +244,9 @@ function Docs() {
             </tbody>
           </table>
           <p className="docs-note">
-            Today one key, held by the operator, opens sealed orders at settlement, so the operator can read orders before the call. A threshold
-            committee is built and tested but <strong>not switched on yet</strong>. Once it is on, no single party can open an order before its auction
-            is pinned.
+            Orders are sealed to a 2-of-3 threshold committee: at settlement, two members' partial decryptions open them. Today{" "}
+            <strong>all three member shares are held by the team</strong>, so the team can still read orders before the call. Once independent
+            members hold the shares (after a fresh key ceremony), no single party can open an order before its auction is pinned.
           </p>
           <p>
             You can show your own history to an auditor without giving up control. The DisclosureRegistry publishes your viewing material sealed to
@@ -344,7 +344,7 @@ function Docs() {
               holding it earns nothing, and orders and exits are the same for everyone.
             </li>
             <li>
-              <strong>Planned, not live:</strong> a LUMI bond for members of the threshold committee, once the committee is switched on.
+              <strong>Planned, not live:</strong> a LUMI bond for members of the threshold committee, once independent members join it.
             </li>
           </ul>
         </Section>
@@ -355,7 +355,7 @@ function Docs() {
             <A href={`${REPO}/blob/main/SECURITY.md`}>SECURITY.md</A>. The main ones:
           </p>
           <ul>
-            <li>One operator key can read sealed orders before the call, until the threshold committee is switched on.</li>
+            <li>The team holds all three committee shares, so it can read sealed orders before the call, until independent members hold them.</li>
             <li>The Safe's three signer keys are kept on one computer, so one compromise of it gives a quorum. The 48-hour timelock bounds what a compromise could do, and exits stay open.</li>
             <li>The tokens are only as good as the bridges and issuers behind them. WHYPE crosses through its own bridge gateway, and its token contract is upgradeable.</li>
             <li>Prices cross a bridge and can lag within the 25-hour limit. Use limit prices.</li>

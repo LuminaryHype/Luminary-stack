@@ -83,17 +83,19 @@ settle deadline, or a ragequit.
    the relay, 25 hours.
 5. The Safe is the guardian: it can pause deposits or halt a market immediately; resuming waits 48 hours.
 
-Next: move each Safe signer to its own hardware wallet (Safe → Settings → swap owner; no redeploy), and switch the
-clearing key to the threshold committee (`COMMITTEE`) once members run `scripts/committee-member.ts`.
+Next: move each Safe signer to its own hardware wallet (Safe → Settings → swap owner; no redeploy), and hand the
+committee's shares to independent members through a fresh key ceremony (`scripts/committee-keygen.ts`).
 
 ## Accepted risks
 
 These are known, documented and accepted at launch. Each names what would change it.
 
-1. **One key opens every order** (`offchain-backend|src/server/luminary/pool/committee.ts|single-key-custody`).
-   The 1-of-1 clearing committee means the operator sees every order before the call and could trade on it in the
-   same auction. The order dialog says so. Changes when committee members run `scripts/committee-member.ts` and
-   `COMMITTEE` is set (built and tested end to end; settlement then waits for the members' partials). Members trust the
+1. **The team holds every committee share** (`offchain-backend|src/server/luminary/pool/committee.ts|single-key-custody`).
+   Orders are sealed to a 2-of-3 committee key (`src/lib/committee.json`, its public shares on `/verify`), and
+   settlement waits for two members' partials. All three shares are held by the team today, so the team can still read
+   every order before the call and could trade on it in the same auction. The order ticket and `/verify` say so
+   ("all shares held by the team"). Changes when independent members run a fresh key ceremony
+   (`scripts/committee-keygen.ts`) and `scripts/committee-member.ts` on their own machines. Members trust the
    operator for nothing: each checks on its own RPC that the auction is pinned, that the ciphertext is the one an
    `OrderResting` event of that auction carries, and that the order's envelope proves knowledge of the ciphertext's
    ephemeral key (a Schnorr proof bound to the chain, the pool, the auction and the order's commitment). A partial

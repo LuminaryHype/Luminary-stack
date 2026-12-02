@@ -1,4 +1,18 @@
 {
   "operatorKey": "0x0316d73358b623917719621477069f192242d24cdca80b4104098ff8b2b751e275",
-  "committee": null
+  "committee": {
+    "threshold": 2,
+    "members": [
+      1,
+      2,
+      3
+    ],
+    "groupKey": "0x02896908c28f9b64fc8aefd91cb6a52868a53b70f32e248bf3f420b0340e51ae4c",
+    "publicShares": {
+      "1": "0x034bf610348c3ad8fd44f321049227d91f1e0f837cab55a6a54066f729aaaa1849",
+      "2": "0x03a7ecec2bf5fc9d6dc878fa164532bf447257497fd37a6cfaa5d15104fa532941",
+      "3": "0x024e91550c46abd0de2d7e12b78ad7c6bc3b49f9c9d2e9128a8e49cf9bacea559c"
+    }
+  },
+  "heldBy": "team"
 }

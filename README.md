@@ -31,8 +31,8 @@ participant holds and bids stays hidden from other traders and the public, while
 verified on chain.
 
 - **Sealed orders.** An order is encrypted in the browser and proven valid with a zero-knowledge proof before it rests
-  in an auction. Other traders never see the book; until the threshold committee is switched on, the operator's
-  clearing key can read it (see [Security model](#security-model)).
+  in an auction. Other traders never see the book; orders open from a 2-of-3
+  committee's partials, but the team holds all three shares today, so it can read them (see [Security model](#security-model)).
 - **One clearing price.** At the call, every crossable order fills at a single price `p*` that maximizes volume inside
   a band around the Chainlink reference. The contract checks the clearing with an `AuctionClearProof` without ever
   seeing an order.
@@ -184,7 +184,7 @@ from Elysium's public RPC, and prints the `eth_getLogs` filter it uses so anyone
 | **Emergency stop** | The Safe, as guardian, can pause deposits or halt a market immediately. Only the timelock can resume either. Exits stay open. |
 | **Prices** | Chainlink's feeds on HyperEVM reach Elysium through a permissionless relay; the mirror accepts only the relay's bridge messages and never rolls a round back. The pool reads the mirrored round at the call and voids an auction whose round is older than 25 hours. The operator runs the relay but cannot set a price. |
 | **Screening** | Withdrawals and orders prove their deposit is in a screened association set (sanctions list and blocklist). A depositor left out can always ragequit. |
-| **Order privacy** | Today one operator key opens sealed orders at settlement, so the operator can read orders before the call. A threshold committee is built in but **not switched on yet**; once on, members verify every request on chain and decrypt only after an auction is pinned. |
+| **Order privacy** | Orders are sealed to a 2-of-3 threshold committee; members verify every request on chain and decrypt only after an auction is pinned. **All three shares are held by the team today**, so the team can read orders before the call, until independent members hold them after a fresh key ceremony. |
 | **Monitoring** | Alerts on every timelock, Safe and admin event, large outflows, voided auctions, operator gas on both chains and stalled workers. |
 
 Every privileged role, each accepted risk and the incident runbook are in [SECURITY.md](SECURITY.md).

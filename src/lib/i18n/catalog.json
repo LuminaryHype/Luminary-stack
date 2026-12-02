@@ -3494,5 +3494,17 @@
   "Your orders, opened only by the committee after the call": [
     "您的订单，仅在开盘后由委员会打开",
     "あなたの注文。コール後に委員会だけが開きます"
+  ],
+  "Sealed to the committee (2 of 3), all shares held by the team": [
+    "已密封给委员会（2/3），所有份额由团队持有",
+    "委員会に封印（2/3）、全シェアはチームが保有"
+  ],
+  ": only you and the team can see your order before the call. ": [
+    "：叫价前只有你和团队能看到你的订单。",
+    "：コール前に注文を見られるのはあなたとチームだけです。"
+  ],
+  "Your orders, visible to you and the team": [
+    "你的订单，你和团队可见",
+    "あなたの注文（あなたとチームが閲覧可能）"
   ]
 }
