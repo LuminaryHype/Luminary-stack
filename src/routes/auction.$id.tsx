@@ -3,7 +3,7 @@ import { JsonRpcProvider, formatUnits } from "ethers";
 import { useEffect, useState } from "react";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { CONFIG, DEPLOYMENT, addressUrl, txUrl } from "@/lib/luminary-config";
-import { leftOutSlots, readSettlement, verifyClearing, type Check, type Settlement } from "@/shielded/verify-clearing";
+import { leftOutSlots, readSettlement, verifyProof, type Check, type Settlement } from "@/shielded/verify-clearing";
 
 // One auction's settlement, and "Verify in my browser": the proof is re-checked here with bb.js against inputs rebuilt
 // from the chain alone (src/shielded/verify-clearing.ts). Nothing on this page comes from our server.
@@ -46,7 +46,7 @@ function AuctionPage() {
     if (!DEPLOYMENT || !Number.isInteger(n) || n < 0) return setError("Not an auction number.");
     setS(undefined);
     setCheck(null);
-    readSettlement(CONFIG.rpcUrl, DEPLOYMENT.AuctionPool, n, DEPLOYMENT.deployBlock).then(setS, (e) => setError(String(e?.message ?? e)));
+    readSettlement(CONFIG.rpcUrl, DEPLOYMENT.AuctionPool, n, DEPLOYMENT.deployBlock, DEPLOYMENT.RfqDesk).then(setS, (e) => setError(String(e?.message ?? e)));
   }, [n]);
 
   const run = async () => {
@@ -55,7 +55,7 @@ function AuctionPage() {
     setCheckError("");
     try {
       const code = await new JsonRpcProvider(CONFIG.rpcUrl, undefined, { staticNetwork: true }).getCode(s.verifier);
-      setCheck(await verifyClearing(s.proof, s.inputs, code));
+      setCheck(await verifyProof(s.circuit, s.proof, s.inputs, code));
     } catch (e) {
       setCheck(null);
       setCheckError(String((e as Error)?.message ?? e));
@@ -78,21 +78,36 @@ function AuctionPage() {
         {!error && s === undefined && <p className="muted">Reading the chain…</p>}
         {s === null && (
           <p className="muted">
-            No clearing-proof settlement found for this auction: it has not settled yet, it was voided, or it is an RFQ block (RfqDesk verifies those with
-            the rfq_cross circuit, not covered here yet).
+            No settlement found for this auction: it has not settled yet, or it was voided.
           </p>
         )}
         {s && c && (
           <>
             <div className="verify-list">
-              <div className="verify-row">
-                <strong>Clearing</strong>
-                <span>
-                  {symbolOf(c.asset)} at ${formatUnits(c.clearing.pStar, 6)}, {formatUnits(c.clearing.crossedQty, 6)} crossed. Reference ${formatUnits(c.refUsd, 6)}, band ±
-                  {Number(c.capBps) / 100}%, fee {Number(c.feeBps) / 100}%.
-                </span>
-              </div>
-              <FairnessRow list={c.list} excluded={c.clearing.excluded} />
+              {s.kind === "clear" ? (
+                <>
+                  <div className="verify-row">
+                    <strong>Clearing</strong>
+                    <span>
+                      {symbolOf(s.source.asset)} at ${formatUnits(s.source.clearing.pStar, 6)}, {formatUnits(s.source.clearing.crossedQty, 6)} crossed. Reference $
+                      {formatUnits(s.source.refUsd, 6)}, band ±{Number(s.source.capBps) / 100}%, fee {Number(s.source.feeBps) / 100}%.
+                    </span>
+                  </div>
+                  <FairnessRow list={s.source.list} excluded={s.source.clearing.excluded} />
+                </>
+              ) : (
+                <div className="verify-row">
+                  <strong>RFQ block</strong>
+                  <span>
+                    {s.source.crossedQty > 0n
+                      ? `${symbolOf(s.source.asset)}: ${formatUnits(s.source.crossedQty, 6)} crossed whole at the pinned reference, $${formatUnits(s.source.refUsd, 6)}, fee ${Number(s.source.feeBps) / 100}%.`
+                      : `${symbolOf(s.source.asset)}: the two sides did not match, so both were refunded in full.`}
+                  </span>
+                  <small className="muted">
+                    An RFQ block has two agreed orders and no price discovery: it crosses whole at the reference or refunds both (circuits/rfq_cross).
+                  </small>
+                </div>
+              )}
               <div className="verify-row">
                 <strong>Settlement transaction</strong>
                 <span>
@@ -138,7 +153,7 @@ function AuctionPage() {
                   <>
                     <span className={check.ok ? undefined : "verify-bad"}>
                       {check.ok
-                        ? `The proof verifies against the inputs rebuilt from the chain (${(check.ms / 1000).toFixed(1)} s). This clearing price is the one the proof binds.`
+                        ? `The proof verifies against the inputs rebuilt from the chain (${(check.ms / 1000).toFixed(1)} s). ${s.kind === "clear" ? "This clearing price is the one the proof binds." : "This block's outcome is the one the proof binds."}`
                         : "The proof does NOT verify against the inputs rebuilt from the chain."}
                     </span>
                     <span className={check.vkInVerifier ? undefined : "verify-bad"}>
@@ -150,7 +165,7 @@ function AuctionPage() {
                 )}
                 {checkError && <span className="verify-bad">Could not verify: {checkError}</span>}
                 <small className="muted">
-                  The circuit is src/shielded/circuits/auction_clear.json and the input rebuild is src/shielded/verify-clearing.ts.{" "}
+                  The circuit is src/shielded/circuits/{s.circuit}.json and the input rebuild is src/shielded/verify-clearing.ts.{" "}
                   <a href={`${PUBLIC_REPO}/blob/main/src/shielded/verify-clearing.ts`} target="_blank" rel="noreferrer">
                     Source
                   </a>

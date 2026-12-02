@@ -5,7 +5,7 @@
 import { JsonRpcProvider } from "ethers";
 import { buildCheck, chainChecks, sealingCheck, verifierChecks, type Check } from "../src/lib/live-checks";
 import { CONFIG, DEPLOYMENT } from "../src/lib/luminary-config";
-import { leftOutSlots, readSettlement, verifyClearing } from "../src/shielded/verify-clearing";
+import { leftOutSlots, readSettlement, verifyProof } from "../src/shielded/verify-clearing";
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -42,16 +42,16 @@ await section("Prints: each clearing proof re-verified", async () => {
   const rpc = new JsonRpcProvider(rpcUrl, undefined, { staticNetwork: true });
   const out: Check[] = [];
   for (const id of ids) {
-    const s = await readSettlement(rpcUrl, DEPLOYMENT!.AuctionPool, id, DEPLOYMENT!.deployBlock);
+    const s = await readSettlement(rpcUrl, DEPLOYMENT!.AuctionPool, id, DEPLOYMENT!.deployBlock, DEPLOYMENT!.RfqDesk);
     if (!s) {
-      out.push({ label: `Auction #${id}`, value: "an RFQ block (RfqDesk checked it with rfq_cross; not re-verified here yet)", ok: null, how: "" });
+      out.push({ label: `Auction #${id}`, value: "printed, but no settlement transaction found to re-verify", ok: false, how: "" });
       continue;
     }
-    const check = await verifyClearing(s.proof, s.inputs, await rpc.getCode(s.verifier));
-    const out_ = leftOutSlots(s.source.list, s.source.clearing.excluded);
+    const check = await verifyProof(s.circuit, s.proof, s.inputs, await rpc.getCode(s.verifier));
+    const what = s.kind === "clear" ? `${leftOutSlots(s.source.list, s.source.clearing.excluded).length} order(s) left out` : "RFQ block";
     out.push({
       label: `Auction #${id}`,
-      value: `${check.ok ? "proof verifies" : "proof does NOT verify"}, key ${check.vkInVerifier ? "matches" : "does NOT match"} the verifier, ${out_.length} order(s) left out (tx ${s.txHash})`,
+      value: `${check.ok ? "proof verifies" : "proof does NOT verify"}, key ${check.vkInVerifier ? "matches" : "does NOT match"} the verifier, ${what} (tx ${s.txHash})`,
       ok: check.ok && check.vkInVerifier === true,
       how: "",
     });

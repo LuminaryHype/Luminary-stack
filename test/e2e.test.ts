@@ -238,6 +238,13 @@ test("an RFQ block settles whole at the reference", async () => {
   await warpTo(block.callTime);
   const p = await until("RFQ block printed", () => printOf(block.id));
   expect(p.crossedQty).toBe("500000");
+  // "Verify it yourself" reads the block's RfqDesk settlement from the chain alone (verify-rfq.check.ts covers a real proof)
+  const { readSettlement } = await import("@/shielded/verify-clearing");
+  const s = (await readSettlement(L.url, L.deployment.AuctionPool, block.id, 0, L.deployment.RfqDesk))!;
+  expect(s.kind).toBe("rfq");
+  expect(s.txHash).toBe(p.tx);
+  expect(s.inputs.length).toBe(16);
+  expect(BigInt(s.inputs[7]!)).toBe(500_000n);
 }, 300_000);
 
 test("split, private transfer and merge", async () => {

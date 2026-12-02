@@ -55,6 +55,38 @@ export function clearingInputs(s: ClearingSource): string[] {
 export const leftOutSlots = (list: string[], excluded: bigint) =>
   list.flatMap((c, i) => (BigInt(c) !== 0n && ((excluded >> BigInt(i)) & 1n) === 1n ? [i] : []));
 
+/** Everything RfqDesk._inputs reads (rfq_cross): the block's pinned storage, the two slots and the settle calldata. */
+export interface RfqSource {
+  asset: string;
+  assetUnit: bigint;
+  quote: string;
+  quoteUnit: bigint;
+  refUsd: bigint;
+  quoteUsd: bigint;
+  feeBps: bigint;
+  crossedQty: bigint;
+  list: string[]; // the block's two slots
+  fills: string[];
+  residuals: string[];
+  feeOwner: string;
+  feeNote: string;
+}
+
+/** rfq_cross's public inputs in circuit order: RfqDesk._inputs in TypeScript. A block crosses whole at the reference or
+ * refunds both sides, so there is no price to prove: the reference is the price. */
+export function rfqInputs(s: RfqSource): string[] {
+  const slot = (i: number) => (i < s.list.length ? word(s.list[i]!) : word(0n));
+  return [
+    word(s.asset), word(s.assetUnit), word(s.quote), word(s.quoteUnit), word(s.refUsd), word(s.quoteUsd), word(s.feeBps), word(s.crossedQty),
+    slot(0), slot(1), word(s.fills[0]!), word(s.fills[1]!), word(s.residuals[0]!), word(s.residuals[1]!), word(s.feeOwner), word(s.feeNote),
+  ];
+}
+
+const DESK = new Interface([
+  "function settle(uint256 id, bytes32[2] fills, bytes32[2] residuals, bytes32 feeNote, uint256 crossedQty, bytes proof, bytes notes)",
+  "function rfqVerifier() view returns (address)",
+]);
+
 const POOL = new Interface([
   "event AuctionSettled(uint256 indexed id, uint256 pStar, uint256 crossedQty, uint64 excluded, bytes notes)",
   "function settleAuction(uint256 id, (uint256 pStar, uint256 crossedQty, bytes32[64] fills, bytes32[64] residuals, bool[64] rolls, bytes32 feeNote, bool roll, uint64 excluded) c, uint256 rollInto, bytes proof, bytes notes)",
@@ -66,20 +98,19 @@ const POOL = new Interface([
 ]);
 const LOG_CHUNK = 5_000_000; // public RPCs cap a log query's block range
 
-export interface Settlement {
+export type Settlement = {
   id: number;
   txHash: string;
   block: number;
   proof: string;
   inputs: string[];
-  source: ClearingSource;
   verifier: string;
-}
+} & ({ kind: "clear"; circuit: "auction_clear"; source: ClearingSource } | { kind: "rfq"; circuit: "rfq_cross"; source: RfqSource });
 
-/** Reads auction `id`'s settlement from the chain: null if it has not settled through settleAuction (an RFQ settles
- * through RfqDesk, which verifies a different circuit). State is read at the block before the settlement, as the
- * contract saw it. */
-export async function readSettlement(rpcUrl: string, pool: string, id: number, fromBlock: number): Promise<Settlement | null> {
+/** Reads auction `id`'s settlement from the chain: a call auction settled through settleAuction (auction_clear), or an
+ * RFQ block settled through RfqDesk (rfq_cross); null if it has not settled. State is read at the block before the
+ * settlement, as the contract saw it. */
+export async function readSettlement(rpcUrl: string, pool: string, id: number, fromBlock: number, desk?: string): Promise<Settlement | null> {
   const rpc = new JsonRpcProvider(rpcUrl, undefined, { staticNetwork: true });
   const head = await rpc.getBlockNumber();
   const topics = [topicOf("AuctionSettled(uint256,uint256,uint256,uint64,bytes)"), toBeHex(id, 32)];
@@ -87,7 +118,9 @@ export async function readSettlement(rpcUrl: string, pool: string, id: number, f
   for (let from = fromBlock; from <= head && !log; from += LOG_CHUNK) [log] = await rpc.getLogs({ address: pool, topics, fromBlock: from, toBlock: Math.min(head, from + LOG_CHUNK - 1) });
   if (!log) return null;
   const tx = await rpc.getTransaction(log.transactionHash);
-  if (!tx || tx.to?.toLowerCase() !== pool.toLowerCase()) return null;
+  if (!tx) return null;
+  if (desk && tx.to?.toLowerCase() === desk.toLowerCase()) return readRfq(rpc, pool, desk, id, log, tx.data);
+  if (tx.to?.toLowerCase() !== pool.toLowerCase()) return null;
   const call = POOL.parseTransaction({ data: tx.data });
   if (call?.name !== "settleAuction") return null;
   const c = call.args[1];
@@ -114,7 +147,38 @@ export async function readSettlement(rpcUrl: string, pool: string, id: number, f
     feeOwner,
     clearing: { pStar: c.pStar, crossedQty: c.crossedQty, fills: [...c.fills], residuals: [...c.residuals], rolls: [...c.rolls], feeNote: c.feeNote, roll: c.roll, excluded: c.excluded },
   };
-  return { id, txHash: log.transactionHash, block: log.blockNumber, proof: hexlify(call.args[3]), inputs: clearingInputs(source), source, verifier };
+  return { id, kind: "clear", circuit: "auction_clear", txHash: log.transactionHash, block: log.blockNumber, proof: hexlify(call.args[3]), inputs: clearingInputs(source), source, verifier };
+}
+
+async function readRfq(rpc: JsonRpcProvider, pool: string, desk: string, id: number, log: { transactionHash: string; blockNumber: number }, data: string): Promise<Settlement | null> {
+  const call = DESK.parseTransaction({ data });
+  if (call?.name !== "settle" || Number(call.args[0]) !== id) return null;
+  const at = { blockTag: log.blockNumber - 1 };
+  const p = new Contract(pool, POOL, rpc);
+  const a = await p.getFunction("auctions")(id, at);
+  const [assetMarket, quoteMarket, list, feeOwner, verifier] = await Promise.all([
+    p.getFunction("markets")(a.asset, at),
+    p.getFunction("markets")(a.quote, at),
+    p.getFunction("orderList")(id, at),
+    p.getFunction("feeOwner")(at),
+    new Contract(desk, DESK, rpc).getFunction("rfqVerifier")(at),
+  ]);
+  const source: RfqSource = {
+    asset: a.asset,
+    assetUnit: assetMarket.unit,
+    quote: a.quote,
+    quoteUnit: quoteMarket.unit,
+    refUsd: a.refUsd,
+    quoteUsd: a.quoteUsd,
+    feeBps: a.feeBps,
+    crossedQty: call.args[4],
+    list: [...list],
+    fills: [...call.args[1]],
+    residuals: [...call.args[2]],
+    feeOwner,
+    feeNote: call.args[3],
+  };
+  return { id, kind: "rfq", circuit: "rfq_cross", txHash: log.transactionHash, block: log.blockNumber, proof: hexlify(call.args[5]), inputs: rfqInputs(source), source, verifier };
 }
 
 export interface Check {
@@ -154,14 +218,15 @@ const serial = <T,>(f: () => Promise<T>): Promise<T> => {
 /** The verification key bb.js derives from a published circuit (EVM target, as the on-chain verifiers). */
 export const verificationKeyOf = (circuit: Circuit) => serial(async () => (await backendOf(circuit)).getVerificationKey({ verifierTarget: "evm" }));
 
-/** Verifies a clearing proof with bb.js against the published auction_clear circuit. `verifierCode` is the deployed
- * verifier's runtime code (eth_getCode); its constants must include every word of the key. */
-export function verifyClearing(proof: string, inputs: string[], verifierCode?: string): Promise<Check> {
-  return serial(() => verifyClearingNow(proof, inputs, verifierCode));
+/** Verifies a settlement proof with bb.js against its published circuit (auction_clear or rfq_cross). `verifierCode` is
+ * the deployed verifier's runtime code (eth_getCode); its constants must include every word of the key. */
+export function verifyProof(circuit: Circuit, proof: string, inputs: string[], verifierCode?: string): Promise<Check> {
+  return serial(() => verifyNow(circuit, proof, inputs, verifierCode));
 }
-async function verifyClearingNow(proof: string, inputs: string[], verifierCode?: string): Promise<Check> {
+export const verifyClearing = (proof: string, inputs: string[], verifierCode?: string) => verifyProof("auction_clear", proof, inputs, verifierCode);
+async function verifyNow(circuit: Circuit, proof: string, inputs: string[], verifierCode?: string): Promise<Check> {
   const { keccak256 } = await import("ethers");
-  const backend = await backendOf("auction_clear");
+  const backend = await backendOf(circuit);
   const t = performance.now();
   const ok = await backend.verifyProof({ proof: getBytes(proof), publicInputs: inputs }, { verifierTarget: "evm" });
   const ms = Math.round(performance.now() - t);
