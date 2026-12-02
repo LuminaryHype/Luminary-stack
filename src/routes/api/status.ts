@@ -6,7 +6,7 @@ import { handle, ok } from "@/server/luminary/http";
 import { operator } from "@/server/luminary/pool/contract";
 import deployment from "../../../contracts/deployments/99901.json";
 
-const PUBLIC_REPO = "luminaryRH/Luminary-stack";
+const PUBLIC_REPO = "LuminaryHype/Luminary-stack";
 // source commit -> public mirror commit; a miss is retried after MISS_SEC (the mirror is published after the deploy)
 const mirrored = new Map<string, { sha: string | null; at: number }>();
 const MISS_SEC = 300;

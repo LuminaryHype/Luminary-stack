@@ -7,7 +7,7 @@
 
 <br />
 
-[![CI](https://github.com/luminaryRH/Luminary-stack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luminaryRH/Luminary-stack/actions/workflows/ci.yml)
+[![CI](https://github.com/LuminaryHype/Luminary-stack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LuminaryHype/Luminary-stack/actions/workflows/ci.yml)
 [![Network](https://img.shields.io/badge/network-Elysium%20·%2099901-0b0f12?labelColor=07090b&color=ff4c21)](https://elysium.kinetiq.xyz/explorer)
 [![Solidity](https://img.shields.io/badge/solidity-0.8.28-0b0f12?labelColor=07090b&color=5aa9ff)](contracts/foundry.toml)
 [![Noir](https://img.shields.io/badge/noir-1.0.0--beta.22-0b0f12?labelColor=07090b&color=5aa9ff)](circuits)
@@ -212,7 +212,7 @@ scripts/            Committee member client, verifier generation, migrations, co
 [Noir](https://noir-lang.org) 1.0.0-beta.22.
 
 ```bash
-git clone https://github.com/luminaryRH/Luminary-stack.git && cd Luminary-stack
+git clone https://github.com/LuminaryHype/Luminary-stack.git && cd Luminary-stack
 
 # app and server: frozen install with install scripts disabled, then checks and type check
 bun install --frozen-lockfile --ignore-scripts

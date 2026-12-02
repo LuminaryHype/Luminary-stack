@@ -7,7 +7,7 @@ import { CHAIN_ID, CONFIG, DEPLOYMENT, LUMI, QUOTE, addressUrl } from "@/lib/lum
 // elysium-v1) and match SECURITY.md; anything not live is labelled as such. Public material only: the public repository
 // is the one link to source.
 
-const REPO = "https://github.com/luminaryRH/Luminary-stack";
+const REPO = "https://github.com/LuminaryHype/Luminary-stack";
 const sourcify = (address: string, chain = CHAIN_ID) => `https://repo.sourcify.dev/${chain}/${address}`;
 
 const SECTIONS = [
@@ -63,7 +63,7 @@ function Docs() {
         <h1>How Luminary works.</h1>
         <p className="muted">
           Sealed-bid call auctions for crypto on Elysium. This page describes the live deployment. Where something is built but not switched on, it
-          says so. The source code is public at <A href={REPO}>github.com/luminaryRH/Luminary-stack</A>.
+          says so. The source code is public at <A href={REPO}>github.com/LuminaryHype/Luminary-stack</A>.
         </p>
 
         <nav className="docs-toc" aria-label="On this page">

@@ -8,8 +8,8 @@ import { sealingKey, sealingLabel } from "@/lib/sealing";
 
 export type Check = { label: string; value: string; ok: boolean | null; how: string; link?: string };
 
-export const PUBLIC_REPO = "https://github.com/luminaryRH/Luminary-stack";
-const PUBLIC_API = "https://api.github.com/repos/luminaryRH/Luminary-stack";
+export const PUBLIC_REPO = "https://github.com/LuminaryHype/Luminary-stack";
+const PUBLIC_API = "https://api.github.com/repos/LuminaryHype/Luminary-stack";
 
 const json = async <T,>(url: string) => (await (await fetch(url)).json()) as T;
 

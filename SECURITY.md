@@ -7,7 +7,7 @@ we watch the system, and what we do when something goes wrong.
 ## Reporting a vulnerability
 
 Report privately through GitHub's **private vulnerability reporting** on the public repository
-(`luminaryRH/Luminary-stack` → Security → Report a vulnerability). Please do not open a public issue. Include the
+(`LuminaryHype/Luminary-stack` → Security → Report a vulnerability). Please do not open a public issue. Include the
 contract or file, the steps, and the impact you expect. We answer within 72 hours. Do not test against the live pool
 with funds you do not own, and do not attack the RPC, the website or other users' accounts; a local fork
 (`FORK_RPC_URL=… forge test`) reproduces the deployment.

@@ -8,7 +8,7 @@ import { leftOutSlots, readSettlement, verifyProof, type Check, type Settlement 
 // One auction's settlement, and "Verify in my browser": the proof is re-checked here with bb.js against inputs rebuilt
 // from the chain alone (src/shielded/verify-clearing.ts). Nothing on this page comes from our server.
 
-const PUBLIC_REPO = "https://github.com/luminaryRH/Luminary-stack";
+const PUBLIC_REPO = "https://github.com/LuminaryHype/Luminary-stack";
 
 const symbolOf = (address: string) =>
   Object.entries(DEPLOYMENT?.tokens ?? {}).find(([, t]) => t.toLowerCase() === address.toLowerCase())?.[0] ?? address.slice(0, 10);
