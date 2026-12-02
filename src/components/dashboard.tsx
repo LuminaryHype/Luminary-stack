@@ -153,6 +153,9 @@ export default function Dashboard() {
   const [auctionId, setAuctionId] = useState("");
   const [roll, setRoll] = useState(true);
   const [relayed, setRelayed] = useState(true);
+  // an order spends one note: the largest one, and the pool's smallest lock, for the token this order locks
+  const [bounds, setBounds] = useState<{ symbol: string; largest: number; min: number } | null>(null);
+  const [capLock, setCapLock] = useState(false); // the buyer chose to lock their largest note instead
   // lists
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -339,6 +342,28 @@ export default function Dashboard() {
   // a buy locks the auction's quote token, USDC: the limit (or 5% over the reference at auction) plus the fee
   const quoteSym = quoteOf(chosen?.id ?? null) ?? QUOTE.symbol;
   const lockQuote = side === "buy" ? qtyNum * (kind === "limit" ? limitNum : ref * 1.05) * 1.001 : 0;
+  // what the order locks must fit in one note and reach the pool's minimum; a buy that is over can lock the largest note
+  const lockSym = side === "buy" ? quoteSym : symbol;
+  const fit = bounds && bounds.symbol === lockSym ? bounds : null;
+  const lockWant = side === "buy" ? lockQuote : qtyNum;
+  const overNote = !!fit && validQty && lockWant > fit.largest + 1e-9;
+  const underMin = !!fit && validQty && !overNote && lockWant + 1e-9 < fit.min;
+  const canCap = side === "buy" && overNote && !!fit && fit.largest >= fit.min && fit.largest > 0;
+  const lockUse = canCap && capLock ? fit!.largest : lockQuote;
+  const capPays = canCap && qtyNum > 0 ? fit!.largest / 1.001 / qtyNum : 0; // the most this buy then pays a token
+  const blocked = (overNote && !(canCap && capLock)) || underMin;
+  useEffect(() => {
+    if (!account) return setBounds(null);
+    let live = true;
+    void account.orderBounds(lockSym).then(
+      (b) => live && setBounds({ symbol: lockSym, ...b }),
+      () => live && setBounds(null), // unknown: the order still checks its note when it is placed
+    );
+    return () => {
+      live = false;
+    };
+  }, [account, lockSym, snap]);
+  useEffect(() => setCapLock(false), [qty, limit, side, symbol, kind]);
   const validTicket = validQty && !!chosen && (kind === "auction" || limitNum > 0);
   const orders = snap?.orders ?? [];
   const openOrders = orders.filter((o) => o.status === "open" || o.status === "pinned");
@@ -427,7 +452,7 @@ export default function Dashboard() {
           side: side as "buy" | "sell",
           sizeText: qty.trim(),
           limitText: kind === "limit" ? String(limitNum) : "",
-          lockText: side === "buy" ? lockQuote.toFixed(6) : undefined,
+          lockText: side === "buy" ? lockUse.toFixed(6) : undefined,
           roll,
           selfSubmit,
         },
@@ -688,9 +713,30 @@ export default function Dashboard() {
             <span>{t(side === "buy" ? `Shielded collateral (${quoteSym})` : `Shielded ${symbol}`)}</span>
             <span>{connected ? fmtQty(Number(balance(side === "buy" ? quoteSym : symbol)?.spendable ?? 0), locale) : "—"}</span>
           </div>
-          {side === "buy" && <div><span>{t(`Locked for this buy (${quoteSym})`)}</span><span>{fmtQty(lockQuote, locale)}</span></div>}
+          {side === "buy" && <div><span>{t(`Locked for this buy (${quoteSym})`)}</span><span>{fmtQty(lockUse, locale)}</span></div>}
+          {connected && fit && <div><span>{t(`Largest single note (${lockSym})`)}</span><span>{fmtQty(fit.largest, locale)}</span></div>}
         </div>
-        <Button className="main-button" disabled={busy || !live || (connected && !validTicket)} onClick={() => setModal(connected ? "review" : "wallet")}>
+        {connected && overNote && canCap && !capLock && (
+          <p className="ticket-note">
+            <Info size={13} /> {t(`An order is paid from one note, and your largest ${lockSym} note holds ${fmtQty(fit!.largest, locale)}. Lower the quantity or the limit, or lock that note: this buy then pays at most ${formatMoney(capPays)} a ${symbol}.`)}{" "}
+            <button type="button" className="small-link" onClick={() => setCapLock(true)}>{t(`Lock my ${fmtQty(fit!.largest, locale)} ${lockSym} note`)}</button>
+          </p>
+        )}
+        {connected && overNote && canCap && capLock && (
+          <p className="ticket-note"><Info size={13} /> {t(`Locking your ${fmtQty(fit!.largest, locale)} ${lockSym} note: this buy pays at most ${formatMoney(capPays)} a ${symbol}.`)}</p>
+        )}
+        {connected && overNote && !canCap && (
+          <p className="ticket-note">
+            <Info size={13} />{" "}
+            {side === "buy"
+              ? t(`Your largest ${lockSym} note holds ${fmtQty(fit!.largest, locale)}, and the smallest buy locks ${fmtQty(fit!.min, locale)} ${lockSym}. An order is paid from one note: shield at least ${fmtQty(fit!.min, locale)} ${lockSym} in one deposit.`)
+              : t(`An order is paid from one note, and your largest ${symbol} note holds ${fmtQty(fit!.largest, locale)}: sell at most that.`)}
+          </p>
+        )}
+        {connected && underMin && (
+          <p className="ticket-note"><Info size={13} /> {t(`The smallest ${side === "buy" ? "buy locks" : "sell is"} ${fmtQty(fit!.min, locale)} ${lockSym}: raise the quantity${side === "buy" && kind === "limit" ? " or the limit" : ""}.`)}</p>
+        )}
+        <Button className="main-button" disabled={busy || !live || (connected && (!validTicket || blocked))} onClick={() => setModal(connected ? "review" : "wallet")}>
           {connected ? <><LockKeyhole size={16} />{t(" Review sealed order")}</> : <>{t("Connect wallet ")}<ArrowUpRight size={16} /></>}
         </Button>
         {!chosen && <p className="ticket-note"><Info size={13} />{t(" No auction of this asset is taking orders right now. The next ones go on chain up to 36 hours ahead.")}</p>}
@@ -1024,7 +1070,7 @@ export default function Dashboard() {
                 <div><dt>{t("Price")}</dt><dd>{kind === "limit" ? formatMoney(limitNum) : t("Uniform auction price")}</dd></div>
                 <div><dt>{t("Auction")}</dt><dd>{chosen ? `${t(KIND_LABEL[chosen.kind])} #${chosen.id} · ${utc(chosen.callTime)}` : "—"}</dd></div>
                 <div><dt>{t("Unfilled orders")}</dt><dd>{t(roll ? "Roll to next call" : "Refund after call")}</dd></div>
-                <div><dt>{t(side === "buy" ? "Collateral locked" : "Tokens locked")}</dt><dd>{side === "buy" ? `${fmtQty(lockQuote, locale)} ${quoteSym}` : `${qty} ${symbol}`}</dd></div>
+                <div><dt>{t(side === "buy" ? "Collateral locked" : "Tokens locked")}</dt><dd>{side === "buy" ? `${fmtQty(lockUse, locale)} ${quoteSym}` : `${qty} ${symbol}`}</dd></div>
                 <div><dt>{t("Submitted by")}</dt><dd>{t(relayed ? "The relayer (private)" : "Your wallet")}</dd></div>
               </dl>
               {kind === "auction" && side === "buy" && <p className="footnote">{t("An at-auction buy locks 5% over the reference; whatever it does not spend comes back to you.")}</p>}

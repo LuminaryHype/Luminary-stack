@@ -389,6 +389,26 @@ export class ShieldedAccount {
     }
   }
 
+  /**
+   * What one order can lock in `symbol`: an order spends a single note, so the largest spendable note, and the pool's
+   * smallest lock (AuctionPool.minLock), both as numbers of `symbol`. Read from the app's RPC, not the wallet, so the
+   * order form can show it without asking the wallet to switch chains.
+   */
+  async orderBounds(symbol: string) {
+    const asset = this.assetOf(symbol);
+    const decimals = this.decimalsOf(asset);
+    const largest = this.spendableNotes(asset)[0]?.amount ?? 0n;
+    const res = await fetch(CONFIG.rpcUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: this.config.pool, data: POOL.encodeFunctionData("minLock", [address(asset)]) }, "latest"] }),
+    });
+    const { result } = (await res.json()) as { result?: string };
+    if (!result) throw Error("could not read the pool's minimum lock");
+    const min = BigInt(POOL.decodeFunctionResult("minLock", result)[0]) * this.unit(asset);
+    return { largest: Number(formatUnits(largest, decimals)), min: Number(formatUnits(min, decimals)) };
+  }
+
   /** Unspent, non-empty notes of `asset` already in the tree, largest first (an unfilled order leaves a 0 fill note). */
   private spendableNotes(asset: bigint, except: Note[] = []) {
     const size = this.config.tree.size;

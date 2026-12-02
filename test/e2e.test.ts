@@ -140,6 +140,11 @@ test("deposits join the tree and become spendable", async () => {
   await S.deposit("UETH", "2.5");
   await S.deposit("HYPE", "0.02");
   await until("deposits spendable", async () => (await spendable(B, "USDC", 1500)()) && (await spendable(B, "HYPE", 0.05)()) && (await spendable(S, "UETH", 2.5)()) && (await spendable(S, "HYPE", 0.02)()));
+  // the order form's bounds: an order spends one note, so the largest note, and the pool's smallest lock
+  const usdcBounds = await B.orderBounds("USDC");
+  expect(usdcBounds.largest).toBe(1500);
+  expect(usdcBounds.min).toBeGreaterThan(0);
+  expect((await S.orderBounds("UETH")).largest).toBe(2.5);
   // withdrawals and orders prove their deposit is in the screened set: the fee label and the four deposits
   await until("deposits screened into the association set", async () => (await associationLabels()).length >= 5);
   expect(balance(S, "HYPE")).toBeCloseTo(0.02);
