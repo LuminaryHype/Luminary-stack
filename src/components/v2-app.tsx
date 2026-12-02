@@ -18,7 +18,9 @@ import { proverThreads } from "@/shielded/v2/theater";
 
 export type Net = "elysium" | "local";
 const deployments = import.meta.glob<Record<string, string>>("../../contracts/deployments/{31337,99901}-v2*.json", { eager: true, import: "default" });
-const circuits = import.meta.glob("../../circuits_v2/target/{deposit_v2,transact_v2,order_validity_v2,reclaim_v2}.json");
+// the four circuits a browser proves, copied from circuits_v2/target (source map emptied: it names the build machine's
+// folders); refresh them whenever those circuits are recompiled
+const circuits = import.meta.glob("../shielded/v2/circuits/*.json");
 const NETS = {
   elysium: (() => {
     const d = deployments["../../contracts/deployments/99901-v2.json"];
@@ -58,7 +60,7 @@ const show = (v: bigint, decimals: number) => Number(formatUnits(v, decimals)).t
 const micro = (s: string) => BigInt(Math.round(Number(s) * 1e6));
 
 async function proveIn(circuit: string, inputs: Record<string, unknown>) {
-  const load = circuits[`../../circuits_v2/target/${circuit}.json`];
+  const load = circuits[`../shielded/v2/circuits/${circuit}.json`];
   if (!load) throw new Error(`${circuit} is not available here`);
   const c = ((await load()) as { default: CompiledCircuit }).default;
   return (await prove(c, inputs as Record<string, Input>, proverThreads())).proof;
@@ -343,7 +345,7 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
             : market.listed
               ? "No call is collecting in this market right now: the next one opens within the hour."
               : "This market is not open yet."}{" "}
-          {form.buy === "buy" ? `Locks up to ${show(lock, 6)} ${usdc.symbol} (the most it pays, with room for the fee).` : `Locks ${form.qty} ${market.asset.symbol}.`} The chain sees only a commitment.
+          {!limit ? "Enter a limit price." : form.buy === "buy" ? `Locks up to ${show(lock, 6)} ${usdc.symbol} (the most it pays, with room for the fee).` : `Locks ${form.qty} ${market.asset.symbol}.`} The chain sees only a commitment.
         </small>
         {mine.length > 0 && (
           <table className="stats-table" style={{ marginTop: 6 }}>
