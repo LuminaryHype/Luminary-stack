@@ -1,0 +1,9 @@
+[package]
+name = "square_clear"
+type = "bin"
+authors = ["Luminary"]
+
+[dependencies]
+luminary = { path = "../../circuits/lib" }
+luminary_v2 = { path = "../notes" }
+poseidon = { tag = "v0.3.0", git = "https://github.com/noir-lang/poseidon" }

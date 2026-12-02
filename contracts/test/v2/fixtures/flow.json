@@ -1,0 +1,25 @@
+{
+  "deposit": "0x2227ef6b1dec62cf13ead2f7aca87c3ce25a4fe1fdae7f0385c4ba75c089ff1e",
+  "root1": "0x27c1808140e114ef5a47bdc92b221eeb296660d8aaafa7d48acdb2fd1783a443",
+  "withdraw": {
+    "nullifiers": [
+      "0x1c72d81688b4394310888b0949d9f3f17d504c577aa571977ab7c75bd269d2fe",
+      "0x0dc311b8a144aa14a7c800b27f6c01329b8b8497a4ae5902716a02cc57de139f"
+    ],
+    "outputs": [
+      "0x272d5feee0609c97af9430280ea5677c8437f9daf64a4e1378e851b149743b97",
+      "0x091bfb80b6faed3ada646e4f653d2a390957dd6f954cb81d2caeee1724b03699"
+    ]
+  },
+  "root2": "0x018658e6bfdecd3bd952305c86ffe9563995100e56b0631d4d2bcb540845f734",
+  "ragequit": {
+    "nullifiers": [
+      "0x0bc6d4ad68a31d97d770f88651821d5bd43fd77783694c3d832e21dd6a0bd5ef",
+      "0x233d05f198a0be0a5a7c54a21110a5956c5db091bdb85d9b217c954627f47ce9"
+    ],
+    "outputs": [
+      "0x271f5b22c78cb4bdca61ce4885052a11c15b997233c5977e7809fa9a6e2d5e4f",
+      "0x294940ad5147f72768a3789b258bf01fd273efff6d0282c6dae90ff8a531630c"
+    ]
+  }
+}

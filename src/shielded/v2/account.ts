@@ -1,0 +1,369 @@
+// The V2 account (M12 stage 1): one shielded account on a deployed PoolV2, read from the chain and acting on it.
+// Keys come from one wallet signature (V1's, so the same account spans V1 and V2). The pool's tree and this account's
+// notes are rebuilt from the pool's own events: `Committed` gives every leaf in order, `Deposited` this wallet's deposits
+// (their blinding derives from the account's blind key and the deposit's nonce), and `Transacted` memos carry each
+// output's opening sealed to its owner's viewing key, so a note sent here is found from the chain alone. Spent status is
+// the pool's `spent` map. Deposit, private transfer (to a shielded address) and withdraw build their witnesses here, are
+// proven by the injected prover and sent by the injected signer. Asset notes only at this stage (margin and the typed
+// products come with their stages).
+import { AbiCoder, Contract, Interface, JsonRpcProvider, ZeroAddress, getAddress, hexlify, keccak256, randomBytes } from "ethers";
+import { type ShieldedKeys, open, parseShieldedAddress, seal } from "../crypto";
+import { DEPOSIT_DOMAIN } from "../ledger";
+import { DEPTH, aspLeaf, blind, hex, nullifier, orderNullifier, pathOf, rootOf } from "../protocol";
+import { transactContext } from "./claim";
+import type { SealedOrder } from "./keeper";
+import { NOTE_KIND, noteV2, orderV2 } from "./notes";
+import { V2Account } from "./sdk";
+
+const ASSET = NOTE_KIND.Asset;
+const POOL = new Interface([
+  "event Committed(uint256 indexed index, bytes32 commitment)",
+  "event Deposited(address indexed from, uint8 kind, address indexed asset, uint256 amount, bytes32 commitment, uint256 label)",
+  "event Transacted(bytes32 indexed nullifier0, bytes32 indexed nullifier1, uint8 kind, address indexed asset, address to, uint256 released, address relayer, uint256 fee, bytes memo)",
+  "function treeSize() view returns (uint256)",
+  "function root() view returns (bytes32)",
+  "function spent(bytes32) view returns (bool)",
+  "function depositNonce(address) view returns (uint256)",
+  "function depositLabel(address) view returns (uint256)",
+  "function deposit(uint8,address,uint256,bytes32,bytes) payable",
+  "function transact(tuple(bytes32 root, bytes32 aspRoot, bytes32[2] nullifiers, bytes32[2] outputs, uint8 kind, address asset, uint256 released, uint256 fee, address to, address relayer),bytes,bytes)",
+  "event OrderResting(uint256 indexed id, uint256 slot, bytes32 commitment, bytes sealedOrder)",
+  "event OrderReclaimed(uint256 indexed id, uint256 slot, bytes32 commitment, bool cancelled)",
+  "event CallSettled(uint256 indexed id, uint256 pStar, uint256 crossedQty, uint256 excluded, bytes notes)",
+  "function calls(uint256) view returns (tuple(uint32 market, uint64 callTime, uint64 pinnedAt, uint64 refUsd, uint64 quoteUsd, uint16 bandBps, uint16 feeBps, uint16 live, uint16 maxOrders, bool settled, bool voided, address asset, address quote))",
+  "function quotes(address) view returns (address feed, uint88 unit, uint32 maxAge)",
+  "function registry() view returns (address)",
+  "function minLock(address) view returns (uint256)",
+  "function placementContext(uint256,address,uint256,bytes32) view returns (bytes32)",
+  "function placeOrder(uint256,tuple(bytes32 root, bytes32 nullifier, bytes32 feeNullifier, bytes32 change, bytes32 feeChange, bytes32 commitment, address relayer, uint256 fee, bytes32 aspRoot),bytes,bytes)",
+  "function reclaim(uint256,uint256,bytes32,bytes32,bytes)",
+]);
+const REGISTRY = new Interface(["function market(uint32) view returns (tuple(uint8 kind, uint8 refSource, address asset, address quote, address feed, uint32 coreIndex, uint88 unit, uint16 bandBps, uint32 maxAge, uint32 callInterval, uint16 maxLeverageX10, uint128 orderCap, uint128 callCap, uint128 netCap, uint8 minParticipants, bool listed))"]);
+const ERC20 = new Interface(["function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)", "function balanceOf(address) view returns (uint256)"]);
+const abi = AbiCoder.defaultAbiCoder();
+const LOG_CHUNK = 10_000;
+const randomField = () => BigInt(hexlify(randomBytes(31)));
+
+export interface LiveNote {
+  kind: bigint;
+  asset: bigint;
+  amount: bigint;
+  blinding: bigint;
+  label: bigint;
+  commitment: bigint;
+  index: number;
+  inTree: boolean; // appended: spendable once unspent
+  spent: boolean;
+}
+
+export interface Deps {
+  rpcUrl: string;
+  chainId: number;
+  pool: string;
+  fromBlock?: number;
+  /** Sends a transaction from the wallet and resolves once it is mined; returns its hash. */
+  send: (to: string, data: string, value?: bigint) => Promise<string>;
+  /** The operator's viewing key (its public half): orders are sealed to it so it can clear them. */
+  operatorViewPub: string;
+  /** Proves `circuit`'s witness (circuits_v2 package name, or "tree_update"): the proof bytes. */
+  prove: (circuit: string, inputs: Record<string, unknown>) => Promise<Uint8Array | string>; // proof bytes (or hex)
+  /** The pool's logs after an index id, in chain order (the server's `/api/v2/logs`); without it, read from the RPC. */
+  feed?: (after: number) => Promise<{ id: number; topics: string[]; data: string }[]>;
+  /** The pool's current association set (`/api/v2/association`): withdrawals and orders prove their label is in it. */
+  association?: () => Promise<{ root: string; labels: string[] } | null>;
+}
+
+/** What a memo carries for one output: enough for its owner to rebuild the note. */
+interface Opening {
+  k: string;
+  a: string;
+  m: string;
+  b: string;
+  l: string;
+}
+
+/** This account's own copy of an order it placed (sealed to itself next to the operator's copy). */
+interface OwnCopy extends SealedOrder {
+  id: string;
+  asset: string; // the call's asset and quote, and their units: enough to rebuild the change and the refund
+  quote: string;
+  unit: string;
+  quoteUnit: string;
+  change: string; // what the spent note kept
+}
+
+export interface LiveOrder {
+  id: number;
+  slot: number;
+  commitment: bigint;
+  buy: boolean;
+  qty: bigint;
+  limitUsd: bigint | null;
+  lock: bigint;
+  status: "resting" | "cancelled" | "settled" | "left out" | "voided" | "reclaimed";
+  copy: OwnCopy;
+}
+
+export class V2LiveAccount {
+  leaves: bigint[] = []; // the appended tree
+  queued: bigint[] = []; // every leaf, appended or not, by index
+  notes: LiveNote[] = [];
+  orders: LiveOrder[] = [];
+  private readonly rpc: JsonRpcProvider;
+
+  constructor(
+    readonly keys: ShieldedKeys,
+    readonly wallet: string,
+    readonly d: Deps,
+  ) {
+    this.rpc = new JsonRpcProvider(d.rpcUrl, undefined, { staticNetwork: true });
+  }
+
+  private pool = () => new Contract(this.d.pool, POOL, this.rpc);
+  private fed: { id: number; topics: string[]; data: string }[] = []; // every pool log from the feed so far
+
+  /** Pulls the feed's new logs (a sync reads them once, then filters locally). */
+  private async refresh() {
+    if (!this.d.feed) return;
+    for (let page = await this.d.feed(this.fed.at(-1)?.id ?? 0); page.length; page = await this.d.feed(page.at(-1)!.id)) this.fed.push(...page);
+  }
+
+  private async logs(topic: string, topics: (string | null)[] = []) {
+    if (this.d.feed) {
+      const want = [topic, ...topics].map((t) => t?.toLowerCase() ?? null);
+      return this.fed.filter((l) => want.every((t, i) => t === null || l.topics[i]?.toLowerCase() === t));
+    }
+    const head = await this.rpc.getBlockNumber();
+    const out: Awaited<ReturnType<JsonRpcProvider["getLogs"]>> = [];
+    for (let from = this.d.fromBlock ?? 0; from <= head; from += LOG_CHUNK) {
+      out.push(...(await this.rpc.getLogs({ address: this.d.pool, topics: [topic, ...topics], fromBlock: from, toBlock: Math.min(head, from + LOG_CHUNK - 1) })));
+    }
+    return out;
+  }
+
+  /** The association-set entry for `label` (its index, path and the set's root), or null when the set lacks it. */
+  private async asp(label: bigint) {
+    const a = await this.d.association?.();
+    const i = a ? a.labels.indexOf(label.toString()) : -1;
+    if (!a || i < 0) {
+      if (this.d.association) throw new Error("this deposit is not in the pool's approved set yet: screening runs every minute, try again shortly");
+      return undefined;
+    }
+    return { index: BigInt(i), path: pathOf(a.labels.map((l) => aspLeaf(BigInt(l))), i), root: BigInt(a.root) };
+  }
+
+  /** Rebuilds the tree and this account's notes from the chain. */
+  async sync() {
+    await this.refresh();
+    const p = this.pool();
+    const committed = (await this.logs(POOL.getEvent("Committed")!.topicHash)).map((l) => POOL.parseLog(l)!);
+    this.queued = [];
+    for (const e of committed) this.queued[Number(e.args.index)] = BigInt(e.args.commitment);
+    const size = Number(await p.getFunction("treeSize")());
+    this.leaves = this.queued.slice(0, size);
+    if (hex(rootOf(this.leaves)) !== String(await p.getFunction("root")()).toLowerCase()) throw new Error("the tree read from the chain does not give the pool's root");
+    const at = new Map(this.queued.map((c, i) => [c, i]));
+    const found = new Map<bigint, Omit<LiveNote, "spent" | "inTree" | "index">>();
+
+    // this wallet's deposits: the k-th carries blind(blindKey, DEPOSIT_DOMAIN + k)
+    const deposits = await this.logs(POOL.getEvent("Deposited")!.topicHash, [abi.encode(["address"], [this.wallet])]);
+    deposits.forEach((l, k) => {
+      const e = POOL.parseLog(l)!;
+      const n = { kind: BigInt(e.args.kind), asset: BigInt(e.args.asset), amount: BigInt(e.args.amount), blinding: blind(this.keys.blindKey, DEPOSIT_DOMAIN + BigInt(k)), label: BigInt(e.args.label) };
+      const commitment = noteV2(n.kind, n.asset, n.amount, 0n, this.keys.owner, n.blinding, n.label);
+      if (commitment === BigInt(e.args.commitment)) found.set(commitment, { ...n, commitment });
+    });
+    // outputs sealed to this account: transfer memos, and the fills and refunds a settlement seals back to each owner
+    const sealedLists = [
+      ...(await this.logs(POOL.getEvent("Transacted")!.topicHash)).map((l) => POOL.parseLog(l)!.args.memo as string),
+      ...(await this.logs(POOL.getEvent("CallSettled")!.topicHash)).map((l) => POOL.parseLog(l)!.args.notes as string),
+    ];
+    for (const memo of sealedLists) {
+      if (!memo || memo === "0x") continue;
+      let sealed: string[] = [];
+      try {
+        [sealed] = abi.decode(["bytes[]"], memo) as unknown as [string[]];
+      } catch {
+        continue;
+      }
+      for (const s of sealed) {
+        const plain = await open(this.keys.viewPriv, s);
+        if (!plain) continue;
+        try {
+          const o = JSON.parse(plain) as Opening;
+          const n = { kind: BigInt(o.k), asset: BigInt(o.a), amount: BigInt(o.m), blinding: BigInt(o.b), label: BigInt(o.l) };
+          const commitment = noteV2(n.kind, n.asset, n.amount, 0n, this.keys.owner, n.blinding, n.label);
+          if (at.has(commitment)) found.set(commitment, { ...n, commitment });
+        } catch {}
+      }
+    }
+    // this account's orders: its own sealed copy next to the operator's; the change and any reclaimed lock are notes
+    const reclaimed = new Map<bigint, boolean>(); // commitment → cancelled (else reclaimed after a void or a leave-out)
+    for (const l of await this.logs(POOL.getEvent("OrderReclaimed")!.topicHash)) {
+      const e = POOL.parseLog(l)!;
+      reclaimed.set(BigInt(e.args.commitment), Boolean(e.args.cancelled));
+    }
+    const orders: LiveOrder[] = [];
+    for (const l of await this.logs(POOL.getEvent("OrderResting")!.topicHash)) {
+      const e = POOL.parseLog(l)!;
+      const commitment = BigInt(e.args.commitment);
+      let copies: string[] = [];
+      try {
+        [copies] = abi.decode(["bytes[]"], e.args.sealedOrder) as unknown as [string[]];
+      } catch {
+        continue;
+      }
+      for (const s of copies) {
+        const plain = await open(this.keys.viewPriv, s);
+        if (!plain) continue;
+        let c: OwnCopy;
+        try {
+          c = JSON.parse(plain) as OwnCopy;
+          if (c.id !== String(e.args.id) || BigInt(c.owner) !== this.keys.owner) continue;
+          if (orderV2(ASSET, this.keys.owner, BigInt(c.asset), c.buy, BigInt(c.qty), c.hasLimit, BigInt(c.limitUsd), c.roll, BigInt(c.rollsLeft), BigInt(c.lock), BigInt(c.salt), BigInt(c.label)) !== commitment) continue;
+        } catch {
+          continue;
+        }
+        const label = BigInt(c.label);
+        const lockAsset = BigInt(c.buy ? c.quote : c.asset);
+        const lockAmount = BigInt(c.lock) * BigInt(c.buy ? c.quoteUnit : c.unit);
+        const mine = [{ amount: BigInt(c.change), blinding: blind(BigInt(c.salt), 4n) }]; // the placement's change
+        if (reclaimed.has(commitment)) mine.push({ amount: lockAmount, blinding: blind(BigInt(c.salt), 3n) }); // the lock taken back
+        for (const n of mine) {
+          const nc = noteV2(ASSET, lockAsset, n.amount, 0n, this.keys.owner, n.blinding, label);
+          if (at.has(nc)) found.set(nc, { kind: ASSET, asset: lockAsset, amount: n.amount, blinding: n.blinding, label, commitment: nc });
+        }
+        const call = await p.getFunction("calls")(Number(e.args.id));
+        const status: LiveOrder["status"] = reclaimed.get(commitment) ? "cancelled" : reclaimed.has(commitment) ? "reclaimed" : call.voided ? "voided" : call.settled ? "settled" : "resting";
+        orders.push({ id: Number(e.args.id), slot: Number(e.args.slot), commitment, buy: c.buy, qty: BigInt(c.qty), limitUsd: c.hasLimit ? BigInt(c.limitUsd) : null, lock: BigInt(c.lock), status, copy: c });
+      }
+    }
+    this.orders = orders;
+    const notes: LiveNote[] = [];
+    for (const n of found.values()) {
+      const index = at.get(n.commitment);
+      if (index === undefined) continue;
+      const spent = n.amount > 0n && index < size ? Boolean(await p.getFunction("spent")(hex(nullifier(this.keys.secret, n.commitment, BigInt(index))))) : false;
+      notes.push({ ...n, index, inTree: index < size, spent });
+    }
+    this.notes = notes.filter((n) => n.amount > 0n).sort((a, b) => a.index - b.index);
+    return this;
+  }
+
+  /** Spendable and waiting amounts of one asset (waiting: in the queue for the next tree append). */
+  balance(asset: bigint) {
+    const mine = this.notes.filter((n) => n.kind === ASSET && n.asset === asset && !n.spent);
+    return { spendable: mine.filter((n) => n.inTree).reduce((t, n) => t + n.amount, 0n), waiting: mine.filter((n) => !n.inTree).reduce((t, n) => t + n.amount, 0n), notes: mine.length };
+  }
+
+  /** Shields `amount` of `asset` from the wallet (approves first when needed). */
+  async deposit(asset: bigint, amount: bigint) {
+    const p = this.pool();
+    const token = getAddress("0x" + asset.toString(16).padStart(40, "0"));
+    const allowance = BigInt(await this.rpc.call({ to: token, data: ERC20.encodeFunctionData("allowance", [this.wallet, this.d.pool]) }));
+    if (allowance < amount) await this.d.send(token, ERC20.encodeFunctionData("approve", [this.d.pool, amount]));
+    const nonce = BigInt(await p.getFunction("depositNonce")(this.wallet));
+    const label = BigInt(await p.getFunction("depositLabel")(this.wallet));
+    const blinding = blind(this.keys.blindKey, DEPOSIT_DOMAIN + nonce);
+    const commitment = noteV2(ASSET, asset, amount, 0n, this.keys.owner, blinding, label);
+    const proof = await this.d.prove("deposit_v2", { owner: this.keys.owner, blinding, commitment, kind: ASSET, asset, amount, label });
+    return this.d.send(this.d.pool, POOL.encodeFunctionData("deposit", [ASSET, token, amount, hex(commitment), proof]));
+  }
+
+  /** One or two unspent, appended notes of `asset` with one label covering `amount`: the smallest single, else a pair. */
+  private cover(asset: bigint, amount: bigint) {
+    const ok = this.notes.filter((n) => n.kind === ASSET && n.asset === asset && n.inTree && !n.spent).sort((a, b) => (a.amount < b.amount ? -1 : 1));
+    const one = ok.find((n) => n.amount >= amount);
+    if (one) return [one];
+    let best: [LiveNote, LiveNote] | null = null;
+    for (const a of ok) for (const b of ok) if (a !== b && a.label === b.label && a.amount + b.amount >= amount && (!best || a.amount + b.amount < best[0].amount + best[1].amount)) best = [a, b];
+    if (best) return best;
+    throw new Error(ok.reduce((t, n) => t + n.amount, 0n) >= amount ? "spread over notes of different deposits, or waiting for the next tree append" : "not enough shielded");
+  }
+
+  /** transact_v2 over `ins`: `outs` (owner, amount, the viewing key its opening is sealed to), `released` to `to`. */
+  private async transact(asset: bigint, ins: LiveNote[], outs: { owner: bigint; amount: bigint; viewPub: string }[], released: bigint, to: string) {
+    const label = ins[0]!.label;
+    const dummyBlinding = randomField();
+    const inputs = [...ins.map((n) => ({ amount: n.amount, blinding: n.blinding, index: n.index, commitment: n.commitment }))];
+    if (inputs.length === 1) inputs.push({ amount: 0n, blinding: dummyBlinding, index: 0, commitment: noteV2(ASSET, asset, 0n, 0n, this.keys.owner, dummyBlinding, label) });
+    const blindings = outs.map(() => randomField());
+    const outputs = outs.map((o, i) => noteV2(ASSET, asset, o.amount, 0n, o.owner, blindings[i]!, label));
+    const spent = inputs.map((x) => nullifier(this.keys.secret, x.commitment, BigInt(x.index)));
+    const root = rootOf(this.leaves);
+    const asp = released > 0n ? await this.asp(label) : undefined; // value leaving the pool proves its deposit was approved
+    const proof = await this.d.prove("transact_v2", {
+      secret: this.keys.secret, label, in_amounts: inputs.map((x) => x.amount), in_blindings: inputs.map((x) => x.blinding), in_indexes: inputs.map((x) => BigInt(x.index)),
+      in_paths: inputs.map((x) => (x.amount ? pathOf(this.leaves, x.index) : Array<bigint>(DEPTH).fill(0n))), out_owners: outs.map((o) => o.owner),
+      out_amounts: outs.map((o) => o.amount), out_blindings: blindings, asp_index: asp?.index ?? 0n, asp_path: asp?.path ?? Array<bigint>(DEPTH).fill(0n), root, asp_root: asp?.root ?? 0n, spent,
+      outputs, kind: ASSET, asset, released, fee: 0n, context: transactContext(this.d.chainId, this.d.pool, to), public_label: 0n,
+    });
+    // every output's opening sealed to its owner, so each finds its note from the chain
+    const memo = abi.encode(["bytes[]"], [await Promise.all(outs.map((o, i) => seal(o.viewPub, JSON.stringify({ k: String(ASSET), a: asset.toString(), m: o.amount.toString(), b: blindings[i]!.toString(), l: label.toString() } satisfies Opening))))]);
+    const t = { root: hex(root), aspRoot: hex(asp?.root ?? 0n), nullifiers: spent.map(hex), outputs: outputs.map(hex), kind: ASSET, asset: getAddress("0x" + asset.toString(16).padStart(40, "0")), released, fee: 0n, to, relayer: ZeroAddress };
+    return this.d.send(this.d.pool, POOL.encodeFunctionData("transact", [t, proof, memo]));
+  }
+
+  /** Sends `amount` privately to a shielded address (lm…): only the receiver can open its note. */
+  async transfer(asset: bigint, amount: bigint, toAddress: string) {
+    const to = parseShieldedAddress(toAddress);
+    if (!to) throw new Error("not a shielded address");
+    const ins = this.cover(asset, amount);
+    const change = ins.reduce((t, n) => t + n.amount, 0n) - amount;
+    return this.transact(asset, ins, [{ owner: to.owner, amount, viewPub: to.viewPub }, { owner: this.keys.owner, amount: change, viewPub: this.keys.viewPub }], 0n, ZeroAddress);
+  }
+
+  /**
+   * A sealed spot order in collecting call `id`: a buy locks `lock` whole quote units (the most it pays), a sell locks
+   * `qty` of the asset. The order travels sealed to the operator (who clears it) and to this account (which finds it
+   * again from the chain); the proof binds both copies through the placement context.
+   */
+  async placeSpot(id: number, o: { buy: boolean; qty: bigint; limitUsd?: bigint; lock: bigint }) {
+    const p = this.pool();
+    const c = await p.getFunction("calls")(id);
+    const m = await new Contract(await p.getFunction("registry")(), REGISTRY, this.rpc).getFunction("market")(c.market);
+    const [asset, quote, unit, quoteUnit] = [BigInt(c.asset), BigInt(c.quote), BigInt(m.unit), BigInt((await p.getFunction("quotes")(c.quote)).unit)];
+    const minLock: [bigint, bigint] = [BigInt(await p.getFunction("minLock")(c.asset)), BigInt(await p.getFunction("minLock")(c.quote))];
+    const owned = this.notes
+      .filter((n) => n.kind === ASSET && n.inTree && !n.spent)
+      .map((n) => ({ kind: "Asset" as const, asset: n.asset, amount: n.amount, aux: 0n, blinding: n.blinding, label: n.label, leaf: n.index }));
+    const acct = new V2Account(this.keys.secret, this.leaves, owned);
+    const locked = o.lock * (o.buy ? quoteUnit : unit);
+    const note = acct.pick("Asset", o.buy ? quote : asset, locked); // the note spotOrder spends
+    const salt = randomField();
+    const order: SealedOrder = {
+      owner: this.keys.owner.toString(), salt: salt.toString(), buy: o.buy, qty: o.qty.toString(), hasLimit: o.limitUsd !== undefined, limitUsd: (o.limitUsd ?? 0n).toString(),
+      roll: false, rollsLeft: "0", lock: o.lock.toString(), label: note.label.toString(), viewPub: this.keys.viewPub,
+    };
+    const own: OwnCopy = { ...order, id: String(id), asset: asset.toString(), quote: quote.toString(), unit: unit.toString(), quoteUnit: quoteUnit.toString(), change: (note.amount - locked).toString() };
+    const sealed = abi.encode(["bytes[]"], [[await seal(this.d.operatorViewPub, JSON.stringify(order)), await seal(this.keys.viewPub, JSON.stringify(own))]]);
+    const context = BigInt(await p.getFunction("placementContext")(id, ZeroAddress, 0n, keccak256(sealed)));
+    const asp = await this.asp(note.label); // every order proves its deposit was approved, where the pool requires it
+    const w = acct.spotOrder({ asset, unit, quoteToken: quote, quoteUnit, buy: o.buy, qty: o.qty, limitUsd: o.limitUsd, lock: o.lock, salt, minLock, context, asp });
+    const proof = await this.d.prove(w.circuit, w.inputs as Record<string, unknown>);
+    const placement = { root: hex(rootOf(this.leaves)), nullifier: hex(w.spent), feeNullifier: hex(0n), change: hex(w.change), feeChange: hex(0n), commitment: hex(w.commitment), relayer: ZeroAddress, fee: 0n, aspRoot: hex(asp?.root ?? 0n) };
+    return this.d.send(this.d.pool, POOL.encodeFunctionData("placeOrder", [id, placement, proof, sealed]));
+  }
+
+  /** Takes an order's lock back (reclaim_v2): a cancel while its call collects, or once it was voided or left out. */
+  async cancel(order: LiveOrder) {
+    const c = order.copy;
+    const label = BigInt(c.label);
+    const salt = BigInt(c.salt);
+    const refund = noteV2(ASSET, BigInt(c.buy ? c.quote : c.asset), BigInt(c.lock) * BigInt(c.buy ? c.quoteUnit : c.unit), 0n, this.keys.owner, blind(salt, 3n), label);
+    const spent = orderNullifier(this.keys.secret, order.commitment);
+    const proof = await this.d.prove("reclaim_v2", {
+      secret: this.keys.secret, label, buy: c.buy, qty: BigInt(c.qty), has_limit: c.hasLimit, limit_usd: BigInt(c.limitUsd), roll: c.roll, rolls_left: BigInt(c.rollsLeft),
+      lock: BigInt(c.lock), salt, asset: BigInt(c.asset), unit: BigInt(c.unit), quote_token: BigInt(c.quote), quote_unit: BigInt(c.quoteUnit), commitment: order.commitment, spent, refund,
+    });
+    return this.d.send(this.d.pool, POOL.encodeFunctionData("reclaim", [order.id, order.slot, hex(spent), hex(refund), proof]));
+  }
+
+  /** Withdraws `amount` to a wallet address. */
+  async withdraw(asset: bigint, amount: bigint, to: string) {
+    const ins = this.cover(asset, amount);
+    const change = ins.reduce((t, n) => t + n.amount, 0n) - amount;
+    return this.transact(asset, ins, [{ owner: this.keys.owner, amount: change, viewPub: this.keys.viewPub }, { owner: this.keys.owner, amount: 0n, viewPub: this.keys.viewPub }], amount, getAddress(to));
+  }
+}
+

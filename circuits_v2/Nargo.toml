@@ -1,0 +1,2 @@
+[workspace]
+members = ["notes", "deposit_v2", "transact_v2", "order_validity_v2", "auction_clear_v2", "reclaim_v2", "ticket_order", "ticket_reclaim", "ticket_clear_v2", "ticket_claim", "ticket_margin", "square_order", "square_clear", "square_reclaim", "spot_clear_h", "outcome_order", "outcome_cross", "outcome_reclaim", "outcome_claim", "tier_claim", "funds_floor", "statement_v2"]

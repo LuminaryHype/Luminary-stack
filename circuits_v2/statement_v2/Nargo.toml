@@ -1,0 +1,8 @@
+[package]
+name = "statement_v2"
+type = "bin"
+authors = ["Luminary"]
+
+[dependencies]
+luminary = { path = "../../circuits/lib" }
+luminary_v2 = { path = "../notes" }

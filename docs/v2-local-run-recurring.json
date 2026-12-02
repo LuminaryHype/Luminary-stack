@@ -1,0 +1,1472 @@
+{
+  "chainId": 31337,
+  "deployment": {
+    "CoreDesk": "0xD8a5a9b31c3C0232E196d518E89Fd8bF83AcAd43",
+    "FundingRebate": "0x6F6f570F45833E249e27022648a26F4076F48f78",
+    "LaneDeskE": "0x0355B7B8cb128fA5692729Ab3AAa199C1753f726",
+    "LaneDeskH": "0x202CCe504e04bEd6fC0521238dDf04Bc9E8E15aB",
+    "ListingGov": "0xB0f05d25e41FbC2b52013099ED9616f1206Ae21B",
+    "LumiStaking": "0x2a810409872AfC346F9B5b26571Fd6eC42EA4849",
+    "MarketRegistry": "0x99bbA657f2BbC93c02D617f8bA121cB8Fc104Acf",
+    "OperatorBonds": "0x99dBE4AEa58E518C50a1c04aE9b48C9F6354612f",
+    "OutcomeDesk": "0x457cCf29090fe5A24c19c1bc95F492168C0EaFdb",
+    "PoolV2E": "0x5081a39b8A5f0E35a8D959395a630b68B74Dd30f",
+    "PoolV2H": "0x5f3f1dBD7B74C6B46e8c44f98792A1dAf8d69154",
+    "PositionDesk": "0x49fd2BE640DB2910c2fAb69bB8531Ab6E76127ff",
+    "RefReader": "0x2E2Ed0Cfd3AD2f1d34481277b3204d807Ca2F8c2",
+    "Reserve": "0x8198f5d8F8CfFE8f9C413d98a0A55aEB8ab9FbB7",
+    "SpotDeskH": "0x276C216D241856199A83bf27b2286659e5b877D3",
+    "SpotLeg": "0x07882Ae1ecB7429a84f1D53048d35c4bB2056877",
+    "SquareDesk": "0xCace1b78160AE76398F486c8a18044da0d66d86D",
+    "SquareVault": "0xe8D2A1E88c91DCd5433208d4152Cc4F399a7e91d",
+    "TicketBook": "0xfbC22278A96299D91d41C453234d97b4F5Eb9B2d",
+    "TicketDesk": "0x367761085BF3C12e5DA2Df99AC6E1a824612b8fb",
+    "TierPerks": "0x40918Ba7f132E0aCba2CE4de4c4baF9BD2D7D849",
+    "chainId": 31337,
+    "deployBlock": 0,
+    "lumi": "0x4826533B4897376654Bb4d4AD88B7faFD0C98528",
+    "usdc": "0x70e0bA845a1A0F2DA3359C97E0285013525FFC49"
+  },
+  "steps": [
+    {
+      "part": "M2 (recurring)",
+      "step": "deposit 4 calls' worth of tUSDC in one note (deposit_v2 proof)",
+      "tx": "0x110102fac0c7b415a7e92019c152e0f808c23f30f7b924b4ec480329c25d313e",
+      "gas": "3503771"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "append the deposit: 1 leaves (tree_update proof)",
+      "tx": "0x2e53f0b827c9a3e1383d81d03d212da7f562cae5bce430e98d8cc90c5008c007",
+      "gas": "3896951"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "split 1/3: one call's lock off the note (transact_v2 proof, to itself)",
+      "tx": "0xd3e87dba15dc4cfcfcb7bf059e6bb8105853e68da46cb78dc1eb92face6be7aa",
+      "gas": "3755739"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "append the split: 2 leaves (tree_update proof)",
+      "tx": "0x46416a102aa2c00f91558e897cd8e7f7bd24aeeef68d49d1b30823118a833a1f",
+      "gas": "3899465"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "split 2/3: one call's lock off the note (transact_v2 proof, to itself)",
+      "tx": "0xe154b9e733ab2785d455ad038314424048d1b61640793cb396fce7fd234a65ce",
+      "gas": "3755763"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "append the split: 2 leaves (tree_update proof)",
+      "tx": "0x93f705c59c5d3c722ae0c888a4b10310a4d319593a2c8523db07386d2b401024",
+      "gas": "3899465"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "split 3/3: one call's lock off the note (transact_v2 proof, to itself)",
+      "tx": "0x9a03b3a67084365b888ecf67b9750e613a76122730f4cf4e64a6cdaba7d9cf19",
+      "gas": "3755727"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "append the split: 2 leaves (tree_update proof)",
+      "tx": "0x4e7a2cb79059a7559074ad92ae4c3599efb6162bc69d1c97d772b6c8b8e30778",
+      "gas": "3899381"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "schedule call 4",
+      "tx": "0xc8301454fe9f956e267413f36e8b194f45092f418cc77d9f81509d6842c3e3d1",
+      "gas": "147144"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "schedule call 5",
+      "tx": "0x62d3c881b2f823341f39975281efac2b1a8ccb65e7676c1c383b79862092584f",
+      "gas": "147144"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "schedule call 6",
+      "tx": "0xa42cfe54b4181e8a7464b0d18424225f97401a8b08cd0461c6d52bee4a49a0da",
+      "gas": "147144"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "schedule call 7",
+      "tx": "0x2b78965fd07a9538958a8a72a510ad9f747f71680d3abbe588167b89c0d76eba",
+      "gas": "147144"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "seller 1: deposit 0.1 tUETH (deposit_v2 proof)",
+      "tx": "0xcc64cef2b5ee648808ff892959a1becf61830ce242f20bbc616e032774ef45c3",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "seller 2: deposit 0.1 tUETH (deposit_v2 proof)",
+      "tx": "0x7f3ea94aeffc4969f006ec044d9e48327a27241d7524746485415e02f52226d2",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "seller 3: deposit 0.1 tUETH (deposit_v2 proof)",
+      "tx": "0xa59f00fda9ce2305e90453ba5249e6ff056205c231322f496bede9ad6ef0be06",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "seller 4: deposit 0.1 tUETH (deposit_v2 proof)",
+      "tx": "0xe63664eb5c4e1ec51ba79408c813cf1c3c5ded64e88c4c475d0b3ea715205dbc",
+      "gas": "3503771"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "append the sellers' deposits: 4 leaves (tree_update proof)",
+      "tx": "0x7cb3cfe4e691ff389e254bc7b7766d967a18b2680ca950b1feae0f28fd3d2887",
+      "gas": "3904517"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "keeper places recurring order 1/4 in call 4 (its proof, made up front)",
+      "tx": "0x8d13c40764616b60352f050792c79e7525d1e813995c86bb48c9e22056eb2a08",
+      "gas": "3904776"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "seller 1 sells 0.1 tUETH in call 4 (order_validity_v2 proof)",
+      "tx": "0x8cda548436edece8914e4ccea2dcbe887d29384c4ec619b54cf2e4329a92d03c",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "refresh the mock UETH price ($250)",
+      "tx": "0xd23e9edfc66ac00589dbb0f9b5dcb2d132479debcb7628c12bfb2ae248928a1c",
+      "gas": "73248"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "pin call 4",
+      "tx": "0x5ea881a55d2d3ba57ebfe7cf9bac38024d28d15d5a92308dd5ba8d1c621e84d7",
+      "gas": "78224"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "settle call 4: 2 orders, 1 shards, one transaction (auction_clear_v2 proofs)",
+      "tx": "0xe2d4c710f9a3e56262373e49851ad1338b7e74e5a484fd85f1503807eb8855dc",
+      "gas": "5089506"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "append the fills, refunds and fee note: 7 leaves (tree_update proof)",
+      "tx": "0xf53335c784b9163dd10a786d2268d26f25ae09a6c488ebb0bca1ac01220c38f9",
+      "gas": "3912179"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "keeper places recurring order 2/4 in call 5 (its proof, made up front)",
+      "tx": "0xa0dc9c3b6dd63b462015c277f9748d165d4b07b44895421c64dec8e6262a2d3d",
+      "gas": "3905004"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "seller 2 sells 0.1 tUETH in call 5 (order_validity_v2 proof)",
+      "tx": "0x6b21811e79b0e540bfca8f51e8ae329209e5d252bbe51a6addfea09ad135273b",
+      "gas": "3887844"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "refresh the mock UETH price ($250)",
+      "tx": "0x3c8520f2932c4b890dd1a39adba954c4e16235ff9d57bc28a0c46a5a45657795",
+      "gas": "73248"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "pin call 5",
+      "tx": "0xa4bdd567b73d95544051feb383d7cc1eafc25dcf464d9f9732bc543c9d6c7707",
+      "gas": "78224"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "settle call 5: 2 orders, 1 shards, one transaction (auction_clear_v2 proofs)",
+      "tx": "0x64bbbc97d57c4acad4ec8d43dbbd7c1509a81aa235c49a0ca91e7955ba93ce56",
+      "gas": "5089506"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "append the fills, refunds and fee note: 7 leaves (tree_update proof)",
+      "tx": "0x2e4e2a6e937f4a9052ade8c2a27ea962265472954db89ea8150d644d783806cf",
+      "gas": "3912179"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "keeper places recurring order 3/4 in call 6 (its proof, made up front)",
+      "tx": "0x36c7ae11362b401ae5031716235a88207165ebf93047023ad2ff01f9077229fc",
+      "gas": "3904860"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "seller 3 sells 0.1 tUETH in call 6 (order_validity_v2 proof)",
+      "tx": "0xded17f1d70a12e8b90c3e3074a4cc033671c3e2f4b266d7b393f1ed5671bc788",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "refresh the mock UETH price ($250)",
+      "tx": "0x996fd6c39a93c7e87b4859023b23cace692b9877a450272597a58215b93f33e0",
+      "gas": "73248"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "pin call 6",
+      "tx": "0x409bc8612b9192dce116ca51c0254b1f7b2c14fa6d09372e3b49f6daab23924c",
+      "gas": "78224"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "settle call 6: 2 orders, 1 shards, one transaction (auction_clear_v2 proofs)",
+      "tx": "0x830f1c35fd50dced9175b73a153e67d2138ed8ed3a2b296ecb8fc8de96cf047b",
+      "gas": "5089458"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "append the fills, refunds and fee note: 7 leaves (tree_update proof)",
+      "tx": "0x84ea2ee37e524b1a25a310abc987a234477d94c99f1a8ebc0d05a8ad00f80280",
+      "gas": "3912239"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "keeper places recurring order 4/4 in call 7 (its proof, made up front)",
+      "tx": "0x45c03fb171599f30e9765d0855c3e59327629f119ed4fe30fa28ea45ac2dcd75",
+      "gas": "3904848"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "seller 4 sells 0.1 tUETH in call 7 (order_validity_v2 proof)",
+      "tx": "0x3283588ccaae01dbcab0dc5ddeb58a5e9e34fd39ceaf2a01e81cd75a9c638439",
+      "gas": "3887796"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "refresh the mock UETH price ($250)",
+      "tx": "0xbd307250e390c98fbfb9c4c434696348ff149f3b6bb339c9eca11a8396033a24",
+      "gas": "73248"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "pin call 7",
+      "tx": "0xe81d139f6fac0825fe0913aae3454bec13eba929bebf64787370d6e632537ee2",
+      "gas": "78224"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "settle call 7: 2 orders, 1 shards, one transaction (auction_clear_v2 proofs)",
+      "tx": "0x4ff68c5c59a7e6a73aabc3bac3f615682753f27467b631a4cc4df29b2e55e88e",
+      "gas": "5089398"
+    },
+    {
+      "part": "M2 (recurring)",
+      "step": "append the fills, refunds and fee note: 7 leaves (tree_update proof)",
+      "tx": "0xf0048f2b340dc41bb8b8a5ddc32655dba0cb07823e236339c6f5cb1177aed6d0",
+      "gas": "3912143"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 1/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xc41f80b54aaddd45bd484ce6ea010cc9d24eb044c7326ab99fbd841d41edade8",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 2/70: tUETH (deposit_v2 proof)",
+      "tx": "0xd9111df0579844e65858f277cea52b6a8d60fa920d82ae89cb0801a40e65dfe6",
+      "gas": "3503927"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 3/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xbd612a6b78578f740795945c5e0059aaa3307b82923e457dc3c6de030121819e",
+      "gas": "3503927"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 4/70: tUETH (deposit_v2 proof)",
+      "tx": "0xfdd01ff494569d1e97711baf1c63d4bf37d194fafad648cdfedf6d920b98d563",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 5/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xe449b36e0078985c331c7289ff12dc627435ebc6a4473c55663e64b4dabc773a",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 6/70: tUETH (deposit_v2 proof)",
+      "tx": "0x490b180b6e91e46c7e06be2b0c1ed9613ef41a5fd4e8fe7f8145d1c4e6550a61",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 7/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xbee76e02c9fd0ff726722105d500bf100821fab72e1c28c831ee847b5aacfeee",
+      "gas": "3503783"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 8/70: tUETH (deposit_v2 proof)",
+      "tx": "0x9928be0ce2e11573c897e3304a498f7fdc82405b7ef83e5cf86c1f4b068c0000",
+      "gas": "3503903"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 9/70: tUSDC (deposit_v2 proof)",
+      "tx": "0x1b5fd5f45a547d54a7b9bbad3d8b1ce2ba616f648aeef74c5684a4af6e862e52",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 10/70: tUETH (deposit_v2 proof)",
+      "tx": "0xbc8d9888e251aa1584d0c8a6c1166c23b7c9e615ae573b75c60af3420b03e5fb",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 11/70: tUSDC (deposit_v2 proof)",
+      "tx": "0x6ae71689a8dcbf6107240211723824ce08afeed54836382026e208b11f311d80",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 12/70: tUETH (deposit_v2 proof)",
+      "tx": "0x78555184fed55eabd9096bfbe9a28730461f45227c09f1d82921e82945f5738a",
+      "gas": "3503939"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 13/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xed4f05750bd5186530f9fc852f9a57b9c95fcf3fc119faf37a74c7fec17e99bf",
+      "gas": "3503795"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 14/70: tUETH (deposit_v2 proof)",
+      "tx": "0x4625d67a85204aaf24888301b4af004c611761da41435df6ba6e398b8a6de07c",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 15/70: tUSDC (deposit_v2 proof)",
+      "tx": "0x19545f90cb79ab9669371180ea26fc088b38c3147ed2c0d2d5a1b7f9acb0dde8",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 16/70: tUETH (deposit_v2 proof)",
+      "tx": "0xdde96a629c01c51b17aeef8f5da4fb17b8c028164e6843c1f230db78453e842a",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 17/70: tUSDC (deposit_v2 proof)",
+      "tx": "0x9de391b0aeb9c0bfe42b51dd559c96d939de7b11ba0d464fc7ed189d671c223c",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 18/70: tUETH (deposit_v2 proof)",
+      "tx": "0x760d6ae86ca298c04f6f29d3a73afc87747870446a6c1d43e9cb1d98022f014c",
+      "gas": "3503963"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 19/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xdfe8c0fde40be4e2941ee8a7ddd1b2d177fe1986c00e7c68c998a0c2b4b0b907",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 20/70: tUETH (deposit_v2 proof)",
+      "tx": "0x86063e773324d84f1d4762a8633017adbfce54f12ab96d5d463d4060465985f7",
+      "gas": "3503903"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 21/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xda7d9db0d952581ba0e933fd747b1e5059b0191d0b896b9bbbebeefb6fdcf0d8",
+      "gas": "3503735"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 22/70: tUETH (deposit_v2 proof)",
+      "tx": "0x9a7dcc986969746caa6bc60cf8dbc1a028b46a83375033818315e17f0bb34f4c",
+      "gas": "3503903"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 23/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xc8a5c9ff180b6f59facb88839fce9a0844297ba291a5e856dcbee482c2463eac",
+      "gas": "3503759"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 24/70: tUETH (deposit_v2 proof)",
+      "tx": "0xce50be76df9252a9f33fc854e9b36344982be61400dce1564d764f7bbaed067e",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 25/70: tUSDC (deposit_v2 proof)",
+      "tx": "0x29fcea5c38ea5bb73cce061bff4695c7d850d232a24ad391a7bb91973047eb0b",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 26/70: tUETH (deposit_v2 proof)",
+      "tx": "0x1b33e748bcd6e14aaf9dd3d781e24c1d9a5dfb9ebaf09ddfb84b4f68fc93d395",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 27/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xfaf92cca09656bd0383b9065cfcbc63757f296f481d8927cc4d8ea98d54ae8f1",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 28/70: tUETH (deposit_v2 proof)",
+      "tx": "0xaba1a730cab8a7a41d6ca5c4e117388744784c684ca5b6355e4806785f478617",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 29/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xfcfded02de7d1c52c7a2791c0b8c466d78c614cab5c0ebc7e0f9e1b7c2615872",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 30/70: tUETH (deposit_v2 proof)",
+      "tx": "0xd60427668428b3e22ac4d81e99c5745e2f2268cfc388eef283282ecf93bec8c4",
+      "gas": "3503927"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 31/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xa1132c03f60c39ebad67cf72bf71bd569e3e90cffa7b902cefec4c6d9519f93c",
+      "gas": "3503759"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 32/70: tUETH (deposit_v2 proof)",
+      "tx": "0x7cf4c22857a53ab013e9c99226fdcd3dcd3492904ce3820259efb7dd0c4d09c2",
+      "gas": "3503939"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 33/70: tUSDC (deposit_v2 proof)",
+      "tx": "0x7c6cc6db7d0b865539eba5c452c4a87594de399353a6fd20ae98fa83ba1196d2",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 34/70: tUETH (deposit_v2 proof)",
+      "tx": "0x71651ae5f837b89053d4bb524297f0e0afffa5dbc2ced528787c298c4e26840f",
+      "gas": "3503915"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 35/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xbcd3ff183d7345f4962133d980d7de4987a7b66d2b1ee8895f2465d8588831f5",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 36/70: tUETH (deposit_v2 proof)",
+      "tx": "0xea3fc33ebb7a9f666c0f305da7e79e55354b7ef7d32089b8526a77a524ae7819",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 37/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xb923ba0e0ff5a21dd53883894619315397b605773901fea45a97e306808540d1",
+      "gas": "3503711"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 38/70: tUETH (deposit_v2 proof)",
+      "tx": "0xd76a7f78cc07c5a6e0d4adef24e1f2c8d9396039a3f26793dc11860f199a4d8d",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 39/70: tUSDC (deposit_v2 proof)",
+      "tx": "0x304d66eb06641465ebe7fbed55b7522950755ad0bdb8aa11ad99cfdab8c19e65",
+      "gas": "3503915"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 40/70: tUETH (deposit_v2 proof)",
+      "tx": "0x6f079ffd6cce980d06579aa39d9614a53a40cdd0ac4a71ea705a39cb4afa5f0d",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 41/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xc6cac03441727fae0fd372922b347326cac4efb37083edc5fe45a14045565f36",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 42/70: tUETH (deposit_v2 proof)",
+      "tx": "0x14eeab9ef49269a0c836da723d5f7eae4926a9495dba8ba406ead143f66b503c",
+      "gas": "3503903"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 43/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xf8fa5ac170b42f80baa07e6caa1f263cd6bb13de7e364cb5cd6208029cc63c78",
+      "gas": "3503963"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 44/70: tUETH (deposit_v2 proof)",
+      "tx": "0x6909b9bef5964b1eb8da70d0a15ac0e6a8620a2e9f261ff08799f815cd6d26b2",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 45/70: tUSDC (deposit_v2 proof)",
+      "tx": "0x0e8d03b8915f488d487cd20a56476d41adcd01bd3e831f9faf7bab59b6e75115",
+      "gas": "3503687"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 46/70: tUETH (deposit_v2 proof)",
+      "tx": "0xa77579818aa73d44ab484b4c41b4a438c21e37f1c27aed0783655d935d2b5420",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 47/70: tUSDC (deposit_v2 proof)",
+      "tx": "0x291fa5a0e87360890e891238bdcd2f1b8e7bd5f2e23eb4209a47d7d3f96a2c03",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 48/70: tUETH (deposit_v2 proof)",
+      "tx": "0x1daeb4e5054abedaa3e07420fe916e696928b9838f5f4cfc0093dd6521a2bc85",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 49/70: tUSDC (deposit_v2 proof)",
+      "tx": "0x102ab749daa47b8c50843e4816ca58477406e02c42379d011b90ad45afcd18b8",
+      "gas": "3503747"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 50/70: tUETH (deposit_v2 proof)",
+      "tx": "0x4e0445de867402b853bbf7dcdb958875267c259ad64eb3c7797c8c077bf2e65a",
+      "gas": "3503975"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 51/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xce2718e96419ee5a4049e42dc20521fb2b7a3605c7dfb8dccca2e450644a527b",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 52/70: tUETH (deposit_v2 proof)",
+      "tx": "0xd6e71e214c6fd8597eb4094a0ab7f3857b738e08555d944d0ad2eef1b33a8278",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 53/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xb7bc33cacfccb3a3f603c2742d5c81f9afd1f36013e65b9daa31761c43b82e9c",
+      "gas": "3503771"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 54/70: tUETH (deposit_v2 proof)",
+      "tx": "0xac0d646631ff989ff1da904cc074e8f0e2e667be571a8a8c346bb647a4e870a7",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 55/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xbf743b0dda1f04e5581751e143eac786cff666d16f0ee926312f71ef5537dc7e",
+      "gas": "3503759"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 56/70: tUETH (deposit_v2 proof)",
+      "tx": "0x406aa16eb036bfd05dae8a39948b3199887f80f849057a94fca5102ca852b71a",
+      "gas": "3503783"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 57/70: tUSDC (deposit_v2 proof)",
+      "tx": "0x82618f75c10f03cfdf08c6938fdeeede1fe117dafcc8562744aa4ee9d6d1b7a7",
+      "gas": "3503939"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 58/70: tUETH (deposit_v2 proof)",
+      "tx": "0x6a5f4565cbff225e42f1c3a699ce73b285abb422d0c5b9449d8e49aebbddd1f7",
+      "gas": "3503951"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 59/70: tUSDC (deposit_v2 proof)",
+      "tx": "0x89c23071de73f34e8ae693e89905119ba6fab7590edb1c768e91d8328dfae4e0",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 60/70: tUETH (deposit_v2 proof)",
+      "tx": "0x3b81fa0b0d35d286f8b56e090c1d738c83a962a774dd48cadc83d4e18d0f78ec",
+      "gas": "3503699"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 61/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xf93bf9c7f4da8c764a4e652cf42757ee94fe675ca2f9fe0eafcb06d39f35e2f9",
+      "gas": "3503927"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 62/70: tUETH (deposit_v2 proof)",
+      "tx": "0x238f1b7adef249f8e8d15313d2ba560f387bfb0e32f4ecc8232acd7b5efceac1",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 63/70: tUSDC (deposit_v2 proof)",
+      "tx": "0x565ac13000b9c6ef3f9218d6ad09037296e94d84a5aa44e4a932154b67903eef",
+      "gas": "3503939"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 64/70: tUETH (deposit_v2 proof)",
+      "tx": "0xde547d779c72b4949a013fa0cd30b00f223266d87d7b1438ee748d1c15019ad6",
+      "gas": "3503915"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 65/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xd22d8787f8988e9662fb06e2a85a790cb0f03ea105d7ea2af3270bd79f4ff203",
+      "gas": "3503759"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 66/70: tUETH (deposit_v2 proof)",
+      "tx": "0x3d975df3210df69055837fe3617ee99b783deb86ad0106fbc572e2e4d15d973d",
+      "gas": "3503915"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 67/70: tUSDC (deposit_v2 proof)",
+      "tx": "0xd37ed6b6e504634dbefa3848d0946469bbb740c793071f5cf03e19f8d0b4d90e",
+      "gas": "3503771"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 68/70: tUETH (deposit_v2 proof)",
+      "tx": "0x4fd435415921b5c96e415dee902d9f26c9df123b13685f1c3d3a6333852af12e",
+      "gas": "3503927"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 69/70: tUSDC (deposit_v2 proof)",
+      "tx": "0x58138472a4c3f1cba71efac2473f3c7c2ac4c9e34d183a00374bb2006289a91b",
+      "gas": "3503675"
+    },
+    {
+      "part": "M2",
+      "step": "deposit 70/70: tUETH (deposit_v2 proof)",
+      "tx": "0x88c9085b2b3b1d12b2100bd4b460bc5c7ef62d157a0d5efa936fd79c1885d65a",
+      "gas": "3503939"
+    },
+    {
+      "part": "M2",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0xe5499343330517943cef67616a077693211b0bec887c5a3b9dcd14914f6a8a42",
+      "gas": "3935057"
+    },
+    {
+      "part": "M2",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0x2c421c60899704fb163b009a15a898ebc73be5a76df7161136df0e22b5d90a4b",
+      "gas": "3935021"
+    },
+    {
+      "part": "M2",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0x24b8e5deb89ab84343fd48543ce1fe045a59179449561681bb7fcd960221b727",
+      "gas": "3935033"
+    },
+    {
+      "part": "M2",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0x591c660b18ced2fd6204f399c78fe79813e78387e7c63d495261f715c4ff19ea",
+      "gas": "3934925"
+    },
+    {
+      "part": "M2",
+      "step": "append the deposits: 6 leaves (tree_update proof)",
+      "tx": "0xfb077bca6ee21878a731ad279b9bd5a56f7ce0183fb8d72bb9cbc6cf449079bf",
+      "gas": "3909665"
+    },
+    {
+      "part": "M2",
+      "step": "schedule call 8",
+      "tx": "0x910beeb2132fd01d8eed82e972b4b3aa2c0c9e5707b06f5a9b66b012a6923d6a",
+      "gas": "147144"
+    },
+    {
+      "part": "M2",
+      "step": "order 1/70: buy (order_validity_v2 proof)",
+      "tx": "0xaf3ff9ee4e78d1653c3b3a6631aec1960e77529aee256c160ae78a309a429958",
+      "gas": "3904740"
+    },
+    {
+      "part": "M2",
+      "step": "order 2/70: sell (order_validity_v2 proof)",
+      "tx": "0xee49bf8d157cfa1b3bd9e434f556a55312683f2a452526af7292f975bbe080a6",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2",
+      "step": "order 3/70: buy (order_validity_v2 proof)",
+      "tx": "0x967a2688e333ce9306490e13a1537adce8b96e87c0afcb03edac25eeb133c456",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2",
+      "step": "order 4/70: sell (order_validity_v2 proof)",
+      "tx": "0xe0b238b727dee90dfd54f0a11b952143db524cb0652ce4eb23c684a677928ce9",
+      "gas": "3887856"
+    },
+    {
+      "part": "M2",
+      "step": "order 5/70: buy (order_validity_v2 proof)",
+      "tx": "0x4b61dcb3ee11df329cdbfd47a93ee11838b9f0580e4d8227ebf94fad6d59b31a",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2",
+      "step": "order 6/70: sell (order_validity_v2 proof)",
+      "tx": "0xf24dd93b4ad7ee694d58d3a5581d9b5edce709a21071e30721913654e9a69232",
+      "gas": "3887832"
+    },
+    {
+      "part": "M2",
+      "step": "order 7/70: buy (order_validity_v2 proof)",
+      "tx": "0x469a9a2fd52e9a91ebd466c94a1e38b176005037c3a59b95dea9cb15c4eaeee2",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2",
+      "step": "order 8/70: sell (order_validity_v2 proof)",
+      "tx": "0x1c1eb5a03618be4ea9a9fa188f9cb32576e49cd908c637869a22c1ae6cd60ed3",
+      "gas": "3887676"
+    },
+    {
+      "part": "M2",
+      "step": "order 9/70: buy (order_validity_v2 proof)",
+      "tx": "0x536b588c8d94659f5d7718b597c5b01289441ad20082b0e0fb6c37db8f6f5272",
+      "gas": "3887784"
+    },
+    {
+      "part": "M2",
+      "step": "order 10/70: sell (order_validity_v2 proof)",
+      "tx": "0xbcc0afb17819360726f71cd80aecf0ee51bae406e82eadc89d8232e25ef1f299",
+      "gas": "3887844"
+    },
+    {
+      "part": "M2",
+      "step": "order 11/70: buy (order_validity_v2 proof)",
+      "tx": "0xb9952188c38eb185348296a1353578d88eed09709928d0e85cb96b08a6256cac",
+      "gas": "3887868"
+    },
+    {
+      "part": "M2",
+      "step": "order 12/70: sell (order_validity_v2 proof)",
+      "tx": "0xf9a611102cacf3e249160bafbc102c663b682e125ab729b6c87e4b44b6051b10",
+      "gas": "3887640"
+    },
+    {
+      "part": "M2",
+      "step": "order 13/70: buy (order_validity_v2 proof)",
+      "tx": "0xfdc3e1d164f88d780f1f5e79589ebfe4cb9b9c70061926ab078e74d679616d64",
+      "gas": "3887832"
+    },
+    {
+      "part": "M2",
+      "step": "order 14/70: sell (order_validity_v2 proof)",
+      "tx": "0xcce8e06f0b316869d4404da0f9a609a3448f8a602405c006a9f7366e9130ece9",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2",
+      "step": "order 15/70: buy (order_validity_v2 proof)",
+      "tx": "0x49ac989d020b06e5c5545d1b59ef00dd6ccb0899089a9e6ae0d60347c3c692c2",
+      "gas": "3887976"
+    },
+    {
+      "part": "M2",
+      "step": "order 16/70: sell (order_validity_v2 proof)",
+      "tx": "0x2b18e505e8c83262af2554d7d591c487794db779b8626ee0260fe58fb7a7e9f6",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2",
+      "step": "order 17/70: buy (order_validity_v2 proof)",
+      "tx": "0x7d25f9ce64fbc8cb3497134b4eb81fd3acae56e8c9c900c6f87aa4b0169484d2",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2",
+      "step": "order 18/70: sell (order_validity_v2 proof)",
+      "tx": "0x0548200eba09c252b57a2522d6e75d44a9c6fc021fd60d76bdb344adee0d9692",
+      "gas": "3887616"
+    },
+    {
+      "part": "M2",
+      "step": "order 19/70: buy (order_validity_v2 proof)",
+      "tx": "0x991adceb240731bf5293b224ef43cf58e87e6ffc0ad06a6cc29dbd395e944766",
+      "gas": "3887724"
+    },
+    {
+      "part": "M2",
+      "step": "order 20/70: sell (order_validity_v2 proof)",
+      "tx": "0x6dfa9c8766bef23d2aa435f8edb28292e5f8e1dd0c2040664f1fc84ace01bc76",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2",
+      "step": "order 21/70: buy (order_validity_v2 proof)",
+      "tx": "0x4f3f56c5690d941518c91e2056c0adc817e86cb47adfc50f79712ada2bf1a0d8",
+      "gas": "3887724"
+    },
+    {
+      "part": "M2",
+      "step": "order 22/70: sell (order_validity_v2 proof)",
+      "tx": "0x2cdda883ed575b45f5ac6503c76b9d42282defa110df85498ee7883e0a097fb3",
+      "gas": "3887808"
+    },
+    {
+      "part": "M2",
+      "step": "order 23/70: buy (order_validity_v2 proof)",
+      "tx": "0x78c00d94dfb0ee99963b3f0cb997560a9fc956a23c7e2e2bcccccd4419576bd6",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2",
+      "step": "order 24/70: sell (order_validity_v2 proof)",
+      "tx": "0x7efbdd29d95fae1eb518dc68b354af1534e48e4230efa954aca4464e5c022474",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2",
+      "step": "order 25/70: buy (order_validity_v2 proof)",
+      "tx": "0xb3a5902dc4a275cf84df4a915a4dc4623b82793e6dc75105cca4c8972635f161",
+      "gas": "3887784"
+    },
+    {
+      "part": "M2",
+      "step": "order 26/70: sell (order_validity_v2 proof)",
+      "tx": "0x54c50779ca2ae2c45f63f6712159ad0a5333e2ea0abab6582e69e317b2d79d82",
+      "gas": "3887856"
+    },
+    {
+      "part": "M2",
+      "step": "order 27/70: buy (order_validity_v2 proof)",
+      "tx": "0x5a7d27ecf143ef217bc18fd75382051f82117f73fcedd37cd81ffe2b96bd555e",
+      "gas": "3887880"
+    },
+    {
+      "part": "M2",
+      "step": "order 28/70: sell (order_validity_v2 proof)",
+      "tx": "0x1e4c8102a31cb4725dc31ec44f44b137097a63c8f361828b87502dc220212eef",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2",
+      "step": "order 29/70: buy (order_validity_v2 proof)",
+      "tx": "0xff8ac2958b035f41c64570ce2babe3345bf9d55e73fc0827254d2e193c87d18d",
+      "gas": "3887724"
+    },
+    {
+      "part": "M2",
+      "step": "order 30/70: sell (order_validity_v2 proof)",
+      "tx": "0xd2aa74ccee612a613bc998a8efcc6a6f2153626afcb7d4aa2e37e2056d7c707a",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2",
+      "step": "order 31/70: buy (order_validity_v2 proof)",
+      "tx": "0x58de4ea503a228e57abacbe9171edffcf85c3e267a94e8769b37c91adecc45fe",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2",
+      "step": "order 32/70: sell (order_validity_v2 proof)",
+      "tx": "0x2fac8b21a900021516b48c133f4a3bd79702082162398d032b71265ab2472149",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2",
+      "step": "order 33/70: buy (order_validity_v2 proof)",
+      "tx": "0x4c45f0489480125ba403d3e881e61018066a84b9e9c8f34b95079288104d52b8",
+      "gas": "3887916"
+    },
+    {
+      "part": "M2",
+      "step": "order 34/70: sell (order_validity_v2 proof)",
+      "tx": "0xa8dc28117cdb63bac89b4a209f3680eef4ab8ab8fdb4e7b3d3bfec8156d6304e",
+      "gas": "3887616"
+    },
+    {
+      "part": "M2",
+      "step": "order 35/70: buy (order_validity_v2 proof)",
+      "tx": "0x517deb177363f50f8b69c454ccd35edaf6f099375701dc174fa28f57a2347bec",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2",
+      "step": "order 36/70: sell (order_validity_v2 proof)",
+      "tx": "0x21fb761cd7b2a8e4e145a5c8f5d8b32fbfcf1b1175a09d9824e31baed5eeea5e",
+      "gas": "3887676"
+    },
+    {
+      "part": "M2",
+      "step": "order 37/70: buy (order_validity_v2 proof)",
+      "tx": "0xf6752f20216bcc02e24a4d87036f40f9795a9e65af9533831acc4feed4bc87e6",
+      "gas": "3887796"
+    },
+    {
+      "part": "M2",
+      "step": "order 38/70: sell (order_validity_v2 proof)",
+      "tx": "0x47d0ef0d558196704dc64bf23d747c776b671757a343e67342f8074f4c2bf77a",
+      "gas": "3887796"
+    },
+    {
+      "part": "M2",
+      "step": "order 39/70: buy (order_validity_v2 proof)",
+      "tx": "0x3ca752e4c4dfce8047b1e2d9e4e5139f2af3d26e6be09a90a32589d2fc16fe31",
+      "gas": "3887832"
+    },
+    {
+      "part": "M2",
+      "step": "order 40/70: sell (order_validity_v2 proof)",
+      "tx": "0xca623db689a6df683ed9cea5104124ef711e2b39fbb3f34fad40066958ed5b52",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2",
+      "step": "order 41/70: buy (order_validity_v2 proof)",
+      "tx": "0x274a21c207c9a86da9cc3748d8523b819fc3a3576cc232d791d3db0a3de28895",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2",
+      "step": "order 42/70: sell (order_validity_v2 proof)",
+      "tx": "0xdf5a9347d704c08e39066cc05c33ceb68a548a6876950e91beb51c7619352c39",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2",
+      "step": "order 43/70: buy (order_validity_v2 proof)",
+      "tx": "0x2061115cd568f9190b9e7dd05620c098ef21187f40814fa9059db12c45d5c835",
+      "gas": "3887796"
+    },
+    {
+      "part": "M2",
+      "step": "order 44/70: sell (order_validity_v2 proof)",
+      "tx": "0xff4a03feb8998bf97e7249050fa34d486a41a69f92eaf6a3c7258ee2d27af94e",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2",
+      "step": "order 45/70: buy (order_validity_v2 proof)",
+      "tx": "0xf8917179b52734ad224bab3d00466d58f4a1be01eb83897f951fb14d01077da9",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2",
+      "step": "order 46/70: sell (order_validity_v2 proof)",
+      "tx": "0x0fe5bae697dfaa1b32ca992f28af62419a515be07a2b3e07c7ffde77b999dfab",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2",
+      "step": "order 47/70: buy (order_validity_v2 proof)",
+      "tx": "0xc1f404a4e897a3314be3e44eceaca067c7470d4fda7d0c6586dac733e98d3a08",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2",
+      "step": "order 48/70: sell (order_validity_v2 proof)",
+      "tx": "0x0a808f72770d5f50a09ffa09b359464bf16350ee1bba3542cd94712dc456f281",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2",
+      "step": "order 49/70: buy (order_validity_v2 proof)",
+      "tx": "0x0b8ab9ec6d623a457108a1732c5abce6f4ce7fb6d1ab6bdc3dfd54044eb94dcf",
+      "gas": "3887664"
+    },
+    {
+      "part": "M2",
+      "step": "order 50/70: sell (order_validity_v2 proof)",
+      "tx": "0x0ad0856ffba328f37845693cfdf3bded2e95f9e27d44def214ef804c5a71fa16",
+      "gas": "3887928"
+    },
+    {
+      "part": "M2",
+      "step": "order 51/70: buy (order_validity_v2 proof)",
+      "tx": "0xacb40bb0f0a613fbe7da4150384df05e59eac0163ead9a6e3b9e48c02a278da0",
+      "gas": "3887568"
+    },
+    {
+      "part": "M2",
+      "step": "order 52/70: sell (order_validity_v2 proof)",
+      "tx": "0x74632cbe4c7ab3764e6fba0fca0fc01c62a1f89323bc4a871fe92a82105e87aa",
+      "gas": "3887796"
+    },
+    {
+      "part": "M2",
+      "step": "order 53/70: buy (order_validity_v2 proof)",
+      "tx": "0x7d7bac959a7fc425544acd77bc7baab8f312631554468d196d35fc2c20025db4",
+      "gas": "3887724"
+    },
+    {
+      "part": "M2",
+      "step": "order 54/70: sell (order_validity_v2 proof)",
+      "tx": "0x004260be109e6b219cb8776b82eeebbe36366d0e0e71c4f1d20b94314f220990",
+      "gas": "3887544"
+    },
+    {
+      "part": "M2",
+      "step": "order 55/70: buy (order_validity_v2 proof)",
+      "tx": "0x93856bde320f0bb428caab86f6b9fafc54f9b7716ebfac3facf63d05ed452c88",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2",
+      "step": "order 56/70: sell (order_validity_v2 proof)",
+      "tx": "0x4670a9f78a2fc8adccac1e92eaa15329323c18898a10de0591a1f254e019a517",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2",
+      "step": "order 57/70: buy (order_validity_v2 proof)",
+      "tx": "0x65db39a7cadd418c989570c32b28b1adf34c3ce275e6929d719a5931a7b3fa1d",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2",
+      "step": "order 58/70: sell (order_validity_v2 proof)",
+      "tx": "0x6f115f82946a7d81923f1565b58d5be0995c5596cb7865b1144577c58ee1dcd3",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2",
+      "step": "order 59/70: buy (order_validity_v2 proof)",
+      "tx": "0xb613c5289406c090387796448f9bff02e6bc6887838a9da66b7a5d16a6dabcd1",
+      "gas": "3887580"
+    },
+    {
+      "part": "M2",
+      "step": "order 60/70: sell (order_validity_v2 proof)",
+      "tx": "0x0a63eb4fa4b560739fad78f1445c18fe8f444b8ee47a240de375c4cfdd09142d",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2",
+      "step": "order 61/70: buy (order_validity_v2 proof)",
+      "tx": "0x61b5be532495ef0723c35637470b306103e7f4c1691bb2bf8fc8277d41be5511",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2",
+      "step": "order 62/70: sell (order_validity_v2 proof)",
+      "tx": "0xe8d0fc566488ba1e5c52665cdeacfebb1275eb88072f4014c7e5852d62f8da46",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2",
+      "step": "order 63/70: buy (order_validity_v2 proof)",
+      "tx": "0xb5f13f3e50259cf91781b650eef20fae87418a886d2aaa7f65259b3b91420f76",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2",
+      "step": "order 64/70: sell (order_validity_v2 proof)",
+      "tx": "0xfbde4f2214b263a26c02de55661572c3335144acb6364c30a83321466944894e",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2",
+      "step": "order 65/70: buy (order_validity_v2 proof)",
+      "tx": "0x2a1fcd75c4180df2b0751f7ea77c2e79d521d2cf12e775d4b803e92a9f5eed0a",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2",
+      "step": "order 66/70: sell (order_validity_v2 proof)",
+      "tx": "0x64aad97f02d2591fcb7352dc170fd6aed6bbfd828ee4e92ea94975949412875e",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2",
+      "step": "order 67/70: buy (order_validity_v2 proof)",
+      "tx": "0x799bc8052263af794d819d58d5d2c22c234376184a9d5a0fcf59067dfa15e6fd",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2",
+      "step": "order 68/70: sell (order_validity_v2 proof)",
+      "tx": "0x8794f076efe1143cd40aa24736748d85bb3fb0795d6b01430b86523e98a03323",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2",
+      "step": "order 69/70: buy (order_validity_v2 proof)",
+      "tx": "0x791ee290f0aecfe761ab2165f4db25427ffbc9f0024762afbaf34132934ab31b",
+      "gas": "3887664"
+    },
+    {
+      "part": "M2",
+      "step": "order 70/70: sell (order_validity_v2 proof)",
+      "tx": "0x2fd8b05cbef3499849a0f8b01ade3e69a8f4eaa53493499c0539948fc408bbca",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2",
+      "step": "refresh the mock UETH price ($250)",
+      "tx": "0xb78a67899d74d11caa39c24d8306cb821ef03c41b29cb16258257839b511c314",
+      "gas": "73248"
+    },
+    {
+      "part": "M2",
+      "step": "pin call 8 at the reference price",
+      "tx": "0xd4ac99fb35fef3125a2bc560a50efbfd0384d2d408ec743304b475d4c8909bc4",
+      "gas": "78224"
+    },
+    {
+      "part": "M2",
+      "step": "settle call 8: 70 orders, 2 shards, one transaction (auction_clear_v2 proofs)",
+      "tx": "0x53c6377e0766ccb473463c7abaac07b607cef712f7e52416b34b6697e3fde096",
+      "gas": "13407655"
+    },
+    {
+      "part": "M2",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xff465381cc70e000a8968503f19fbe76417fd3c911c3e7efcecfa76583505763",
+      "gas": "3934925"
+    },
+    {
+      "part": "M2",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x4150650c5e6dddbc2308d6434c061b24ce5409ddd6ba5cbae5e9a5b042c9c5ac",
+      "gas": "3934925"
+    },
+    {
+      "part": "M2",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xaf3af15087a0779047299d37a4599975d1d24f2595ff17a93c44ae2080d04443",
+      "gas": "3934925"
+    },
+    {
+      "part": "M2",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x54d93f6b129194b49376af8f89c1d78ec723796a930c8ea37eb1bc3e4fb50604",
+      "gas": "3934973"
+    },
+    {
+      "part": "M2",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x4eab50fad122c69e294136b48f3cea0098861e2a3c6cb0087faeb7096c51cfd4",
+      "gas": "3934985"
+    },
+    {
+      "part": "M2",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xcea78f70742f44a8482039dcc9722f88523d55e4e1416c1f327a43da92d21f0a",
+      "gas": "3934997"
+    },
+    {
+      "part": "M2",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x6f8ac72237f7690345aaf1133a69ed9ffcb6dcd29690334d53524d84daaa4093",
+      "gas": "3934877"
+    },
+    {
+      "part": "M2",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x6a588efe161975124c4c660af3c391afdc9f60986cd9e5a46d8db318a8e60f15",
+      "gas": "3934889"
+    },
+    {
+      "part": "M2",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xbf65fea74573ce238936ea1193f6ba65d548bef5de59cb84b0a4dc1c2ab7f027",
+      "gas": "3934925"
+    },
+    {
+      "part": "M2",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xf14555ff2bbe78a8d7671eff0da5f7cc1780ab803ed052b7f5ab43e156462919",
+      "gas": "3935117"
+    },
+    {
+      "part": "M2",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x3095563e20d3e69ce2fa2f9e59ac8d3d804b98b23131fc7c7ccce95e35da9c99",
+      "gas": "3934913"
+    },
+    {
+      "part": "M2",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xe185565fe65c1a472c68300127a20a4b79c660e440d9550bdb8300053b9f2c34",
+      "gas": "3934961"
+    },
+    {
+      "part": "M2",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x929755e45f8400ec861a62ff43f25fe58e87ca95b8c46ec84ddab3b48db1f234",
+      "gas": "3935045"
+    },
+    {
+      "part": "M2",
+      "step": "append the fills, refunds and fee note: 3 leaves (tree_update proof)",
+      "tx": "0x1c36a7a43593f9dd22d4fcc8207e6478ead6048a88989f68a1e9a2a71da3e0ff",
+      "gas": "3901895"
+    },
+    {
+      "part": "M2",
+      "step": "buyer 5 withdraws its filled UETH (transact_v2 proof)",
+      "tx": "0x60c4ec26a880aba3ad724cb123766add259244d931a1fd86516da60cda2d208d",
+      "gas": "3790069"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 1/8: tUSDC (deposit_v2 proof)",
+      "tx": "0x0c3c09b535fbc2e43bef3bf46c567cd3c4651a904f8324e662daeb573b60e5bf",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 2/8: tUETH (deposit_v2 proof)",
+      "tx": "0x044fed01443b9e303ce6d791d146d4be260c35d104d3f7358ee6881e50e52477",
+      "gas": "3503963"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 3/8: tUSDC (deposit_v2 proof)",
+      "tx": "0x7d488f13303eab9082ab5b7402fc91a9802f9a88853c45e159cb7dbacdf5374b",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 4/8: tUETH (deposit_v2 proof)",
+      "tx": "0x3aceeca68a53ada7bb816f28b89b4c86e028b7d986e1c74876fd01739d56d081",
+      "gas": "3503951"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 5/8: tUSDC (deposit_v2 proof)",
+      "tx": "0xf752dd626a0fa62e3c778393a5a6eaac00a52c77879932240c48ba1cb28a9172",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 6/8: tUETH (deposit_v2 proof)",
+      "tx": "0xaaf9b62c6ecfb2f92a2cbb413c22ba8cfaebc571f762d2b2c38a61cd03603251",
+      "gas": "3503735"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 7/8: tUSDC (deposit_v2 proof)",
+      "tx": "0x9f9792d445a64cafed8565bad92ca4264baa2b85838b829e93e6fcca84dcd788",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 8/8: tUETH (deposit_v2 proof)",
+      "tx": "0xbe02c97ec9cc9290b5c0b79d19d9fcd3cd7772e0765842ebd2d1bf5aac2db9d9",
+      "gas": "3503783"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "append the deposits: 10 leaves (tree_update proof)",
+      "tx": "0x43a8f32d17bc18622ef24269528e8acdfbb68f2019c745799d07125eab72c746",
+      "gas": "3919697"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "schedule call 9",
+      "tx": "0x45be1a9e7c2b1c0aadcedb10d7367789a019eb22a8f326bb382dc1777fa8bcdc",
+      "gas": "147144"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 1/8: buy (order_validity_v2 proof)",
+      "tx": "0xef1c19752142d4953ede6dc23987a522293090b7d0437319eb77c4db9c9ac670",
+      "gas": "3904860"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 2/8: sell (order_validity_v2 proof)",
+      "tx": "0xdef3e46229f0c5c9b9d0cf1811fc044a98a3242bf808c40f54c074f276dfb426",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 3/8: buy (order_validity_v2 proof)",
+      "tx": "0x702bd5c1c56fee6569dc525f0b14edc09aab339b8ee7409b1c7fc2a9982a8a66",
+      "gas": "3887880"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 4/8: sell (order_validity_v2 proof)",
+      "tx": "0x8ce957c54fc39dd65a231283b796d4a6715e6f0ae9fae294988a1bc219be0d53",
+      "gas": "3887676"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 5/8: buy (order_validity_v2 proof)",
+      "tx": "0xb617a74a1f93913594ebcf2f5f5943a3c104f3ad3d0094b858ad61037ebf7f19",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 6/8: sell (order_validity_v2 proof)",
+      "tx": "0x44066e255bad0e48d076ec456b0a81413eb5eed5a333ea31e72a2a3cb9f480a4",
+      "gas": "3887808"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 7/8: buy (order_validity_v2 proof)",
+      "tx": "0x65cf53d229f9cf390d1ce698569108224c62aa2712b6748a040faeb30c335409",
+      "gas": "3887844"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 8/8: sell (order_validity_v2 proof)",
+      "tx": "0x046c99b8d94d566bbb853791d6285865d35f0c901f00ec9443609750500da6cb",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "refresh the mock UETH price ($250)",
+      "tx": "0x04730bc00661ab4a36571b6e20d0512a0e3797181f9901c6f502cd27b915890f",
+      "gas": "73248"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "pin call 9 at the reference price",
+      "tx": "0xe668125e4f1d8bf4127fc41a8af969ff24e20dee01b4436ee6d6ad0e7abe43bd",
+      "gas": "78224"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "settle call 9: 8 orders, 1 shards, one transaction (auction_clear_v2 proofs)",
+      "tx": "0xdad29dbfd4e491686ac14d2415b4bac8f5e46a019268f123ca69ba04061925d2",
+      "gas": "5374094"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xe0614c567a1f049599438d02f714127b3e782478776137ba31016a0a52123203",
+      "gas": "3934865"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "append the fills, refunds and fee note: 7 leaves (tree_update proof)",
+      "tx": "0x2e5cc98d8b3aa6e009fc3f99d92b9c2c3d6360f19bafae962c3efe1821035e8f",
+      "gas": "3911975"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "buyer 5 withdraws its filled UETH (transact_v2 proof)",
+      "tx": "0x6b010973305c6e84501b5caf56b3a1fa36e1c57106c4049d58437787cf75318b",
+      "gas": "3773161"
+    },
+    {
+      "part": "Claim links",
+      "step": "sender deposits 30 tUSDC (deposit_v2 proof)",
+      "tx": "0xbecce3e496e0c5c5c0e3ce636ac66050b9889ca6f4b5631a8158ff98bd8473fd",
+      "gas": "3503723"
+    },
+    {
+      "part": "Claim links",
+      "step": "append the deposit: 3 leaves (tree_update proof)",
+      "tx": "0x080857875aea2a76f0da834b90014f447527952239fd14bf7c389605e93c7c3f",
+      "gas": "3901907"
+    },
+    {
+      "part": "Claim links",
+      "step": "send 20 tUSDC as a link (transact_v2 proof: a private transfer to the link's key)",
+      "tx": "0x522b3c1d93bc31f9cb49b74b80f7f1222f68b30f51e8dabafe65fffc7fe1f4d4",
+      "gas": "3755787"
+    },
+    {
+      "part": "Claim links",
+      "step": "append the link note: 2 leaves (tree_update proof)",
+      "tx": "0xe8c743eeed01b988d8b244c8436a14dfea2a3b3f9dbd31a5ed93faad3e71dde8",
+      "gas": "3899405"
+    },
+    {
+      "part": "Claim links",
+      "step": "receiver claims the link into its private balance (transact_v2 proof, sent from another account)",
+      "tx": "0x36446e83939bb8fb3d210ce06c562bddbb803816480054efde9d047887cfebd7",
+      "gas": "3755679"
+    },
+    {
+      "part": "Claim links",
+      "step": "append the claimed note: 2 leaves (tree_update proof)",
+      "tx": "0xb9630a9e3a49161dc16538e9c5758652775594c7282fa538f2ec1c8318ad383e",
+      "gas": "3899465"
+    },
+    {
+      "part": "Claim links",
+      "step": "receiver withdraws the claimed 20 to its wallet (transact_v2 proof)",
+      "tx": "0x17518a145d19b0c2e9ef5c2ef87c376fed6ea763e4d53949ff0c7a75ae8134ef",
+      "gas": "3790117"
+    },
+    {
+      "part": "Claim links",
+      "step": "append the withdrawal's outputs: 2 leaves (tree_update proof)",
+      "tx": "0xd2426ef403b1f4fa8fdd57dd7cdbb4470de94568a9332652d6b5950b5744e18f",
+      "gas": "3899369"
+    },
+    {
+      "part": "Claim links",
+      "step": "send the other 10 as a second link",
+      "tx": "0xfe9f259f2cb937a18b4ba7aefc6e1db5af58c05bfc918467ae4d7cabaf49b7ef",
+      "gas": "3755751"
+    },
+    {
+      "part": "Claim links",
+      "step": "append the second link note: 2 leaves (tree_update proof)",
+      "tx": "0x80605e8382b9ecebeeba08d0f3ad5c65ba6716fed21c16a7507e4114a5872747",
+      "gas": "3899321"
+    },
+    {
+      "part": "Claim links",
+      "step": "sender takes the unclaimed link back to its wallet (the same key)",
+      "tx": "0x68652f53a86adff228192743442a945456b2b5c33bf0d62388e08b4571d7c1a5",
+      "gas": "3773125"
+    }
+  ]
+}

@@ -16,6 +16,7 @@ import { Route as DocsRouteImport } from './routes/docs'
 import { Route as ProtocolRouteImport } from './routes/protocol'
 import { Route as StatsRouteImport } from './routes/stats'
 import { Route as TechnologyRouteImport } from './routes/technology'
+import { Route as V2RouteImport } from './routes/v2'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as VisionRouteImport } from './routes/vision'
 import { Route as VoteRouteImport } from './routes/vote'
@@ -33,11 +34,14 @@ import { Route as LegalTermsRouteImport } from './routes/legal/terms'
 import { Route as ApiCronCalendarRouteImport } from './routes/api/cron/calendar'
 import { Route as ApiCronNavRouteImport } from './routes/api/cron/nav'
 import { Route as ApiCronTickRouteImport } from './routes/api/cron/tick'
+import { Route as ApiCronV2RouteImport } from './routes/api/cron/v2'
 import { Route as ApiPoolAssociationRouteImport } from './routes/api/pool_.association'
 import { Route as ApiPoolEventsRouteImport } from './routes/api/pool_.events'
 import { Route as ApiPoolLeavesRouteImport } from './routes/api/pool_.leaves'
 import { Route as ApiPoolPartialsRouteImport } from './routes/api/pool_.partials'
 import { Route as ApiPoolRelayRouteImport } from './routes/api/pool_.relay'
+import { Route as ApiV2AssociationRouteImport } from './routes/api/v2.association'
+import { Route as ApiV2LogsRouteImport } from './routes/api/v2.logs'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -72,6 +76,11 @@ const StatsRoute = StatsRouteImport.update({
 const TechnologyRoute = TechnologyRouteImport.update({
   id: '/technology',
   path: '/technology',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const V2Route = V2RouteImport.update({
+  id: '/v2',
+  path: '/v2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VerifyRoute = VerifyRouteImport.update({
@@ -159,6 +168,11 @@ const ApiCronTickRoute = ApiCronTickRouteImport.update({
   path: '/api/cron/tick',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronV2Route = ApiCronV2RouteImport.update({
+  id: '/api/cron/v2',
+  path: '/api/cron/v2',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPoolAssociationRoute = ApiPoolAssociationRouteImport.update({
   id: '/api/pool_/association',
   path: '/api/pool/association',
@@ -184,6 +198,16 @@ const ApiPoolRelayRoute = ApiPoolRelayRouteImport.update({
   path: '/api/pool/relay',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV2AssociationRoute = ApiV2AssociationRouteImport.update({
+  id: '/api/v2/association',
+  path: '/api/v2/association',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV2LogsRoute = ApiV2LogsRouteImport.update({
+  id: '/api/v2/logs',
+  path: '/api/v2/logs',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -193,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/protocol': typeof ProtocolRoute
   '/stats': typeof StatsRoute
   '/technology': typeof TechnologyRoute
+  '/v2': typeof V2Route
   '/verify': typeof VerifyRoute
   '/vision': typeof VisionRoute
   '/vote': typeof VoteRoute
@@ -210,11 +235,14 @@ export interface FileRoutesByFullPath {
   '/api/cron/calendar': typeof ApiCronCalendarRoute
   '/api/cron/nav': typeof ApiCronNavRoute
   '/api/cron/tick': typeof ApiCronTickRoute
+  '/api/cron/v2': typeof ApiCronV2Route
   '/api/pool/association': typeof ApiPoolAssociationRoute
   '/api/pool/events': typeof ApiPoolEventsRoute
   '/api/pool/leaves': typeof ApiPoolLeavesRoute
   '/api/pool/partials': typeof ApiPoolPartialsRoute
   '/api/pool/relay': typeof ApiPoolRelayRoute
+  '/api/v2/association': typeof ApiV2AssociationRoute
+  '/api/v2/logs': typeof ApiV2LogsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -224,6 +252,7 @@ export interface FileRoutesByTo {
   '/protocol': typeof ProtocolRoute
   '/stats': typeof StatsRoute
   '/technology': typeof TechnologyRoute
+  '/v2': typeof V2Route
   '/verify': typeof VerifyRoute
   '/vision': typeof VisionRoute
   '/vote': typeof VoteRoute
@@ -241,11 +270,14 @@ export interface FileRoutesByTo {
   '/api/cron/calendar': typeof ApiCronCalendarRoute
   '/api/cron/nav': typeof ApiCronNavRoute
   '/api/cron/tick': typeof ApiCronTickRoute
+  '/api/cron/v2': typeof ApiCronV2Route
   '/api/pool/association': typeof ApiPoolAssociationRoute
   '/api/pool/events': typeof ApiPoolEventsRoute
   '/api/pool/leaves': typeof ApiPoolLeavesRoute
   '/api/pool/partials': typeof ApiPoolPartialsRoute
   '/api/pool/relay': typeof ApiPoolRelayRoute
+  '/api/v2/association': typeof ApiV2AssociationRoute
+  '/api/v2/logs': typeof ApiV2LogsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -256,6 +288,7 @@ export interface FileRoutesById {
   '/protocol': typeof ProtocolRoute
   '/stats': typeof StatsRoute
   '/technology': typeof TechnologyRoute
+  '/v2': typeof V2Route
   '/verify': typeof VerifyRoute
   '/vision': typeof VisionRoute
   '/vote': typeof VoteRoute
@@ -273,11 +306,14 @@ export interface FileRoutesById {
   '/api/cron/calendar': typeof ApiCronCalendarRoute
   '/api/cron/nav': typeof ApiCronNavRoute
   '/api/cron/tick': typeof ApiCronTickRoute
+  '/api/cron/v2': typeof ApiCronV2Route
   '/api/pool_/association': typeof ApiPoolAssociationRoute
   '/api/pool_/events': typeof ApiPoolEventsRoute
   '/api/pool_/leaves': typeof ApiPoolLeavesRoute
   '/api/pool_/partials': typeof ApiPoolPartialsRoute
   '/api/pool_/relay': typeof ApiPoolRelayRoute
+  '/api/v2/association': typeof ApiV2AssociationRoute
+  '/api/v2/logs': typeof ApiV2LogsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -289,6 +325,7 @@ export interface FileRouteTypes {
     | '/protocol'
     | '/stats'
     | '/technology'
+    | '/v2'
     | '/verify'
     | '/vision'
     | '/vote'
@@ -306,11 +343,14 @@ export interface FileRouteTypes {
     | '/api/cron/calendar'
     | '/api/cron/nav'
     | '/api/cron/tick'
+    | '/api/cron/v2'
     | '/api/pool/association'
     | '/api/pool/events'
     | '/api/pool/leaves'
     | '/api/pool/partials'
     | '/api/pool/relay'
+    | '/api/v2/association'
+    | '/api/v2/logs'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -320,6 +360,7 @@ export interface FileRouteTypes {
     | '/protocol'
     | '/stats'
     | '/technology'
+    | '/v2'
     | '/verify'
     | '/vision'
     | '/vote'
@@ -337,11 +378,14 @@ export interface FileRouteTypes {
     | '/api/cron/calendar'
     | '/api/cron/nav'
     | '/api/cron/tick'
+    | '/api/cron/v2'
     | '/api/pool/association'
     | '/api/pool/events'
     | '/api/pool/leaves'
     | '/api/pool/partials'
     | '/api/pool/relay'
+    | '/api/v2/association'
+    | '/api/v2/logs'
   id:
     | '__root__'
     | '/'
@@ -351,6 +395,7 @@ export interface FileRouteTypes {
     | '/protocol'
     | '/stats'
     | '/technology'
+    | '/v2'
     | '/verify'
     | '/vision'
     | '/vote'
@@ -368,11 +413,14 @@ export interface FileRouteTypes {
     | '/api/cron/calendar'
     | '/api/cron/nav'
     | '/api/cron/tick'
+    | '/api/cron/v2'
     | '/api/pool_/association'
     | '/api/pool_/events'
     | '/api/pool_/leaves'
     | '/api/pool_/partials'
     | '/api/pool_/relay'
+    | '/api/v2/association'
+    | '/api/v2/logs'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -383,6 +431,7 @@ export interface RootRouteChildren {
   ProtocolRoute: typeof ProtocolRoute
   StatsRoute: typeof StatsRoute
   TechnologyRoute: typeof TechnologyRoute
+  V2Route: typeof V2Route
   VerifyRoute: typeof VerifyRoute
   VisionRoute: typeof VisionRoute
   VoteRoute: typeof VoteRoute
@@ -400,11 +449,14 @@ export interface RootRouteChildren {
   ApiCronCalendarRoute: typeof ApiCronCalendarRoute
   ApiCronNavRoute: typeof ApiCronNavRoute
   ApiCronTickRoute: typeof ApiCronTickRoute
+  ApiCronV2Route: typeof ApiCronV2Route
   ApiPoolAssociationRoute: typeof ApiPoolAssociationRoute
   ApiPoolEventsRoute: typeof ApiPoolEventsRoute
   ApiPoolLeavesRoute: typeof ApiPoolLeavesRoute
   ApiPoolPartialsRoute: typeof ApiPoolPartialsRoute
   ApiPoolRelayRoute: typeof ApiPoolRelayRoute
+  ApiV2AssociationRoute: typeof ApiV2AssociationRoute
+  ApiV2LogsRoute: typeof ApiV2LogsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -456,6 +508,13 @@ declare module '@tanstack/react-router' {
       path: '/technology'
       fullPath: '/technology'
       preLoaderRoute: typeof TechnologyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v2': {
+      id: '/v2'
+      path: '/v2'
+      fullPath: '/v2'
+      preLoaderRoute: typeof V2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verify': {
@@ -577,6 +636,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronTickRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/v2': {
+      id: '/api/cron/v2'
+      path: '/api/cron/v2'
+      fullPath: '/api/cron/v2'
+      preLoaderRoute: typeof ApiCronV2RouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/pool_/association': {
       id: '/api/pool_/association'
       path: '/api/pool/association'
@@ -612,6 +678,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPoolRelayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v2/association': {
+      id: '/api/v2/association'
+      path: '/api/v2/association'
+      fullPath: '/api/v2/association'
+      preLoaderRoute: typeof ApiV2AssociationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v2/logs': {
+      id: '/api/v2/logs'
+      path: '/api/v2/logs'
+      fullPath: '/api/v2/logs'
+      preLoaderRoute: typeof ApiV2LogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -623,6 +703,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProtocolRoute: ProtocolRoute,
   StatsRoute: StatsRoute,
   TechnologyRoute: TechnologyRoute,
+  V2Route: V2Route,
   VerifyRoute: VerifyRoute,
   VisionRoute: VisionRoute,
   VoteRoute: VoteRoute,
@@ -640,11 +721,14 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronCalendarRoute: ApiCronCalendarRoute,
   ApiCronNavRoute: ApiCronNavRoute,
   ApiCronTickRoute: ApiCronTickRoute,
+  ApiCronV2Route: ApiCronV2Route,
   ApiPoolAssociationRoute: ApiPoolAssociationRoute,
   ApiPoolEventsRoute: ApiPoolEventsRoute,
   ApiPoolLeavesRoute: ApiPoolLeavesRoute,
   ApiPoolPartialsRoute: ApiPoolPartialsRoute,
   ApiPoolRelayRoute: ApiPoolRelayRoute,
+  ApiV2AssociationRoute: ApiV2AssociationRoute,
+  ApiV2LogsRoute: ApiV2LogsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

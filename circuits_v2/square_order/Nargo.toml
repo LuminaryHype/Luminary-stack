@@ -1,0 +1,8 @@
+[package]
+name = "square_order"
+type = "bin"
+authors = ["Luminary"]
+
+[dependencies]
+luminary = { path = "../../circuits/lib" }
+luminary_v2 = { path = "../notes" }

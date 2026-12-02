@@ -1,0 +1,8 @@
+[package]
+name = "ticket_reclaim"
+type = "bin"
+authors = ["Luminary"]
+
+[dependencies]
+luminary = { path = "../../circuits/lib" }
+luminary_v2 = { path = "../notes" }

@@ -252,11 +252,21 @@ cd circuits && nargo test --workspace
 Every push runs the tests, circuits, end-to-end suite and coverage in CI, together with Slither, Semgrep and a gitleaks
 secret scan; every Action is pinned to a commit. The Halmos checks and mutation testing are run locally (results above).
 
-## V2 (in development)
+## V2
 
-V2 is a new shielded pool with typed notes, built next to the live V1 stack. **Nothing of V2 is deployed and it takes
-no funds**; V1 stays exactly as above. Its code is kept private while it is built and will be published here, with its
-tests and verifiers, before any deployment.
+V2 is a new shielded pool with typed notes, built next to the live V1 stack; V1 stays exactly as above. **Its code is
+public here**, with its tests and verifiers: contracts in `contracts/src/v2`, circuits in `circuits_v2`, the app's
+account and keeper in `src/shielded/v2`.
+
+**V2 spot on Elysium** (deployed, opening soon): sealed calls for UBTC, UETH, USOL and WHYPE against USDC, priced by
+the same mirrored Chainlink feeds as V1, screened by its own ScreeningGate exactly as V1, very low caps (about $100 an
+order, $500 a call). The app is at [useluminaries.com/v2](https://useluminaries.com/v2).
+
+| V2 contract (Elysium, 99901) | Address |
+| --- | --- |
+| PoolV2 | [`0x8B474488993310fF56dB55690Df6Ec8E636C57B5`](https://elysium.kinetiq.xyz/address/0x8B474488993310fF56dB55690Df6Ec8E636C57B5) |
+| MarketRegistry | [`0xe9722C1319F45a70032114d5601904860eA05572`](https://elysium.kinetiq.xyz/address/0xe9722C1319F45a70032114d5601904860eA05572) |
+| ScreeningGate (V2) | [`0x795befE4963421F419956682b08D2479ed49EeF8`](https://elysium.kinetiq.xyz/address/0x795befE4963421F419956682b08D2479ed49EeF8) |
 
 | Milestone | Status |
 | --- | --- |
@@ -272,8 +282,9 @@ tests and verifiers, before any deployment.
 | V2 SDK: one shielded account over every note kind, each product's sealed order built exactly as its circuit checks it; the V2 app as a local preview | Built and tested |
 | V2 checks in the browser: Proof Theater (an order proven step by step, what the proof says and hides, now on up to 16 threads: 3–4× faster than one), Verify it yourself for every V2 desk (each shard's inputs rebuilt from the settlement and its proof re-verified), Fairness watch (which orders a call left out; only spot calls on `PoolV2` can, the other desks prove every slot), Proof of funds for RFQ (prove you hold at least an amount without showing your balance or notes, bound to one counterparty), statements for an accountant (what you received from fills in a period, proven without listing a trade), call replay (a settled call step by step, from sealed orders to the clearing price and every fill, checked against its real settlement proofs, and any call replayed straight from the chain in its public view); and readers that do these checks on a live V2 pool, from its events and settle transactions; a liquidation and funding view (where leveraged tickets would be liquidated and how many sit there, never their sizes, and what funding each side paid); recurring orders (an order set once for the next calls, every one sealed and proven up front, placed by a keeper that cannot change or redirect them); shareable trade receipts (prove one trade as a card to post, revealing nothing else, checkable by anyone against the chain); claim links (send USDC privately as a link anyone can claim, even without an account, once); a liquidation guard (how close each of your leveraged positions is to liquidation, worked out on your device, with alerts) | Built and tested on real V2 proofs, in the local preview |
 | The V2 app's core: an account read only from the chain (keys from one wallet signature; deposit, private transfer to a shielded address, withdraw), sealed spot orders placed and cancelled from it, and a keeper that runs calls on its own (schedule, pin at the call time, open the sealed orders, clear, prove, settle in one transaction, seal each fill back to its owner) | Built and tested on a local V2 chain with real proofs; the app page drives it in the browser |
-| A tiny private mainnet run (very low caps, not linked from the site) to confirm HyperCore behaviour | Deployed on HyperEVM mainnet, every post-deploy check passes; HyperCore units confirmed live (margin and HyperEVM transfers), one USDC bridging bug found and fixed for the next deploy; real orders next |
-| V2 mainnet launch (capped) | Planned |
+| HyperCore checks on HyperEVM mainnet (a tiny test deployment) | Units confirmed live (margin and HyperEVM transfers), one USDC bridging bug found and fixed; HyperEVM's 2M-gas normal blocks cannot take a user's V2 proof (~3.9M gas), so V2 spot moved to Elysium |
+| V2 spot on Elysium: pool, verifiers, screening gate, four markets, server index and association set, keeper, the app page | Deployed; opening soon |
+| Leveraged and HyperCore products (tickets, perps, Square, outcomes) | Next |
 
 Every V2 milestone ships with Noir circuit tests and Foundry tests; the commits of this repository name each step.
 

@@ -1,0 +1,8 @@
+[package]
+name = "luminary_v2"
+type = "lib"
+authors = ["Luminary"]
+
+[dependencies]
+luminary = { path = "../../circuits/lib" }
+poseidon = { tag = "v0.3.0", git = "https://github.com/noir-lang/poseidon" }

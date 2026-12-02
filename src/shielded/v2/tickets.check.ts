@@ -1,0 +1,43 @@
+// bun src/shielded/v2/tickets.check.ts [--print]: the TypeScript ticket math equals circuits_v2/notes/src/tickets.nr.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { hex, ready } from "../protocol";
+import { liqBucket, liqLevel, ticketAux, ticketValue, withinLeverage } from "./tickets";
+
+await ready();
+const E = 60_000_000_000n;
+const Q = 500_000n;
+const M = 3_000_000_000n;
+const STEP = 300_000_000n;
+
+const src = readFileSync(new URL("../../../circuits_v2/notes/src/tickets.nr", import.meta.url), "utf8");
+const fixture = (name: string) => src.match(new RegExp(`${name}: Field = (0x[0-9a-f]+|0);`))![1]!;
+const aux = ticketAux(true, Q, E, [7n, 9n], 180n, 2n);
+if (process.argv.includes("--print")) console.log("aux", hex(aux));
+assert.equal(hex(aux), fixture("AUX_FIXTURE"), "update AUX_FIXTURE with the --print value");
+
+// the same cases as the Noir tests
+assert.equal(ticketValue(true, Q, E, M, [0n, 0n], 62_000_000_000n, [0n, 0n]), M + 1_000_000_000n);
+assert.equal(ticketValue(true, Q, E, M, [0n, 0n], 40_000_000_000n, [0n, 0n]), 0n);
+assert.equal(ticketValue(false, Q, E, M, [0n, 0n], 58_000_000_000n, [0n, 0n]), M + 1_000_000_000n);
+assert.equal(ticketValue(true, Q, E, M, [100n, 200n], E, [10_000_100n, 4_000_200n]), M - 3_000_000n);
+assert.equal(ticketValue(true, 3n, E, 100n, [0n, 0n], E - 1_000_001n, [0n, 0n]), 96n);
+assert.equal(liqBucket(true, Q, E, M, STEP), 180n);
+assert.equal(liqBucket(true, Q, E, M - 50_000_000n, STEP), 181n);
+assert.equal(liqBucket(false, Q, E, M, STEP), 220n);
+assert.equal(liqBucket(true, Q, E, 30_000_000_000n, STEP), 0n);
+assert.ok(withinLeverage(Q, E, M, 100n) && !withinLeverage(Q, E, M - 1n, 100n));
+assert.equal(liqLevel(true, Q, E, M, 100n), 54_545_454_546n); // perps: 1% maintenance, as the Noir test
+assert.equal(liqBucket(true, Q, E, M, STEP, 100n), 182n);
+assert.equal(liqLevel(false, Q, E, M, 100n), 65_346_534_653n);
+assert.equal(liqBucket(false, Q, E, M, STEP, 100n), 217n);
+
+// at its bucket edge a ticket has at most one grid step of value left, and one step inside it is still alive
+for (const [long, margin] of [[true, M], [false, M], [true, 2_222_222_222n], [false, 1_111_111_111n]] as const) {
+  const b = liqBucket(long, Q, E, margin, STEP);
+  const edge = b * STEP;
+  const inside = long ? edge + STEP : edge - STEP;
+  assert.ok(ticketValue(long, Q, E, margin, [0n, 0n], edge, [0n, 0n]) <= Q * STEP / 1_000_000n, "at most one step of value left at the edge");
+  assert.ok(ticketValue(long, Q, E, margin, [0n, 0n], inside, [0n, 0n]) > 0n, "alive one step inside");
+}
+console.log("tickets.check (v2): ok");

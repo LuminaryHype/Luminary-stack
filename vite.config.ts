@@ -24,6 +24,7 @@ export default defineConfig({
     routeRules: {
       "/dashboard": { headers: ISOLATED },
       "/dashboard/**": { headers: ISOLATED },
+      "/v2": { headers: ISOLATED },
       "/assets/**": { headers: { ...ISOLATED, "cache-control": "public, max-age=31536000, immutable" } },
     },
   } as { preset?: string },

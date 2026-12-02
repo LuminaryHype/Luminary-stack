@@ -1,0 +1,2804 @@
+{
+  "chainId": 31337,
+  "deployment": {
+    "CoreDesk": "0xD8a5a9b31c3C0232E196d518E89Fd8bF83AcAd43",
+    "FundingRebate": "0x6F6f570F45833E249e27022648a26F4076F48f78",
+    "LaneDeskE": "0x0355B7B8cb128fA5692729Ab3AAa199C1753f726",
+    "LaneDeskH": "0x202CCe504e04bEd6fC0521238dDf04Bc9E8E15aB",
+    "ListingGov": "0xB0f05d25e41FbC2b52013099ED9616f1206Ae21B",
+    "LumiStaking": "0x2a810409872AfC346F9B5b26571Fd6eC42EA4849",
+    "MarketRegistry": "0x99bbA657f2BbC93c02D617f8bA121cB8Fc104Acf",
+    "OperatorBonds": "0x99dBE4AEa58E518C50a1c04aE9b48C9F6354612f",
+    "OutcomeDesk": "0x457cCf29090fe5A24c19c1bc95F492168C0EaFdb",
+    "PoolV2E": "0x5081a39b8A5f0E35a8D959395a630b68B74Dd30f",
+    "PoolV2H": "0x5f3f1dBD7B74C6B46e8c44f98792A1dAf8d69154",
+    "PositionDesk": "0x49fd2BE640DB2910c2fAb69bB8531Ab6E76127ff",
+    "RefReader": "0x2E2Ed0Cfd3AD2f1d34481277b3204d807Ca2F8c2",
+    "Reserve": "0x8198f5d8F8CfFE8f9C413d98a0A55aEB8ab9FbB7",
+    "SpotDeskH": "0x276C216D241856199A83bf27b2286659e5b877D3",
+    "SpotLeg": "0x07882Ae1ecB7429a84f1D53048d35c4bB2056877",
+    "SquareDesk": "0xCace1b78160AE76398F486c8a18044da0d66d86D",
+    "SquareVault": "0xe8D2A1E88c91DCd5433208d4152Cc4F399a7e91d",
+    "TicketBook": "0xfbC22278A96299D91d41C453234d97b4F5Eb9B2d",
+    "TicketDesk": "0x367761085BF3C12e5DA2Df99AC6E1a824612b8fb",
+    "TierPerks": "0x40918Ba7f132E0aCba2CE4de4c4baF9BD2D7D849",
+    "chainId": 31337,
+    "deployBlock": 0,
+    "lumi": "0x4826533B4897376654Bb4d4AD88B7faFD0C98528",
+    "usdc": "0x70e0bA845a1A0F2DA3359C97E0285013525FFC49"
+  },
+  "steps": [
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 1/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xff7f1001b62edb75b0b7c375b207f8ab0f3b0433885fe7e5456c5df86c1f14d9",
+      "gas": "3555023"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 2/192: tUETH (deposit_v2 proof)",
+      "tx": "0x86de81ba64dc0827a859d3e865c9ae92bd8e559e1d9778be98a1e079af61ab57",
+      "gas": "3520979"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 3/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x03933a235b83473c10abfa1d8c45f8184775b7644cde2595bcf5e0e1f964dcb9",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 4/192: tUETH (deposit_v2 proof)",
+      "tx": "0x0885cab680ab7ad9f3ab81dbd534ab724a4ae707727580a7e34423cd3f509be1",
+      "gas": "3503735"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 5/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xfd0209da3e54ade20e1c026faea192044493697c1b2bb05a23dd5b002ebd6653",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 6/192: tUETH (deposit_v2 proof)",
+      "tx": "0x7d1d1f2d1a098dc531a810b2e9c535320a1f490e1095d1fff58baf8b14eccfea",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 7/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xda6d9b41ddabd952ccfe857b5f796dd1c9b727e5aea2a35ae147bde5d562d561",
+      "gas": "3503687"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 8/192: tUETH (deposit_v2 proof)",
+      "tx": "0xe3b5b137c21dddf3a1fb0583b4e1effba7968176cfcea4061cb2ba49ad360537",
+      "gas": "3504023"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 9/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xba5d6503a9d806b8b9f4f6b1d927dd97644fabd2629e03d531b6dcd3109084cb",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 10/192: tUETH (deposit_v2 proof)",
+      "tx": "0x080165f1efe11a5b938e81b6b458194eb628b86e87636d29654e2f5af80ea591",
+      "gas": "3504023"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 11/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x0357b19997261153d160713a8f46175b7069de1e8c7b32f06a6c45df1f7ee515",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 12/192: tUETH (deposit_v2 proof)",
+      "tx": "0x5e55668b27358d8168e7cabad8413e62744e0ae5ade1ff618fa866c0a3cc7047",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 13/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x9db9b27aa24f9ad16fd91cb353baac4f0e8d81fcba2d1e2569297538316e5105",
+      "gas": "3503771"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 14/192: tUETH (deposit_v2 proof)",
+      "tx": "0xe2e1f8a36af612f4e979d96b1c63c4e004684003171a5ad036fe5c8c51d08a65",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 15/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x875b25bab83b255508566684e8cb2a72ab31d9dd3e75fb3f81d8a6d8d5120451",
+      "gas": "3503915"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 16/192: tUETH (deposit_v2 proof)",
+      "tx": "0xb67e5491147993a85e57ef44034d6de2c2e49a89adce18574923e79582cbf647",
+      "gas": "3503951"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 17/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x24f0acd68e405738eca4834c04c01040f2badd4fc03de58c138d081ab35fff8f",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 18/192: tUETH (deposit_v2 proof)",
+      "tx": "0x7805fb5b59d44be383cc5d6a9d854d34e0efecfb69907d1bc1ff7ba7b2f60df1",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 19/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xc4ae5649e5e70b39670e23b53445503c478d46e7e1e5ad10dae0c699c78f1745",
+      "gas": "3503735"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 20/192: tUETH (deposit_v2 proof)",
+      "tx": "0xbf4891c1f49fea43865ebb685f61f80c3c6d4bdbfd9061527b38d026a37cee84",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 21/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x9e56aea125785ddecdd8a179d1326ca0292afe4da6398c65684fb8da98d28a0c",
+      "gas": "3503795"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 22/192: tUETH (deposit_v2 proof)",
+      "tx": "0x325db6b7d3fbe3867910a21a8c1e7d00d1c007c181d6f4d251436885309b7cbd",
+      "gas": "3503903"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 23/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x643da9d6e6d84bcf669747693a8950fbeed3e1bcc5e64f5759ea5c051bfb54bd",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 24/192: tUETH (deposit_v2 proof)",
+      "tx": "0x46ad26f55dc5342b1f8eeb9feb27ce98fd92017906d54b4e486692b59f1c97f3",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 25/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x7efe31664e03d79082c3d5e46b06b11896c8daeb5fbf96f7b1f398697dee1391",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 26/192: tUETH (deposit_v2 proof)",
+      "tx": "0xd158a7b43d327a3c11245607cb404b840cc2e6f44307076305e118288be63b02",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 27/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xd57337fcd9201bcaba1ba2b417e282a2ae2c29a66e28f29b08ae08bf5250c7f9",
+      "gas": "3503903"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 28/192: tUETH (deposit_v2 proof)",
+      "tx": "0xd88ae5309a7d71e9a7512620331eb073082510922a36bc0486e95346d3c7989e",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 29/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x094072d76488d370b5045bf25074ca34d0557cb783e7cdb929c3e074e7813841",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 30/192: tUETH (deposit_v2 proof)",
+      "tx": "0x68a12c1c9fe70588dd3225f070c292dd3af52adf3dba95aec98705f0778a4bbb",
+      "gas": "3503915"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 31/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x814ab1239a760f21150aa96040401b4b7439d276b4c78876b85dab2e5421fa07",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 32/192: tUETH (deposit_v2 proof)",
+      "tx": "0xaaec244212fcd3f255d7c438ac9e6faeabeec6518684e56e8aa3ad6aa685960b",
+      "gas": "3503783"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 33/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x5a12f5412cc556991db9bd09330b3c4e4bc10361ff07f3451cbca7d5c671c5b2",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 34/192: tUETH (deposit_v2 proof)",
+      "tx": "0x0c7631d31145d016600e13642a26a7bf2c181b44e8c9ffd44b527dca0891419f",
+      "gas": "3503963"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 35/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x683f905abf0bc2cd80c51eefe012eb8126d49dd5dd5485e19ec5162670583f35",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 36/192: tUETH (deposit_v2 proof)",
+      "tx": "0x9d88b491c3e09a239b1ced29a8c4b2eba802a20c22d6dfa4d0301998d164c442",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 37/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x9bb26b34c2f37c550f12c8eaf269142710cd5ae244e0c09edb763f3bd9d2c910",
+      "gas": "3503927"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 38/192: tUETH (deposit_v2 proof)",
+      "tx": "0xc024077460280cbb0697f56b536275640a6d0e59944dcddf5476316fc1878639",
+      "gas": "3503987"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 39/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xce0ea26a9c5ccc109a46cf33d1a805fe21e87c1748f77b0c0c48caab2ad20bd4",
+      "gas": "3503711"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 40/192: tUETH (deposit_v2 proof)",
+      "tx": "0x8f990d5fb80c78f4c8b04d9d18c007c69f13f3d71fc03db09e06158deeda0d47",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 41/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xcf353f4f7680fbe3d400b6e001964a4c9a8fa43b6c7338cf82e4168515c0da9a",
+      "gas": "3503915"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 42/192: tUETH (deposit_v2 proof)",
+      "tx": "0xfeb95d3c8227c11e5b83e7f12fd0c69d9c1541a6778c3aebfba4f16dce3f34f8",
+      "gas": "3503975"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 43/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x3f8c235acb0f6e56af6b55adde9fad53f117cf834f33cf713b163b1a75d8e835",
+      "gas": "3503939"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 44/192: tUETH (deposit_v2 proof)",
+      "tx": "0xd98020db807048d4c877dcc12482c65304c131093457e692f75669ca2d79e35f",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 45/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x68964dc05a2c707d2369871b71afe55da7d44ec4897759c90ff911f99a32e63f",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 46/192: tUETH (deposit_v2 proof)",
+      "tx": "0xc91c265702c2e5ac321f83b25adf53a258fde6def89990111bbd7c3ca9698676",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 47/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xa5b05d3e839eb6671f288d0fbeae974bfb39434ff95188df8152b76c841c1b0e",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 48/192: tUETH (deposit_v2 proof)",
+      "tx": "0xb9b6db6636cdbf83cb0762ab58a057705e68f2670cfe43a8c41798a69e3dd165",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 49/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xdd2f94b21f3725b9f622dac52262c214cdac924e93c6a8cb391e80194aed6c23",
+      "gas": "3503939"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 50/192: tUETH (deposit_v2 proof)",
+      "tx": "0x63afedfe0517832f01f96b3c698d2677661d489b63bacba7e0a5e55c73d7f121",
+      "gas": "3503963"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 51/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x1996b25e8de0d225dc1bdb7bc5c620aa567ace6e1af6f534092ceee6f4eeba58",
+      "gas": "3503783"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 52/192: tUETH (deposit_v2 proof)",
+      "tx": "0x46252838b934ce4a3278011a41591fbfcc4621f31141e7b63591bfb5e0e4ac88",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 53/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x4bb169a07530102ac87c57933a2181b572ed708e72af4466feffdd9cc35348fd",
+      "gas": "3503675"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 54/192: tUETH (deposit_v2 proof)",
+      "tx": "0xf1cac5d7db7a81f29d844073041aaef32900b7061a8c0bb29caf2676009e1d61",
+      "gas": "3503927"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 55/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x58a9a8ed375505ba2fe08ae09e9908b9c83ed7f9ffb8e8ae2bfbc3478a630565",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 56/192: tUETH (deposit_v2 proof)",
+      "tx": "0x3daf114442d5084afec216c5ad0b1160032c47a07c13722221920e9096598d6d",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 57/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x89e8ddd545e1cb4177991156530d5e6ae28cef165dc421526d0056feef7fb68d",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 58/192: tUETH (deposit_v2 proof)",
+      "tx": "0x5db3b77c4f7f3d975b2e8f5364dbe940d7431d7db8c09d4da1c52c452591f443",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 59/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x9d4b7234e355db4fbf9f625163dae7af45d0c1377233841d1887c7596a065bf9",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 60/192: tUETH (deposit_v2 proof)",
+      "tx": "0x65ef3cf5c0d52146b6a32e3c83f0384c58e1d72a302030b792ad921081c44bbf",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 61/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xd02458c0be41a99029abff55a35c24323851cf6af49099d6b89b40a57b7e370c",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 62/192: tUETH (deposit_v2 proof)",
+      "tx": "0x8cb72bf6b9dcce90408983a66fad31d579ab700b54b9c469a4b3e122e5b759cf",
+      "gas": "3503951"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 63/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xa21ce79047bd282c6a78e878318f13dfc275d09dcceb5561a8ddc33515994eb5",
+      "gas": "3503735"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 64/192: tUETH (deposit_v2 proof)",
+      "tx": "0xd82c0c5c6ad767ecbf8f6e70e3b629d2f616a4c6fa3196a78ecc57cb9afe8855",
+      "gas": "3504011"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 65/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x47ee2f1ac064c5ff57bad35419cfd97687c33629f90374389b22168196287a30",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 66/192: tUETH (deposit_v2 proof)",
+      "tx": "0xda98d57e8b32e1b0fa4ad2a9c8ee58eb54a0b81fca169be6b6b66254c5e0b879",
+      "gas": "3504023"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 67/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xfea4190f93f4c7ae418da09e3db612536a31a5f501dbbec4041f1d8709e5e63f",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 68/192: tUETH (deposit_v2 proof)",
+      "tx": "0x23e2c3418c384067fed92c30d699f27a372fa5135b5e0d0ad1eb9aa45f089d75",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 69/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xdc26fd52333d8cf92b63acd14fb70478388f3fca1b2924b80768a58116985880",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 70/192: tUETH (deposit_v2 proof)",
+      "tx": "0x9a190ff3d902b7b946e93a4ec06820eda11b7df054aecda3677124325fb7c928",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 71/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x980a7759f2a1b05e0b6a6d98d3ef4008228b0925b46a167ceace4ba057c342c9",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 72/192: tUETH (deposit_v2 proof)",
+      "tx": "0x8b9d57b81024ab70f257facfcc4f18548559007e9916b4a74988010abc440bc6",
+      "gas": "3504011"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 73/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xc93ceb4a7d391f5326a4bc1f77b3596f1aa638a96fb49a81b04fffbaa9f4133b",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 74/192: tUETH (deposit_v2 proof)",
+      "tx": "0x52c0656f02616b0c02099dd1252b68a42dffdaf5f2fd9bde0c0deb1d39187cb1",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 75/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x896c9fb14de4ee1a6d446b5141bef830adcf066da7055fea2de3b992e570c868",
+      "gas": "3503903"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 76/192: tUETH (deposit_v2 proof)",
+      "tx": "0x64cfe4f060fd8f083b02adf96db80d43d17070b582830b16a68174f9a33dfdcf",
+      "gas": "3503747"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 77/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xb01809bf2442a7b327d6489478c21eb28b0c2bcdb123ba772a2c7b054e97fb6d",
+      "gas": "3503903"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 78/192: tUETH (deposit_v2 proof)",
+      "tx": "0x22d4920a97580c38f6eb849877493e449b1d0b87332f0fd576fea51b39d87bcc",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 79/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x18fb310a28ae794a2c880c23c22fcd8549a29f05edeef9f2a86868b7d6c80409",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 80/192: tUETH (deposit_v2 proof)",
+      "tx": "0xc30075ba169d8c52fe8269712f3b87ae874e418b9d6bee381210cf0edb846acc",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 81/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x850cca9a7904e0ea8c12be17e28cdb37a02c243dd297e62f9428596fb395bd26",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 82/192: tUETH (deposit_v2 proof)",
+      "tx": "0x2bbf057749ba4839baa3b2fd3ab1595b5be6433dd68bfdb4ca9531f7cb8b71d0",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 83/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xafb24fea47d2ac9f39fe8b7fb1c978f42abe879e9d638eae25bf86b2bf88f4b9",
+      "gas": "3503783"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 84/192: tUETH (deposit_v2 proof)",
+      "tx": "0xcda9e9966a54ac72e0bc1cc0185383e40a8fc3c35906d06506f6e2d6cee951d1",
+      "gas": "3503939"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 85/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x39cb1deadaaa57c98455d3c775bc69fd0a3ca10d33f401879dd9a177109aad18",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 86/192: tUETH (deposit_v2 proof)",
+      "tx": "0xb3d8c80e52e2dc07a806fe2e20544b9cf4d236b210693dac2cc62fc8c3400412",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 87/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x4aea78125a6212ff1c29604bf675af6eb4efc07f12a32f63f751faa70b292405",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 88/192: tUETH (deposit_v2 proof)",
+      "tx": "0x4e232ddb47f41214a3fd18b1bfac452b8342c79945b2eba1a96602f1fe9a7f7b",
+      "gas": "3503939"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 89/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x69a700fb27dc47380d382c76deb5c444a93cf36b278047638317b4ad25cbc766",
+      "gas": "3503795"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 90/192: tUETH (deposit_v2 proof)",
+      "tx": "0x8f4b24770e52e321c945ea48daefef00d623a1a8227e8df033b1c36270c3a703",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 91/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x7ec4deb9af7ef67957e58017d6311c4b8ad9701a1f5769777fa6fb31bd61f7c3",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 92/192: tUETH (deposit_v2 proof)",
+      "tx": "0xc100f87fd2c767af3e2ae273d99a6d00b85c3d2f6c1fa232e9c2edf0181106c1",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 93/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x49859c3e228fcc6181b4329717b2dafea3de8e996b348fd8cad6c1460eb19f73",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 94/192: tUETH (deposit_v2 proof)",
+      "tx": "0x3959a1b3b50d41fcb755baf58eb8921d8603df94e5e669226d6e8da01a2fd5a7",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 95/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x516c86a3b166e413e186d666362166d8e68cc5099a813240790c423b3cbe2c0c",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 96/192: tUETH (deposit_v2 proof)",
+      "tx": "0x52d44e260936460760aad1d3161aa22101ca62075725174a375dcf5879e823e6",
+      "gas": "3503927"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 97/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xbaec97133eabfd4899eb5002ee2d5057df2373473a02dcf294150c01fba891e3",
+      "gas": "3503903"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 98/192: tUETH (deposit_v2 proof)",
+      "tx": "0xe72f6864f72e89adc6e00afe5edc7fd02eb1673b839a6ed21e21905e0262d440",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 99/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xae497afc57dae069b5e866f29da2d7b1f06632ea8d77ba55dcc46c11d214fabf",
+      "gas": "3503795"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 100/192: tUETH (deposit_v2 proof)",
+      "tx": "0x4353d8f22649566bee206fb6f2add8d692969ae19cf435b544ecc31e0a58db69",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 101/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xcafef5d31261e211dd2aa3a48d186d09a86e014911ec41fe29f57ecc06bad67d",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 102/192: tUETH (deposit_v2 proof)",
+      "tx": "0xc59b4d74743ecbd38ab1de59a429674284219f226916977aaa8bc2f39aa7d573",
+      "gas": "3503903"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 103/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x7545306354067e51f66d8c3fe000f4425ad451bcc9d58eb8515190126850e42e",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 104/192: tUETH (deposit_v2 proof)",
+      "tx": "0x0c7c7e2c50517b7210b21f1ffd879506513151d626f37acc1ad2e14ed36afa46",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 105/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xb31135f027f58d5706eef1c89475e678d5f2f561b21e522e51ff255361813fbf",
+      "gas": "3503915"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 106/192: tUETH (deposit_v2 proof)",
+      "tx": "0x03a4bac8f9ef0caab76fe9a037e4d40f19fc632928dd875dff80dde19af35879",
+      "gas": "3503795"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 107/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xd819c566d1e9ba3cdde7af17282d87c42f0214269c4d42a32402b86f366756d4",
+      "gas": "3503771"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 108/192: tUETH (deposit_v2 proof)",
+      "tx": "0x2444a603d1a72b074bf7edcf7df7f1c1494941319632c683110ccb68336d69eb",
+      "gas": "3504023"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 109/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x2a5c8efd48e455c652cd5b4231415619e3df4de4bcc1c4157f3085fd5013ae98",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 110/192: tUETH (deposit_v2 proof)",
+      "tx": "0x548e7b0c09a5d48baafe20db86edc70097880d7cb9e4dc94ec2c405a1920e1b2",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 111/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x937645d673f63f03cb6f53d41a881bcae086cbc68326d8bcb3e98b648f4b9c48",
+      "gas": "3503759"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 112/192: tUETH (deposit_v2 proof)",
+      "tx": "0xba17c7767572276e68b70fd18bdc81612ef81ed3c9e3f5e6316b551a3009ef47",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 113/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x7db7733121bb8bc99be22512db1f23518bd1718f2ae43122235f8b0b7e3591b2",
+      "gas": "3503663"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 114/192: tUETH (deposit_v2 proof)",
+      "tx": "0x6a47a2deed01dd016bcf420ce9ab6990e1f4f3879b5327539e08b25caf4afd1b",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 115/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x433ecb7b2d423fc0317028681ba1215808a99c2a494dfd7cd51366bf9f05333f",
+      "gas": "3503783"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 116/192: tUETH (deposit_v2 proof)",
+      "tx": "0x7b8dd18fd1e4510949ea6de27ece5bb7d5781908865c4a9ede31acc742cf1c6f",
+      "gas": "3503915"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 117/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xfe639887d41986c3d9d1e67bdc9f34be94ebae779a63b041d65e52d8aeae3712",
+      "gas": "3503939"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 118/192: tUETH (deposit_v2 proof)",
+      "tx": "0x1c901a7cbe7706e82d6bd25180d811171c0f53fbd062bfbbe16483284c5836b8",
+      "gas": "3503795"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 119/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x73fd33dec1b39f25da6167105dba136eb690b2366dbef7a66dc4827b267fb3d3",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 120/192: tUETH (deposit_v2 proof)",
+      "tx": "0xd61b245c1223a774014f8fa213128ccef073468ed4e9c265a7a3ac137979dbd6",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 121/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x203b52c1902bf87fd5bd005fb538575d275c7e4fee8953e42ba9be271be045ad",
+      "gas": "3503903"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 122/192: tUETH (deposit_v2 proof)",
+      "tx": "0x7a55a6536a13040e4d9a342b4b360ca0efeef26388f7c670601696bc770f78eb",
+      "gas": "3503759"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 123/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xaa8c3f25f184855cb34058f30c79ab2240106d3b2b35cd5b3111f93d710db1ea",
+      "gas": "3503759"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 124/192: tUETH (deposit_v2 proof)",
+      "tx": "0xf7e3386321f1ad0a71fd599722f4242cd13e2dc8ef2f92d2c0e7e5aeeedeb0fa",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 125/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xbe8fd4bae7c71baafc7f55b507c22c8e8fcab8738bf998e2a26ede941edcb391",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 126/192: tUETH (deposit_v2 proof)",
+      "tx": "0x1791c0ab6b9bfbcf4517db7a921b0f4cd5d1359c8d88d7e67c827b40a88ae5dc",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 127/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xff33452ab63e9546b246ed3de44689baa6d8db25f8ede8253e6e1f367a23f952",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 128/192: tUETH (deposit_v2 proof)",
+      "tx": "0xf6f09f8bec0436a135493d67f18a098707c487bc7f84b57dbf229cefce325564",
+      "gas": "3503771"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 129/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x373780c1dd94a32aa36b7f79bbdab6f48f2e2d548c01782983e2002a6275cdf3",
+      "gas": "3503783"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 130/192: tUETH (deposit_v2 proof)",
+      "tx": "0x188c8b44fadf1732fc1d71a8469ada21f53cfce6229b29ac177d8863470fbd3e",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 131/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x872f036200d1b83bbc52b7612fe62083deb31bc827aa19eeeccaf2320b245490",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 132/192: tUETH (deposit_v2 proof)",
+      "tx": "0x97932d4ff42cc3e11f1b5a434d12e46d80715a79b1e1f484db3a6985a7cd747e",
+      "gas": "3503903"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 133/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x4c6567edb586d8dfe1a76ec83ddafeda6c79559aa7a9a55d3bb6deec8975d251",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 134/192: tUETH (deposit_v2 proof)",
+      "tx": "0x32983bab6fc2dc232265873588cf0d9eb87190b915eee32d69faf029c9a8f636",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 135/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x9067861c9ee7b3a65126df27de49b79cce241a7bd3a5442e9d7d8f995b133f80",
+      "gas": "3503795"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 136/192: tUETH (deposit_v2 proof)",
+      "tx": "0xac2c2d76ced6e79cc8164fc6a8246e0e07b2fb595fea1cf0a78a5237bf63afe5",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 137/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x06b5e90e5a563476e19366f119bf4293bf0bdd48603e5211d7c0ab84816b8f65",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 138/192: tUETH (deposit_v2 proof)",
+      "tx": "0xcb276b9cd06068e8858f642d7077e53059772f2dee03dc9ac4ef05b8d013dddd",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 139/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x7189a9afded887b7070e50f099639d13eb47221dfa55bc575c3eb642a9ac04fc",
+      "gas": "3503687"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 140/192: tUETH (deposit_v2 proof)",
+      "tx": "0xf4598b187b5b36ad1d4171cdd68df88bca0b23aea57685784a44a432ee006288",
+      "gas": "3503951"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 141/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x0c4ab42140905908d48b7fc80cf7151fd76e0e05ddaf20174098ab92d9271fb9",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 142/192: tUETH (deposit_v2 proof)",
+      "tx": "0xf9d29733f6836d6326a58a096241935f44540e2d0040c49664637e5d1c976889",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 143/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xf20039eaa218dbb5b6926841f57b9563e5fc27377dfd2a98a41e2ddcc7d6ed80",
+      "gas": "3503915"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 144/192: tUETH (deposit_v2 proof)",
+      "tx": "0x61a4685531331372123f31e0b604b38fcd0655f76de9c2918711b63ce61b02b3",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 145/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xc46a5cfd28a3015b703cc805ce99e00398e0f6e1fc3023e11b271dcdeefe6ef4",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 146/192: tUETH (deposit_v2 proof)",
+      "tx": "0x2810b770f300cc605ebd99d71341f4f8dd8f3cc66b00e283fa73aca2d8e2e61f",
+      "gas": "3503927"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 147/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xf519a4d9f85f77d2a65c65f823d5d152e0541b5132084b3498fafe99c8143382",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 148/192: tUETH (deposit_v2 proof)",
+      "tx": "0x3a8b8466d96d36f13b1ac7f9b65988a4a74330e77fcdf02c52fa52d594662f80",
+      "gas": "3503783"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 149/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x2aab1f7aa16afff5d234aebb78bc8bd9924ed8dc4de814283d33d381d5014230",
+      "gas": "3503747"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 150/192: tUETH (deposit_v2 proof)",
+      "tx": "0xbe1c558c3bdc3854fbc99bb5a9e869e089199d09757805c286cc7fb8465a2a98",
+      "gas": "3503915"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 151/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x18c27a9b8906d38fda5f0b313784278077a458503aad2100a37649bf4f3637a2",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 152/192: tUETH (deposit_v2 proof)",
+      "tx": "0x7e6009e7db026087383ebed7bd6cd2cdb9555435cf17022db9544685991303f5",
+      "gas": "3503903"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 153/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xf4e5056518da5d85816e744c22395c485dc5379a20b5b4bb78ad522f38728394",
+      "gas": "3503771"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 154/192: tUETH (deposit_v2 proof)",
+      "tx": "0x1f2cc7387e064bdda0fc170c9f9c8dcf68c9930f1277d50f4a6e075d1aeca2ee",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 155/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xc3c62060ef8abbf992197e37389400ba1e52130fa755fbc50f6bdca2e5abb164",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 156/192: tUETH (deposit_v2 proof)",
+      "tx": "0x4c16d1438a29093785e64a39bbaed2ac74cf550dafb3e3045e66cd03a51f046c",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 157/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xa16ce00c67b2695277ed3a4b282b88f6edb9237a9eed543cafbadf623b91fb05",
+      "gas": "3503747"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 158/192: tUETH (deposit_v2 proof)",
+      "tx": "0xb76389ac48d4b42a5b547640b115d4de9d0ea540c9ee8900602ce07977569428",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 159/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x9887f4ae3618709b4cfc25ae2a17419c9194e30a9d8ee78bef1a78dde139833b",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 160/192: tUETH (deposit_v2 proof)",
+      "tx": "0x10b04acc4979250bf75bd40bfda8c5d4b2ef7c9695b788c826a604593066c769",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 161/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x16caf8bd865dfe5ac79ed5c5bce8dffd3e44c2f2c418c21a383b3a9bc0b506e2",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 162/192: tUETH (deposit_v2 proof)",
+      "tx": "0x1a39d39b303ea8ed611909efc861906ef0f3f695348c4120fe4dd4d10e74da39",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 163/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x3ed3eb1e54afa80ff7dc4aaf6bbd189f50f30f4fc95db4b7e4f9012b7f083870",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 164/192: tUETH (deposit_v2 proof)",
+      "tx": "0xb72838a304dad9076e2c5e4071eae465c6ca70d34033da6e2bc38de3e8387125",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 165/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xd12cdb8272b4d99546c031226a74dd404ab7a57d9a6c47245e0bde01fbb7d909",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 166/192: tUETH (deposit_v2 proof)",
+      "tx": "0xfd015af29b98c74421aeec575ef487495054c38c48d921ded8e4306e4e4998e9",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 167/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xf6e5e8c3c885f491bca98b1f78428236f63b22ff37525412504a5e1f67bd7ca4",
+      "gas": "3503687"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 168/192: tUETH (deposit_v2 proof)",
+      "tx": "0x7bdba3eda74edeab084fc756d2f441e9c5bb198e520dab2496024847e4fc482c",
+      "gas": "3503927"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 169/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x57b1e575877477b5fdd7c288ea9ea62e5f1a7120764b2882f4a786f3b3d01bc7",
+      "gas": "3503963"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 170/192: tUETH (deposit_v2 proof)",
+      "tx": "0x29cdd065b6f1b85def24c026578de76185aa5da91583a3ddc722308dc428bd23",
+      "gas": "3503939"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 171/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x2569882723d7d13213da74d5c705c36e7509447bdf51d642e50ba9b07030f791",
+      "gas": "3503783"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 172/192: tUETH (deposit_v2 proof)",
+      "tx": "0x4f2fd87c282cd7e00516a69d09781a01fefffca792058eacf7fc4c5192958fb3",
+      "gas": "3503915"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 173/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xcfa3cfd77fd8017af8358c0e0df4946ecb31aec098e60e36a34877ff1891a00f",
+      "gas": "3503927"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 174/192: tUETH (deposit_v2 proof)",
+      "tx": "0x4f0f8a10ab4ebfbc5a227fbe8e85dd1ab41c2728b31ec196f8b43bc370f4a60d",
+      "gas": "3503879"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 175/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x705b0144123c2dea9c964ed7b77d981fdacde496fcde2222b9d881ef06d62fcc",
+      "gas": "3503855"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 176/192: tUETH (deposit_v2 proof)",
+      "tx": "0x4019feab92fadd3dca05efd263afe5b77d5d9b756af1b6b743f93365a890c056",
+      "gas": "3503795"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 177/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x641b1ed9415feef62114fdf753900b2f64540f7d71a025ee13f5fa73b15e18f7",
+      "gas": "3503723"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 178/192: tUETH (deposit_v2 proof)",
+      "tx": "0x56e484596d37baf91b8febab4e6566580a4340b033c4855e6b61f6d490d9b169",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 179/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xd934e5406f08354fcea757f8a3317a9f13af57151c8f8f9cb4d337352e748d77",
+      "gas": "3503795"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 180/192: tUETH (deposit_v2 proof)",
+      "tx": "0x36b3151d570ec0e6b80fabc8ca41ee247ffe11a09c8c64b303ea21c79b957b19",
+      "gas": "3503963"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 181/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x8caeeed1a18077c1192485d5807bc019024e737a38fbc7deaf66b6a4235eca7a",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 182/192: tUETH (deposit_v2 proof)",
+      "tx": "0xb9800105f7f209e296bcc8ace8b576a5072cca2b550045bebaa0391fb626a379",
+      "gas": "3503963"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 183/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xd573500e745e5791f42a823947fd5f1028aa8067dd30aee05fe0fec60c99f9af",
+      "gas": "3503795"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 184/192: tUETH (deposit_v2 proof)",
+      "tx": "0x737817ac44e5c6cea5ed1a3e49d352720d1307a8e6818bde1f80bc5ec0f62718",
+      "gas": "3503903"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 185/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x90c7f3d5ad36c8fdca358360ac50a355f2057a695f8f58be7075253243586748",
+      "gas": "3503795"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 186/192: tUETH (deposit_v2 proof)",
+      "tx": "0xd8946305c8a8844dba375c63e023a7738b3d9ed04b48b3552b3f67f273378e8c",
+      "gas": "3503915"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 187/192: tUSDC (deposit_v2 proof)",
+      "tx": "0x3f346879c66bc788bf0ff29d9b76b35b2b1f8b14577250e1c2a460fce8954b0c",
+      "gas": "3503819"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 188/192: tUETH (deposit_v2 proof)",
+      "tx": "0xf4fa0995907e9c29f2bdfc2a1b4eef38ab645a78e30c5d41b4c53609a3b93c9e",
+      "gas": "3503831"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 189/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xf6e95c398546d8a359592d9c72488919da616486f9514afce509920652d67de1",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 190/192: tUETH (deposit_v2 proof)",
+      "tx": "0x203d70dfc0b7a065789878097e93bcf022ba84c3b5c995bc7cb14cbc1c3da33b",
+      "gas": "3503939"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 191/192: tUSDC (deposit_v2 proof)",
+      "tx": "0xdf93f8b9d33389504410707f6f973c5ad85f0ce1901fb3f5cbb41ca8f86e01a1",
+      "gas": "3503963"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "deposit 192/192: tUETH (deposit_v2 proof)",
+      "tx": "0x5803037c0948d18bf8a6bc51c4d8097f88a7833a490d72ce1ffe62c572c2086a",
+      "gas": "3503771"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0x3efea962cf765c270cdab353acf2c021bd97c863ba40f136c031f0822b274411",
+      "gas": "3952003"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0x59fc993bab6a95e97035d21a58df624bd43486a1787977d2f0f45ba41948536d",
+      "gas": "3934925"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0xeba583aa484d26e33986c92a224032bb390b01739c85940c42507453ad30ae65",
+      "gas": "3935045"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0x5468083f341c7462efc320583d57144d67742a1fed923480514d14148e8db745",
+      "gas": "3934781"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0x8f0a4a8baddae12410d64cbf3eff8bfa0484f1f76786cdfd67d9e4711736cf9a",
+      "gas": "3934901"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0x4be27fa11aa54beaf599bdcc02742b3034c158412e7904235bdedf3be8ed2878",
+      "gas": "3934853"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0xb2cb6fe1834e08e1aaee492ce6a181f11fd46d6a705b05c644c9a5d7eeb3d573",
+      "gas": "3934901"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0x990b3df55e20a96c33e96312169f0e620d8ee240f20971474b63b68fd1d1b221",
+      "gas": "3934961"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0xad19072eda1ad7b42bf49e00b530253e261d9984be2db94f3b802039b90a9ab0",
+      "gas": "3934997"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0xc2803303f1cc069e5c0101e093a864c72c5c70e8e63e78c7ab383699c1c17b61",
+      "gas": "3934949"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0xcc6729efe39de697b8ebd7a86493a24ec16a8000a8172a70a3b0edc3f5581f8f",
+      "gas": "3935045"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the deposits: 16 leaves (tree_update proof)",
+      "tx": "0x37b1d653cf31b2a7d70affa446b2524c49679024bdc0e94468e39a9537c277a5",
+      "gas": "3935057"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "schedule call 0",
+      "tx": "0xfba958cdc77042c3b5a1224f7d68d5d28b62c7b47afb32e006af9fec69a7910a",
+      "gas": "164244"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 1/192: buy (order_validity_v2 proof)",
+      "tx": "0x0af2a684289523dda414508a1ec3f3f32d1e2fcaa8383f40fd3b3d650c6b2b34",
+      "gas": "3904872"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 2/192: sell (order_validity_v2 proof)",
+      "tx": "0x24d37f2c9b5ae85ba577f05b5010168e516c2d9e0ad2ee43166acd53b150e4d0",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 3/192: buy (order_validity_v2 proof)",
+      "tx": "0xd9223e7c2b72d6e1b2e6533127c6af832cdc2bf30c93145440508a6713393d15",
+      "gas": "3887784"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 4/192: sell (order_validity_v2 proof)",
+      "tx": "0x1f06d0bf6a7f421f2a356975d225748f482f412cbc2713d8171e91d9e137c790",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 5/192: buy (order_validity_v2 proof)",
+      "tx": "0x8b9fb366669cf4f326850a9c3e26a7ae942b4811efc1479dc8427fd6d63f8b55",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 6/192: sell (order_validity_v2 proof)",
+      "tx": "0x81d72b9a0b4140dfac217357fac0fc87a92a50e43689fc795a3cc0961e6fd9d0",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 7/192: buy (order_validity_v2 proof)",
+      "tx": "0x0d8e3eb64b7d29a4cba233d060fd80d321b13801724e33dbfa0c7a7b196a3937",
+      "gas": "3887664"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 8/192: sell (order_validity_v2 proof)",
+      "tx": "0x36fff35c3612d2ea6f99e0a4731eed8bc3893ae1e079752cdb7012f8b6429cb9",
+      "gas": "3887676"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 9/192: buy (order_validity_v2 proof)",
+      "tx": "0x9de9b7754348725e832596082d4d5902d2e878bed111fa29871e39fa8ed82086",
+      "gas": "3887676"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 10/192: sell (order_validity_v2 proof)",
+      "tx": "0xc7f3411f7d42af878d0db04c57e64dfcad330c171c9561c571023c0f808d1dfa",
+      "gas": "3887604"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 11/192: buy (order_validity_v2 proof)",
+      "tx": "0x4e175ea7c7fb93eae3611b419acb49802b636aedd69c2bed3917ff6ae565fef3",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 12/192: sell (order_validity_v2 proof)",
+      "tx": "0xc6872dfe2e374170f4ebdb85f9674dac5a61b0bf1e4d0c861c29de0843783cb0",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 13/192: buy (order_validity_v2 proof)",
+      "tx": "0x536497870898ea7085538335755875b951ddde3b5f696e6ae1cb5381469c3a1f",
+      "gas": "3887652"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 14/192: sell (order_validity_v2 proof)",
+      "tx": "0x73e28943c3e90e817aa81979282af136294cc36ef18cd861aae27fb16fb2e2a5",
+      "gas": "3887628"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 15/192: buy (order_validity_v2 proof)",
+      "tx": "0x4d5a16bb8a72092db6d509b5589ed70ae82a50ee5e334c8305eaf80da90e33f7",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 16/192: sell (order_validity_v2 proof)",
+      "tx": "0x35f2da1401b91a7abb3c2ecd36cb13e2e413d67a4e141f6941f9b594e17b490a",
+      "gas": "3887832"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 17/192: buy (order_validity_v2 proof)",
+      "tx": "0xa5a64e2f96b93301fffe06acb7b43c3a72a57b86e3593aaf4d96af25cceb06a7",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 18/192: sell (order_validity_v2 proof)",
+      "tx": "0xcc230884960369057e4476ccc10fd4c5ddf912235200dd3dc7072f9fc0869ce5",
+      "gas": "3887676"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 19/192: buy (order_validity_v2 proof)",
+      "tx": "0xbd1d99a11321d44c0b4c73065308759f278b724006797939a7c77119b7870f7f",
+      "gas": "3887652"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 20/192: sell (order_validity_v2 proof)",
+      "tx": "0xe976b0bfe79db166dc3a873ad664291ad2acd91189417626628410fdc5cca3d7",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 21/192: buy (order_validity_v2 proof)",
+      "tx": "0x3d7a9bc69f57d05a0895f22ee876d912129c5e394f3b4df7b260e40ae4f9b51b",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 22/192: sell (order_validity_v2 proof)",
+      "tx": "0xc16a058739916821baa1033dcaee739a5f9d904c95f37f7a19d84fcf93cc1ba9",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 23/192: buy (order_validity_v2 proof)",
+      "tx": "0x92f80b52c8c4917ed709126617f0984d28fc570086d56294bef3ec1eb32e46a1",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 24/192: sell (order_validity_v2 proof)",
+      "tx": "0xe69ccb1a8de13a32dab96fa1e08d8e4eb5195567c2659d9b19c378c7c4732dc3",
+      "gas": "3887616"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 25/192: buy (order_validity_v2 proof)",
+      "tx": "0xd0aa9f91b27aa07a671f21657e42e2da57eee9980a5050c328238b309247e30c",
+      "gas": "3887808"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 26/192: sell (order_validity_v2 proof)",
+      "tx": "0x1b2e767e7ab0fbc6c384843368a7d48dbfb32f468c9ca13c98cb74cd09739b52",
+      "gas": "3887808"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 27/192: buy (order_validity_v2 proof)",
+      "tx": "0x3c333d87480f0a4e9d24889cc338c7823007d9b6185b93237e16098f7e5a3600",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 28/192: sell (order_validity_v2 proof)",
+      "tx": "0xcaf7fc99382b74478cfc67fa23b1743b853ae6c6861658cadf303cc184f01be1",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 29/192: buy (order_validity_v2 proof)",
+      "tx": "0xff8350bf99f7ab033612df556aea19a4985c4c1cab0c970e6b22022ae48f6817",
+      "gas": "3887916"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 30/192: sell (order_validity_v2 proof)",
+      "tx": "0x67973f4b1ba5bf63db249ce856dc469cc58f2df6b8dd3bb523099fe947deab74",
+      "gas": "3887868"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 31/192: buy (order_validity_v2 proof)",
+      "tx": "0x5a5f91b080b000c90edc7abf8de875c6423467ebaba64ab53f9462f478f437d8",
+      "gas": "3887616"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 32/192: sell (order_validity_v2 proof)",
+      "tx": "0x8c9e304de7db7f1c55d546b8549abbbc419faf9b7e3da6c0528c769d70151527",
+      "gas": "3887664"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 33/192: buy (order_validity_v2 proof)",
+      "tx": "0xafafaba3fd781edabed434ba01978edc4d3611bc4e15abd5814555ed5386edc2",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 34/192: sell (order_validity_v2 proof)",
+      "tx": "0x2b08336d4d96f76366e0de2e3b2c67560060eb6394beddde9eaff8015ddc8020",
+      "gas": "3887604"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 35/192: buy (order_validity_v2 proof)",
+      "tx": "0x86d735d9222dc65d420479f7c8a9f002e4c42843446faf0ebdf86af298c08e47",
+      "gas": "3887784"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 36/192: sell (order_validity_v2 proof)",
+      "tx": "0xf81d080bad35c201188ed9e998e73438e2ac336a33622e5623386d4602c29551",
+      "gas": "3887592"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 37/192: buy (order_validity_v2 proof)",
+      "tx": "0x4617f71e8b72b5c4d19f207f53ad80bb9e1551cedac858789421a95b0ad123cb",
+      "gas": "3887604"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 38/192: sell (order_validity_v2 proof)",
+      "tx": "0x1248550d3470f39ac700d8d30732e01d98ae667a850ceca6edb412976639eb51",
+      "gas": "3887652"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 39/192: buy (order_validity_v2 proof)",
+      "tx": "0x4b9a2f0776b7d98aa5c7f55aed493ec7dd71730af0262533b693c87e98b7a941",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 40/192: sell (order_validity_v2 proof)",
+      "tx": "0x16c8e17151bfc8ac90f224a96fadbb607734a1d78c9a64e86fd3b54d2f50096d",
+      "gas": "3887724"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 41/192: buy (order_validity_v2 proof)",
+      "tx": "0xe4fd9e6bd313684c6a3bda799c2747a9c0779595a11df422fd165eb75ac41568",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 42/192: sell (order_validity_v2 proof)",
+      "tx": "0x1362dcef16649b1656e359f1060023ecc926b5684a5222fa3689a29b913154d3",
+      "gas": "3887724"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 43/192: buy (order_validity_v2 proof)",
+      "tx": "0x4743ab1704bf4101b5aae35f3e3b53c5c3b47e9df7c4668776ac892eb708e433",
+      "gas": "3887868"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 44/192: sell (order_validity_v2 proof)",
+      "tx": "0x92dd45e2960e0681b66b377f72f46be880a9966db13331697e9ddd081f96c40a",
+      "gas": "3887580"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 45/192: buy (order_validity_v2 proof)",
+      "tx": "0xae430f7977307226d5dc4d2475089577e7cc2f19431f1626a26c7c120e4c268c",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 46/192: sell (order_validity_v2 proof)",
+      "tx": "0x3f1f02e64b5d0d32e3f4731fbde831bf98afbc4487220e511c6d1f2c3117fb57",
+      "gas": "3887796"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 47/192: buy (order_validity_v2 proof)",
+      "tx": "0x88edd6edd9f178cbaedc06cd1e29d9f547b9d9544cd8b41f3a4b710263b08364",
+      "gas": "3887640"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 48/192: sell (order_validity_v2 proof)",
+      "tx": "0x7b634c6d6aaa34551ebb45fcce8751648e5199ea1c917e6df9dd805228af3056",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 49/192: buy (order_validity_v2 proof)",
+      "tx": "0x8b16082aad845dc9d08b216fc5999ebe0cc79214e7a6d4598041c4afda0c266e",
+      "gas": "3887676"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 50/192: sell (order_validity_v2 proof)",
+      "tx": "0xfd712a3421a59b585ffb1a1adb3da1cfbbc2f552b8c21fc9b8b5cb992d001fa2",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 51/192: buy (order_validity_v2 proof)",
+      "tx": "0x6d3a4b080eac87a6d33e7ffbec5e8eda6167200df20879bd4974a5fdfda4b1a9",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 52/192: sell (order_validity_v2 proof)",
+      "tx": "0x8d399f8acc77cc2e523d4523abf388f5dc4a0c07e36cc149e6336046b725deab",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 53/192: buy (order_validity_v2 proof)",
+      "tx": "0xeb72a98adf4ef07839e736b29305daa9b5c4c404201d6bfa6652bcca87cdb3e1",
+      "gas": "3887724"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 54/192: sell (order_validity_v2 proof)",
+      "tx": "0x9a1d50057f6328e280d0af9688eaef2a1537866855f02d38a0c0658c6a135dd6",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 55/192: buy (order_validity_v2 proof)",
+      "tx": "0x0f3f492283e632ced9a37640621877633cd7fcbcac4811a9ac816aee7caa8145",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 56/192: sell (order_validity_v2 proof)",
+      "tx": "0x038c60575ba2dcf35c99eccb9220ab13c7a6c5c67b777571acbeb55effc800b3",
+      "gas": "3887856"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 57/192: buy (order_validity_v2 proof)",
+      "tx": "0x91677ae3dcbcef42d315b952a942353b12343b579046894cb42cf43a52e0c901",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 58/192: sell (order_validity_v2 proof)",
+      "tx": "0x9897f90bc33afbceb4ff1baa5f60ca839c9c02f7ec922abbbb39039ec469bb00",
+      "gas": "3887856"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 59/192: buy (order_validity_v2 proof)",
+      "tx": "0x3c0b3776f46e42fc91e925343c59b19a6e6fa2338569d7c25751f9d268302233",
+      "gas": "3887664"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 60/192: sell (order_validity_v2 proof)",
+      "tx": "0x21be9732ae7fd949323ce92b0412cec75df0cd0124b7654c50f68e93d223d230",
+      "gas": "3887640"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 61/192: buy (order_validity_v2 proof)",
+      "tx": "0x72807799a30a659b9275149ce14a57fcb3c6609f47cc78f1ecbbf1877f1cb7bc",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 62/192: sell (order_validity_v2 proof)",
+      "tx": "0x4fc61b65d842fef4fe9eebd3cca2244911b030260e4f4109dd4acc771bdb4f4c",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 63/192: buy (order_validity_v2 proof)",
+      "tx": "0x433c43ab0adf483425d37345bbaf9789787d11ddb5b5a0f3b38b37ffa7a37edc",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 64/192: sell (order_validity_v2 proof)",
+      "tx": "0x9b483ecdf3d5f470e58b59c1851c42a6912e9d6306ababaf5c8d0c76e13a184f",
+      "gas": "3887592"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 65/192: buy (order_validity_v2 proof)",
+      "tx": "0x60e925843b19954504ad7cb739c8a12483135b4390d62341fd26a6cde14381fe",
+      "gas": "3887724"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 66/192: sell (order_validity_v2 proof)",
+      "tx": "0x9467064a56298a4345ff441d28fd4d89ba9373f0a2af48534aea30762b02891f",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 67/192: buy (order_validity_v2 proof)",
+      "tx": "0x133a689f29b0d26c067225cdb9c875f2099ea24316fd39d5b77ca845f8544ac1",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 68/192: sell (order_validity_v2 proof)",
+      "tx": "0x21137cdea2522107759eed97de3a4dc51ad3aaafaa3399f04bfcfbc5542c0977",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 69/192: buy (order_validity_v2 proof)",
+      "tx": "0x494d1e2718b08f4ddd45cf9efcf670c16646d03c6d507791c0cf3332d018ebad",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 70/192: sell (order_validity_v2 proof)",
+      "tx": "0xd46d1fcdbaa0b08a6b41e11e7114427cd5f3a78b8293bdce8efcc1f41a094d81",
+      "gas": "3887640"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 71/192: buy (order_validity_v2 proof)",
+      "tx": "0x265ed06544afd0c7c219b26f1e563a48c814de6b08f35b33d91390deda49586b",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 72/192: sell (order_validity_v2 proof)",
+      "tx": "0x29c863a58d1d4f4f63cfa1f77845dffb1f112a6725550e4e2c5d2228dbfe8139",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 73/192: buy (order_validity_v2 proof)",
+      "tx": "0x9f6789d20e3b9d8538926c6fed4e0872af8dd2d4db24de63cfce87aeec7bb418",
+      "gas": "3887844"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 74/192: sell (order_validity_v2 proof)",
+      "tx": "0x806b766232256e25f7ad9f595423c8567da8014c284578cc72e62dcb17e0b29f",
+      "gas": "3887808"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 75/192: buy (order_validity_v2 proof)",
+      "tx": "0x533af1cdbc35c65593691938a33456db17318ba1b4768ac9cdfd1422fb895cdc",
+      "gas": "3887640"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 76/192: sell (order_validity_v2 proof)",
+      "tx": "0xbc381535e39761c5393bf9befca2cc16c97ea6a57231b796646af0f072c2e28d",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 77/192: buy (order_validity_v2 proof)",
+      "tx": "0x0f9b2536bed429bd73c9fb2cc7aa430d11ab1dbe5ef17bd1ba93a39826c77cc2",
+      "gas": "3887628"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 78/192: sell (order_validity_v2 proof)",
+      "tx": "0x39409a55de45cdb0760868000f5ee6831c41d69107d936bd235a567e917afed5",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 79/192: buy (order_validity_v2 proof)",
+      "tx": "0x438ddce7de5fa842769fb309b2a9105ba2de0293aadae7f9273719f9d9f34c3b",
+      "gas": "3887652"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 80/192: sell (order_validity_v2 proof)",
+      "tx": "0x482abe672d34772fc9276459cb6b979c260ff3f7b0fcb175c7efffe7ba9d6a0a",
+      "gas": "3887676"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 81/192: buy (order_validity_v2 proof)",
+      "tx": "0x4c037650cff906194ef59943dd2b0925c6d30c4267df54be1df596ca01aa035d",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 82/192: sell (order_validity_v2 proof)",
+      "tx": "0x67b64d597d74c1598f6ffb164a22912f0f020a34eeb8d9a3b06ce02ad0677788",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 83/192: buy (order_validity_v2 proof)",
+      "tx": "0x02f2e3398f809bcf286c262234ec0e3bcfb0cb431eb82b17a333ef2ef3ebf88f",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 84/192: sell (order_validity_v2 proof)",
+      "tx": "0x89445da2e21f359a28df6540a58947060d59569b8997940398469c3d5e448a50",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 85/192: buy (order_validity_v2 proof)",
+      "tx": "0x059e60c41b4395c1ea8e20a2bc2d6322d8d0a1326942c2e9e5a5b4e24778032b",
+      "gas": "3887652"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 86/192: sell (order_validity_v2 proof)",
+      "tx": "0xee4a270c80a99d146aff00697d28c9816927b1c84c792bc395c0f2ae756e720c",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 87/192: buy (order_validity_v2 proof)",
+      "tx": "0xb3059a3c91d67b4b769924f1022de54700ed6ad2be350ed0333ef0150494bf0c",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 88/192: sell (order_validity_v2 proof)",
+      "tx": "0x927e61410b15f61bb083771afc22a057a13cca18ead27ad15b640081f4c30de5",
+      "gas": "3887784"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 89/192: buy (order_validity_v2 proof)",
+      "tx": "0x3a80f5243abd28a8a75afa7e9584999afdc3fe973c4cba22d1d4a1fb9d37ba5f",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 90/192: sell (order_validity_v2 proof)",
+      "tx": "0x7f0fbada24b6c7bd27415d2c29b01645250f6b651fc0146105b4671c8f2bd3fb",
+      "gas": "3887664"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 91/192: buy (order_validity_v2 proof)",
+      "tx": "0xf9d42c614e7006e0c21a55b938a8a8074cb9bd5870b6cef693fcd0899101961f",
+      "gas": "3887844"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 92/192: sell (order_validity_v2 proof)",
+      "tx": "0xd492b821338694777959c4a8b5fe12002e8b4c2f1b726bea96a3457b7867013a",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 93/192: buy (order_validity_v2 proof)",
+      "tx": "0x7e59dbc339bd1af9faa4144b99d3dcf526bec54975baf5b7c034aa4a12345c00",
+      "gas": "3887652"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 94/192: sell (order_validity_v2 proof)",
+      "tx": "0x34e47fe8b7e9f90fdc678d8b75c90439af4530fa02d1b8dbac1db198e6dcb192",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 95/192: buy (order_validity_v2 proof)",
+      "tx": "0xba2054ed37da2d4534073e98a0ecb30698174082cc67f101b154702adff104cd",
+      "gas": "3887724"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 96/192: sell (order_validity_v2 proof)",
+      "tx": "0xc7803ee594f142dfaef5411d5b16ba8831b947ac5b54e9dcf41355f4555e905e",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 97/192: buy (order_validity_v2 proof)",
+      "tx": "0xd88f1185cca6c81605f95d27a9670e25e165bf5fcd07b63d10dcedfd493a4400",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 98/192: sell (order_validity_v2 proof)",
+      "tx": "0x96c2f2924a18d61b3f0041ae89fc2a11fefd1d988acb010b95c78df23f170f3a",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 99/192: buy (order_validity_v2 proof)",
+      "tx": "0xcae21c8bfaf29a2de94562fe160a4cd81e592d1ea1302e3733921446b7266c58",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 100/192: sell (order_validity_v2 proof)",
+      "tx": "0x4d15ead97787a6524e01efe71c0aad49ca39385876a80db916876b9817837ca2",
+      "gas": "3887844"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 101/192: buy (order_validity_v2 proof)",
+      "tx": "0xed113f8e41d472db6e0e1a888f1dc3a2c001a3123fbabd02bb7ffe64331c40e3",
+      "gas": "3887796"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 102/192: sell (order_validity_v2 proof)",
+      "tx": "0x60a92db152153409f013e1251750ba257dafc47b89cd4030f7e06dccdb8d9dd0",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 103/192: buy (order_validity_v2 proof)",
+      "tx": "0xd0a7428ee0344ce237fbfc6f171c11c9a64c90813ec0193873bcffad5241ff2f",
+      "gas": "3887664"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 104/192: sell (order_validity_v2 proof)",
+      "tx": "0xc906f0e661ca2b856ee7c8c8ef06ac1408290fd12e9a2563bf7aee52184dd260",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 105/192: buy (order_validity_v2 proof)",
+      "tx": "0xf39924b413dc5d749de860975d7566e745a4f87b7b0b6e2dc73d8235143145a9",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 106/192: sell (order_validity_v2 proof)",
+      "tx": "0x47f4ec958e452bce14cc53f506aaa980accde3cf6ee04d0138d175594243aee6",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 107/192: buy (order_validity_v2 proof)",
+      "tx": "0x7e0c8fda817979491239cd85ef06813becd80d9c2aa1eca584a92f85dc8d34c2",
+      "gas": "3887796"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 108/192: sell (order_validity_v2 proof)",
+      "tx": "0x4e18a4d024b91ad73d414cef2257a7ba1b93cf7c93af08c26ea9850c11b0f3ea",
+      "gas": "3887676"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 109/192: buy (order_validity_v2 proof)",
+      "tx": "0x106943d312f7c61d618f5eceb7f6e02f5ce7c6ab91b7903e4a5a77b85161ed9d",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 110/192: sell (order_validity_v2 proof)",
+      "tx": "0x27572c575a5ee1caf802ff4f3e264cf393921ca41a651b6746e85c5ac1f03812",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 111/192: buy (order_validity_v2 proof)",
+      "tx": "0xc0a348d9f7b8f7d441acef30ab460a1d75d8bc382c5f4eddf8fd785ab46a5c02",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 112/192: sell (order_validity_v2 proof)",
+      "tx": "0x8ae86464f04b46ef4268a816d17ac8893fb0737f3a868b067889afaab016aeeb",
+      "gas": "3887604"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 113/192: buy (order_validity_v2 proof)",
+      "tx": "0x177191030b4b9e9c95379c401fbc93caf1438eb105d82f80bb7b16f9b1bdaa6d",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 114/192: sell (order_validity_v2 proof)",
+      "tx": "0xc2a23d719723d6971e1189b92cbb04c5b620e65d25e3e32b09ec41e1a06e8826",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 115/192: buy (order_validity_v2 proof)",
+      "tx": "0xf2c4a3909b7511b0f8d7b933bba6e16cc97f5b7f1208339dcc32ac097ad3b527",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 116/192: sell (order_validity_v2 proof)",
+      "tx": "0x34a8efbbd2ba58cb49a9d4786e5e2c02faec566ba6a6536aaeb839289d2671a6",
+      "gas": "3887664"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 117/192: buy (order_validity_v2 proof)",
+      "tx": "0xccedb72dd2f23d55d04f5f37a57e45656fe0643c185e1277ab8877b55cf07100",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 118/192: sell (order_validity_v2 proof)",
+      "tx": "0xf082a3b207e08d64615a7e89a878135eb3ae5539413eea5c3f87a7f1e5730cd0",
+      "gas": "3887664"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 119/192: buy (order_validity_v2 proof)",
+      "tx": "0x0668e2e76ab900d8a80052226ed637f9754f4663bbdae6d3ddb7ecdc7e26431e",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 120/192: sell (order_validity_v2 proof)",
+      "tx": "0x5939c83ba86bc5e1750258f51d25a4163c2b5af3f0de4c037ebf86e44a395a17",
+      "gas": "3887628"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 121/192: buy (order_validity_v2 proof)",
+      "tx": "0xdab58131a627ca7492fae16500b41e37b1adfe1c3d010a228bf510191416dbb4",
+      "gas": "3887724"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 122/192: sell (order_validity_v2 proof)",
+      "tx": "0x3c2c6e51a3b9c2a3a23ad9d544c99d6719f3f7e89c2d15a25000e6bc37f2f69a",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 123/192: buy (order_validity_v2 proof)",
+      "tx": "0x43e98d592bcfb92e29e94ede53ca5f49977bc2d618355a98e212c0a95f0270f4",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 124/192: sell (order_validity_v2 proof)",
+      "tx": "0x29a2e825a54149e1acae147fcaca97ded97fa5c4dd4acbd4dc260cea241cb3fd",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 125/192: buy (order_validity_v2 proof)",
+      "tx": "0x0a364eb81193798761af1ec0c023e1b6bba3d1a740bea62dbc61933227a151ff",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 126/192: sell (order_validity_v2 proof)",
+      "tx": "0x5f2fd5175d5db20456a36127d3857b56d0977bad88db39b7a36c7b6ef8e68139",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 127/192: buy (order_validity_v2 proof)",
+      "tx": "0xd9c1bd0c0a5da907c25bad7555698526ad69d57f46342d1ef363f98c57e6aeff",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 128/192: sell (order_validity_v2 proof)",
+      "tx": "0xeb10cf710bc897c3c6b982e73e2056e67645a6553a011069f7a24692510b248a",
+      "gas": "3887832"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 129/192: buy (order_validity_v2 proof)",
+      "tx": "0xafd33644596189c63dd33327d9826c3a6959770aa5537252817a65bc31d7d36b",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 130/192: sell (order_validity_v2 proof)",
+      "tx": "0xa15cb0fe50978f8a4525da68ec2607c3a8e9c8d77a0396d2c28c000226329f60",
+      "gas": "3887652"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 131/192: buy (order_validity_v2 proof)",
+      "tx": "0x3590dfd729c4e88d3440cd642f713a70dafdf0baa75c13e9a448970eb52ba85e",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 132/192: sell (order_validity_v2 proof)",
+      "tx": "0xd4b21b1976406d94a5c362557429c4dba21608a4602fdc3bc2ed6a32fa0606d9",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 133/192: buy (order_validity_v2 proof)",
+      "tx": "0xe97454cafa722ec20a6814c4c2b2c9e228b7135e9cc1c19bf91f5e310a6b1ff0",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 134/192: sell (order_validity_v2 proof)",
+      "tx": "0xc7f3253ec9c84b4bf63796989bb022425bc7200d2a4d14dbaaddac1569ae244e",
+      "gas": "3887604"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 135/192: buy (order_validity_v2 proof)",
+      "tx": "0xed743c4c4914b8cc7b7798f3a70b488852c6b3bd1cae47b064e88dec03ca6445",
+      "gas": "3887664"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 136/192: sell (order_validity_v2 proof)",
+      "tx": "0xfc9b4a77e5a9b88aaf44f5ff1a96fa95c09433f6470d797cc318d6a4787091cb",
+      "gas": "3887556"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 137/192: buy (order_validity_v2 proof)",
+      "tx": "0x65089fe9a7aa1c2e1261cc8f177ff278a9e56aa99de867c2834c75e50afb98a2",
+      "gas": "3887856"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 138/192: sell (order_validity_v2 proof)",
+      "tx": "0x4fbcc215969da1a588e20115e43a49eb527ec00c93f5ecd980397582b3ee2873",
+      "gas": "3887724"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 139/192: buy (order_validity_v2 proof)",
+      "tx": "0xa0daa1b24fa7e09fd757b2265927822f99f2282ab60bf361653310395b7b1479",
+      "gas": "3887796"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 140/192: sell (order_validity_v2 proof)",
+      "tx": "0xe92579c630f9b99ae396981a4531e777b2ab1ba9c8783c594d1b1abc436d8d6c",
+      "gas": "3887796"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 141/192: buy (order_validity_v2 proof)",
+      "tx": "0xf2ccdc57197461dbab38ab24a324481295ffc645502a6b7040399e60fad6f659",
+      "gas": "3887832"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 142/192: sell (order_validity_v2 proof)",
+      "tx": "0xe9664cc1e9d2d8c22fd73d3e2f823d52f758a2d8be879ba5694e3b5e587cf396",
+      "gas": "3887628"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 143/192: buy (order_validity_v2 proof)",
+      "tx": "0x27bf0c0528cc259d82fa7eb5a1257d75e41c4817bd376280290fc5a1b503848e",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 144/192: sell (order_validity_v2 proof)",
+      "tx": "0x9a127684bf9dd572d8c5ea294cf70f6f6e634fe90908f488b904f5b7e2dfa930",
+      "gas": "3887592"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 145/192: buy (order_validity_v2 proof)",
+      "tx": "0x3c562590d11b666b8c9436c758b0a789690608b52c2c54e21b9b194d757b1a02",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 146/192: sell (order_validity_v2 proof)",
+      "tx": "0xdf5907aa64ca5c515a7fb583f897b9d0482bbf072634d0dc08abc601bb79c1e3",
+      "gas": "3887844"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 147/192: buy (order_validity_v2 proof)",
+      "tx": "0xbba51adac225eea2dddd5b8604532d43f2af281fe9001bae39f4230a55ed7bb7",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 148/192: sell (order_validity_v2 proof)",
+      "tx": "0xa86a0d00ce0508059e6ad5fe9b2b49cf5b4fcf2c36df99c2213d086fcc069926",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 149/192: buy (order_validity_v2 proof)",
+      "tx": "0x6d4bd4d7deff5bdf4ea94d4b30e69e62d74fb5c34d4234994763f2f8b8e69d0e",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 150/192: sell (order_validity_v2 proof)",
+      "tx": "0x8e8be5ee7606135ad6edfb9cf88237208994cacd6c8159f091436907027fc20d",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 151/192: buy (order_validity_v2 proof)",
+      "tx": "0xc748a5f356c10a901105e7ba0f8de70f456ffbbccd247a86f23669c64ecda73b",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 152/192: sell (order_validity_v2 proof)",
+      "tx": "0xa53649cd2905337f01aa85081a2aea07b318c087fca5fb70a5ecc003622f252a",
+      "gas": "3887724"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 153/192: buy (order_validity_v2 proof)",
+      "tx": "0x62e59b35dcc6128cd974bd8f33b6ea62056c2d3e49b4a2f4d1875935e19dcab6",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 154/192: sell (order_validity_v2 proof)",
+      "tx": "0x5d9dd933f7574f434eb9a10f8306ce7912cbe0d48e00638faaa54c1c2a09b570",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 155/192: buy (order_validity_v2 proof)",
+      "tx": "0xd114dec81171b9358e2dd9e6daaafea3f9a7a6478602e95bd86b9cdafd3fa4e4",
+      "gas": "3887676"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 156/192: sell (order_validity_v2 proof)",
+      "tx": "0x369816e67b823cb8b3b421aef2c5e6b84ab646e7d7499e291e610442c0d0d64f",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 157/192: buy (order_validity_v2 proof)",
+      "tx": "0xbf05123eb81a66e1d658ce80b27885425be70019117a7f0bc851b9612b25fc0e",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 158/192: sell (order_validity_v2 proof)",
+      "tx": "0xc5a4330d29269f974cf889458f3620db01a3e0fc9f5d1c065896304a2f664861",
+      "gas": "3887676"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 159/192: buy (order_validity_v2 proof)",
+      "tx": "0xb6c8644f7e50bf500e99a0a03465fedc9f0691f8adfd6b6911dcf7399568d1e1",
+      "gas": "3887796"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 160/192: sell (order_validity_v2 proof)",
+      "tx": "0x4ed6be174d01726c5095d67dac75a7ba8c844a3d3e9ff0b699a43217194a1ffc",
+      "gas": "3887784"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 161/192: buy (order_validity_v2 proof)",
+      "tx": "0x104646364440d7b7c38213492f319581eadc44bd4348e247f48f74ed1f739916",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 162/192: sell (order_validity_v2 proof)",
+      "tx": "0x7b18f38216120215188f95a449255ed09f22f3032f28ae42cfad4e6bfbea8ecb",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 163/192: buy (order_validity_v2 proof)",
+      "tx": "0x5060c9177474126096435d921cb8168e2495ac68e94f6ac4ec831ab842df72c2",
+      "gas": "3887640"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 164/192: sell (order_validity_v2 proof)",
+      "tx": "0xfcc85faee165b75d0a9ca7671bf2e96c1d14c013b35cd1b76d02236528634ef3",
+      "gas": "3887784"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 165/192: buy (order_validity_v2 proof)",
+      "tx": "0x9adcd99a804f62a97a634f54766e7760626c85f02cb220f8dd44e7f6263d9afc",
+      "gas": "3887664"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 166/192: sell (order_validity_v2 proof)",
+      "tx": "0x307d1739f9167cf21dc858e968c45d595c7927fd965537d09781aadd34035c36",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 167/192: buy (order_validity_v2 proof)",
+      "tx": "0x76dc28e7ab539684ff5669d5bbb364e8ad6b7d7ae15a2b3f76b078671d192dfc",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 168/192: sell (order_validity_v2 proof)",
+      "tx": "0x492a76e8fcae02ffb5556f7b19e8a43851e3b6e96a2a27ef0d94402047787116",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 169/192: buy (order_validity_v2 proof)",
+      "tx": "0x53a3467743159a51b9862d81b0db54c5df86ea413480f5d6d8a4197a0fde75f3",
+      "gas": "3887832"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 170/192: sell (order_validity_v2 proof)",
+      "tx": "0x89e0a0347f9613f4b81749b4fe496e3e9bc06a0bdbd4b207a55e84933364c015",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 171/192: buy (order_validity_v2 proof)",
+      "tx": "0x67e0fe0140b90baf6700a34090e2d3b7efec9e127445b052783189b1b18848e8",
+      "gas": "3887712"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 172/192: sell (order_validity_v2 proof)",
+      "tx": "0xb5277b198efb210ad366e1cb9e31e2a850d6fa3feb6adca2e0d1d4f57553dfaf",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 173/192: buy (order_validity_v2 proof)",
+      "tx": "0x50a62f42b44c1f4972fc8d36ad53508149ee55715ad82b9d43376a3c8f108f15",
+      "gas": "3887784"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 174/192: sell (order_validity_v2 proof)",
+      "tx": "0x0a1837d1617bf116137b540f9f9d663d2981e4db1a4c1a06397c7eec47d00c7f",
+      "gas": "3887856"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 175/192: buy (order_validity_v2 proof)",
+      "tx": "0x0e7002139f8ad3eeadb9ba6f086e27bdecfcdb0e7d7962d526cb4ef73dd624b5",
+      "gas": "3887880"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 176/192: sell (order_validity_v2 proof)",
+      "tx": "0x1d87c431ee2e03abb8101d678c4bc6869aed1c83a838f14237d11f791871d73f",
+      "gas": "3887760"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 177/192: buy (order_validity_v2 proof)",
+      "tx": "0x7f34b8f82319d2e5e55dc247c32e9e149c73897b8704c639ae67b74a4c0db70f",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 178/192: sell (order_validity_v2 proof)",
+      "tx": "0xffdade9aea1bf7453f84ad203b4a42d3751c934a8f9ac40c9a358f6392bcb1d9",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 179/192: buy (order_validity_v2 proof)",
+      "tx": "0xa523c3cc5d1fb1fdc5dc777bb835af4b606670cdbe9a313c2498dbeae6afb8c4",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 180/192: sell (order_validity_v2 proof)",
+      "tx": "0x875c1fee596e8abeb6c130af78c6d5d5a36d1d241e237da0c781f43ee03420f0",
+      "gas": "3887616"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 181/192: buy (order_validity_v2 proof)",
+      "tx": "0xab187c432c47acb163045857fcc5f4b34f264c937cca297a94d4e2395d1c7df5",
+      "gas": "3887688"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 182/192: sell (order_validity_v2 proof)",
+      "tx": "0x8283de6f31341c11410de5b6b2802585df2a2d3ff1ce29c531961ffeb4c7b34e",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 183/192: buy (order_validity_v2 proof)",
+      "tx": "0xf518d5c59d95c5bb128d751437c7e681d33354d4a3c92e8094605b2dd9d9e7ad",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 184/192: sell (order_validity_v2 proof)",
+      "tx": "0x12f39f7172f9a2823bbba88c225b6e84e4b8014839a4b912c3ac942726f3fd92",
+      "gas": "3887736"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 185/192: buy (order_validity_v2 proof)",
+      "tx": "0x110882d6198595be6f1ebb099a8c5c571b160f3443c7724dea9033098fbcc224",
+      "gas": "3887724"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 186/192: sell (order_validity_v2 proof)",
+      "tx": "0x52a5622bf5e9e379d3a6ebad8fe84d2009327e7acfd8f5cfefca211984b963ee",
+      "gas": "3887856"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 187/192: buy (order_validity_v2 proof)",
+      "tx": "0x7382d694d8bdb7983209a92c980eb0e25a08f72c646d60f677e7c0d32d6903a2",
+      "gas": "3887748"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 188/192: sell (order_validity_v2 proof)",
+      "tx": "0xa5056eda985f0f8cb81725137d58cb370f3782d19c9b22eb6be02879ff761b1a",
+      "gas": "3887772"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 189/192: buy (order_validity_v2 proof)",
+      "tx": "0x4e8fa7b5c11bf5c2796e80a64b46c77098ad7d926c604ca2183c5bc2062e03e5",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 190/192: sell (order_validity_v2 proof)",
+      "tx": "0xd0bc866c24f307ae22141d70bc32b5c799f8b7cc393e7b24b84bc9d9c836d21f",
+      "gas": "3887820"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 191/192: buy (order_validity_v2 proof)",
+      "tx": "0x6189c6ddf18d95014f4dba4a8a0e336dd379ccd4e024f9c106923c52714bdca5",
+      "gas": "3887652"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "order 192/192: sell (order_validity_v2 proof)",
+      "tx": "0x816511e6738c6b55836c5e47816529159d051969b083ea2430b306bd1c432c7a",
+      "gas": "3887784"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "refresh the mock UETH price ($250)",
+      "tx": "0xbd8cf6a07784ad00060b099c6d058f4f61fc949d3df7b9fe0737a5734ce81c4e",
+      "gas": "73248"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "pin call 0 at the reference price",
+      "tx": "0x7c97494f852509c5628a97c7f5fbe72953cf39578a6689eac9e45f204947bc38",
+      "gas": "78212"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "settle call 0: 192 orders, 3 shards, one transaction (auction_clear_v2 proofs)",
+      "tx": "0x250bf87eb426b0cd2d4dd1ad17e2f1bc15ed9808a32a8936d83147a5fffcaecb",
+      "gas": "24553244"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xa0e1a82923839913da0a8e2528f4d5a00c582d59fb56631cc0045cc8164a1f81",
+      "gas": "3935021"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xe2ce314b8391f4f1b097bda2db6459ed9f4ce326db76cc58b0bc76a85d9a5297",
+      "gas": "3934913"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x4a1d6c3ff18208fc120cbf85db6d112a9751081310b88214f4c0777fef1fb898",
+      "gas": "3934985"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x016add76ae82c2ddb7657384874153496a3050e5779b257b2f7df8a6764c8de9",
+      "gas": "3934877"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xb25fc331164ad6610113843354f66921293cd79f845dcea9534f397364f51da7",
+      "gas": "3935033"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xbe6eb179d9a2ced99de7ab257678bce8ddfbab04a33aec17902a5be65065c368",
+      "gas": "3934985"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x504a2f2cc70efbef132e1971aa5a5fcc8ad5446cb54ff5fb6201f2229df46871",
+      "gas": "3934973"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x19f7d2929555e2f7fb7340e8ed2b71627f7debdfbd42ed0eae976b5ee214857c",
+      "gas": "3934925"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x9928ce437e7f7641042c4ad6fab136488b2b37ef3d27644e6315555b178d5b57",
+      "gas": "3934949"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x7cd50f62e688e380ef134f4c99036076714693a772e2d5d1821641049f7a387c",
+      "gas": "3934973"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xc8cd204e781216d12166c71ccfa4431f4015242f15e082faa289fb3eb505d7ac",
+      "gas": "3935021"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x658bc7f892c8f314835e39a79b85db2f7be88194c21b4a8554c28f59b9a366d4",
+      "gas": "3935069"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xe7341ce95f9041a16b0c71ca4521af72c3411e3156b776d1a7e780affb089cc6",
+      "gas": "3934865"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x397d8ab79ef42f6514e8528c829dea042e970dc110e5b2b476e9ea70dca88c17",
+      "gas": "3934985"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x6a24feeb62a3524543a6558b6199ba46dda42575e7912651c7feea2eeaaa835f",
+      "gas": "3934949"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xfee7c28b901e938a5dbdaf339515e1241dc39b97a3afb10b2860c2f4e39c5c6d",
+      "gas": "3934925"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xe28f6942f4af2c0470a47a5c20b82fd51dfbd1896b29803c8ac31fd730cca10c",
+      "gas": "3934973"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x0947001a44330aceb8759c36fb1f540c36fbf44a8ff4bc80879d4ffb44ad9741",
+      "gas": "3934973"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xf489da2047690937859d03d30b1119506870651d17dfad6e97511770ba8ac916",
+      "gas": "3934913"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x646a5c537cc82dd6e9a1e8a00e6b1cdc5154e68cc2f1325f40c4b8455aa45bd2",
+      "gas": "3934889"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x52e8de5e42a349a857ffbb70df8ba4ff51b7685d183cb7e87c6e8c80986cb268",
+      "gas": "3934865"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x568a9a189d33dae53c76759130fb962e23f89c500f65176193d671b80feba48d",
+      "gas": "3934985"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xce93cfcb7897040e796166f3142c01a03e5e3e825c9808f2be3de2701815d304",
+      "gas": "3935057"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x175d8d675fd28ee1515a90bac01c4ec2466e057cd173aec4f57c9f03b61ffe1f",
+      "gas": "3935033"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x819c7e3dec000a92960fb191c565ec9fa65b9192b575c7d2db8c81fc3e08e9a3",
+      "gas": "3935009"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x249bdb7b316abc1be4dd546dfcd3e4b2f934fe9b29d5fa2ffa948213172d9ad7",
+      "gas": "3935033"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xd9976f03bf2591b26b60440d3ae889747411d2ed9e315277d665228464f7a270",
+      "gas": "3934937"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x9ae60fb6c09371c6e03e1313f74b4b3d2fb307206325b446530471c9dc6b2604",
+      "gas": "3934877"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x5f47c5639931e63a8d0c6c78c424f73391e43e93f00b6d1e807bc3a66c2bb80b",
+      "gas": "3934925"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x1158053df81ce15ad96ffb85bea65a122a3e769589cd8cbec777c5b462939b50",
+      "gas": "3934913"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xf471aa5e60f9b662e5a592c2179ac58d01c9897b138566265cb10af3bc3a5d05",
+      "gas": "3934901"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x5757603ebee5fbeb76a04c7022d736ba9fafe587c3ef4204d29d7d9c18aef622",
+      "gas": "3934961"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x39d59db0b3bbabd8b87d57861ba20e5376d525f946f0880eaa7452d871cace26",
+      "gas": "3935069"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x052bc56b46168d09352ccb954cff67c23308d2d6017799f7dd4c297238a080e0",
+      "gas": "3935021"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x66a653dde5f216a86d41906aa8e6e528a7ef2b97d00856d1bbe60f1159bda7c5",
+      "gas": "3934889"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0xb2af0bb75c8a0fa200bdfcee720e10db4bbeb823027123ec490ad4d47c1a08a6",
+      "gas": "3934949"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "append the fills, refunds and fee note: 1 leaves (tree_update proof)",
+      "tx": "0xfba5e2b880428028ba2e776578f288301c1a22bc001716be9a234c90c43eaab3",
+      "gas": "3896927"
+    },
+    {
+      "part": "M2 (192, the HyperEVM cap)",
+      "step": "buyer 5 withdraws its filled UETH (transact_v2 proof)",
+      "tx": "0xc83949d87ee999fe00c1385710d4f84b849f6d978f0cfb53fd47749d37e55992",
+      "gas": "3790117"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 1/8: tUSDC (deposit_v2 proof)",
+      "tx": "0xb90e37a8381588b64bd6d2f6e26338c4f33422e44a2bbc650a97918631ecd1b3",
+      "gas": "3503795"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 2/8: tUETH (deposit_v2 proof)",
+      "tx": "0xdc6ba086707ab766d3e4dc9222fb7d71a7215b558f26e4fc29e672432590ee2d",
+      "gas": "3503891"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 3/8: tUSDC (deposit_v2 proof)",
+      "tx": "0xba5fa23a4242cb1320c4a8f8ff4c7fb3f4089595b8ec47f3d29c5e453b878335",
+      "gas": "3503807"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 4/8: tUETH (deposit_v2 proof)",
+      "tx": "0x46bf45f3e33025c5726058e5a7e9ad3c7279e80c3e08658597951934eaeb820e",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 5/8: tUSDC (deposit_v2 proof)",
+      "tx": "0x495e19ff5eb8c671739ee8bdf64daa8bde865bba97777f62e4b7098ab2f02291",
+      "gas": "3503867"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 6/8: tUETH (deposit_v2 proof)",
+      "tx": "0xaf0a4ae956a8a2ecba0dc97c2683a7ad17b7308b5bc1c2a78a9bc41ba6b29e3d",
+      "gas": "3503951"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 7/8: tUSDC (deposit_v2 proof)",
+      "tx": "0x8b99a344a61347cfaed9d0ad50d49c0736d28a991c2655a2b6e8099228774864",
+      "gas": "3503915"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "deposit 8/8: tUETH (deposit_v2 proof)",
+      "tx": "0x998183a66e6f2781fa645a246d0c6a958b2574c4383fffd1cf0931f8267e5de0",
+      "gas": "3503843"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "append the deposits: 10 leaves (tree_update proof)",
+      "tx": "0x7cc6929cad3d63612c063cc1b3587191e1e6f6c760bc50ce5f1ef4b462adfeee",
+      "gas": "3919709"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "schedule call 1",
+      "tx": "0xcaf68447d2ce59f799828d9e042e08328635a66160b955eb9b8ca8e7fb6f83d8",
+      "gas": "147132"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 1/8: buy (order_validity_v2 proof)",
+      "tx": "0x0b048763b5000f1dd491e2828aca95afe5cd77a386316983c5965b25dec94aae",
+      "gas": "3904812"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 2/8: sell (order_validity_v2 proof)",
+      "tx": "0x5a3852f4bdb6ef985fe45bb48a0c43901b4ecf3a1ee00308ce4ffbd49261f074",
+      "gas": "3887616"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 3/8: buy (order_validity_v2 proof)",
+      "tx": "0xff9889a03273265ba347b9bc76a7649da6c58023a1dfc2ddc5519622480d4fc0",
+      "gas": "3887796"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 4/8: sell (order_validity_v2 proof)",
+      "tx": "0xae02fc4187d9996e817352cf18a5adff3878a5f7237affc8a56538462a58b55b",
+      "gas": "3887832"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 5/8: buy (order_validity_v2 proof)",
+      "tx": "0xeb122de1d21e43c630998cedbf58c60f79214ef8ec072f61646cb715cec20d2d",
+      "gas": "3887808"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 6/8: sell (order_validity_v2 proof)",
+      "tx": "0x916384891e2a6461d3fb89c8566dfea3deaec0d598c9a729a84c689ddc498c97",
+      "gas": "3887796"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 7/8: buy (order_validity_v2 proof)",
+      "tx": "0xad33c86eb7a50f6dab543d0400179a85f6c5ea6d7a76f3039cf8e1667862086d",
+      "gas": "3887664"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "order 8/8: sell (order_validity_v2 proof)",
+      "tx": "0x0c10722df66c2799beb27157285a945557937769529736fb0098d0303266b470",
+      "gas": "3887700"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "refresh the mock UETH price ($250)",
+      "tx": "0xd0bd77e8373c0ec683dd5e3502aaaa19f75b4b5aec300bf120f38b640b3e071b",
+      "gas": "73248"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "pin call 1 at the reference price",
+      "tx": "0x902bea72363a77a8e67fa5e0b9ef1db57e581e3840f5ad151b86709423c4475e",
+      "gas": "78224"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "settle call 1: 8 orders, 1 shards, one transaction (auction_clear_v2 proofs)",
+      "tx": "0x58d73cb88aa1d990e695777266a10afc4969db78198193f8499a1e5e68d35596",
+      "gas": "5374214"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "append the fills, refunds and fee note: 16 leaves (tree_update proof)",
+      "tx": "0x88b6a8804a7138574bbbb1fa6b180bf66cbfa65ff0bade1662baa2ee8b649411",
+      "gas": "3934949"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "append the fills, refunds and fee note: 7 leaves (tree_update proof)",
+      "tx": "0xb91691ac7aaf0f499b8629da92b8eff268da851880b9a7042b33605eaed5609e",
+      "gas": "3912311"
+    },
+    {
+      "part": "M2 (a slot left out)",
+      "step": "buyer 5 withdraws its filled UETH (transact_v2 proof)",
+      "tx": "0xf1ee68a5ec72466a13ec0a39302f9eada52f888fa879b54ef48300eb44e74001",
+      "gas": "3773077"
+    }
+  ]
+}
