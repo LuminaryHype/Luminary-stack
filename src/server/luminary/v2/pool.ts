@@ -97,9 +97,9 @@ export async function publishV2Association() {
 
   await ready();
   const root = hex(rootOf(labels.map(aspLeaf)));
-  if (root === String(await gate.getFunction("latestAssociationRoot")()).toLowerCase()) return { idle: true, ...report };
-  // recorded first: browsers only use a root once the gate has it
+  // recorded first (and kept recorded while the root stands: browsers need its labels to prove against it)
   await rpc("lum_v2_put_association", { p_root: root, p_labels: labels.map(String) });
+  if (root === String(await gate.getFunction("latestAssociationRoot")()).toLowerCase()) return { idle: true, ...report };
   const tx = await sendOperator(V2.gate, GATE.encodeFunctionData("postAssociationRoot", [root]), "v2-association");
   return tx ? { posted: root, tx, ...report } : { waiting: "an operator transaction is still pending", ...report };
 }
