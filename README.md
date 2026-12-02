@@ -270,6 +270,7 @@ tests and verifiers, before any deployment.
 | Outcome markets (HIP-4): sealed calls on YES and NO at one price, fully collateralised (the desk splits or merges exactly the complete sets each call creates), resolution with a veto window, claims | Built and tested with real proofs |
 | LUMI: staking tiers proven privately (a perk claimed without revealing which staker), operator bonds with slashing, fee split, buy-and-burn, funding rebate, listing votes | Built and tested |
 | V2 SDK: one shielded account over every note kind, each product's sealed order built exactly as its circuit checks it; the V2 app as a local preview | Built and tested |
+| V2 checks in the browser: Proof Theater (an order proven step by step, what the proof says and hides), Verify it yourself for every V2 desk (each shard's inputs rebuilt from the settlement and its proof re-verified), Fairness watch (which orders a call left out; only spot calls on `PoolV2` can, the other desks prove every slot) | Built and tested on real V2 proofs, in the local preview |
 | V2 mainnet launch (capped) | Planned |
 
 Every V2 milestone ships with Noir circuit tests and Foundry tests; the commits of this repository name each step.
