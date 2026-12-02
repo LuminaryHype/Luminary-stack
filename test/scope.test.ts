@@ -5,8 +5,8 @@ import { Glob } from "bun";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "..");
-// checks are tests themselves; prove.bench.ts is a benchmark script that proves on import
-const SKIP = /\.check\.ts$|prove\.bench\.ts$/;
+// checks are tests themselves; prove.bench.ts and *.sim.ts are scripts that run on import (a benchmark, simulations)
+const SKIP = /\.check\.ts$|\.sim\.ts$|prove\.bench\.ts$/;
 
 test("every in-scope module loads", async () => {
   const files = ["src/server/luminary", "src/shielded", "src/routes/api"].flatMap((dir) => [...new Glob("**/*.ts").scanSync(join(ROOT, dir))].map((f) => join(ROOT, dir, f)));

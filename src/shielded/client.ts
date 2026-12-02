@@ -507,6 +507,26 @@ export class ShieldedAccount {
     if (allowance >= amount) return;
     progress(`Approve ${symbol} in your wallet…`);
     await this.send(token, ERC20.encodeFunctionData("approve", [spender, amount]));
+    // the wallet estimates the next transaction on its own node, which can lag the one that returned the receipt: wait
+    // until that node shows the allowance, or the wallet reports "couldn't estimate gas" for a deposit that would work
+    for (let i = 0; i < 20; i++) {
+      if (BigInt(await this.call(token, ERC20.encodeFunctionData("allowance", [this.wallet, spender]))) >= amount) return;
+      await sleep(1500);
+    }
+    throw Error(`The ${symbol} approval went through, but your wallet does not show it yet. Try again in a moment.`);
+  }
+
+  /** Refuses a shield the wallet cannot pay, with what it can, before anything is proven or signed. */
+  private async ensureWalletHolds(asset: bigint, amount: bigint, symbol: string) {
+    const fee = BigInt(this.config.depositFeeWei);
+    const fmt = (x: bigint) => formatUnits(x, this.decimalsOf(asset));
+    if (asset === ETH) {
+      const have = BigInt(await this.eth.request({ method: "eth_getBalance", params: [this.wallet, "latest"] }));
+      if (have < amount + fee) throw Error(`Your wallet holds ${fmt(have)} HYPE: shield less than that, keeping some HYPE for gas${fee ? " and the deposit fee" : ""}.`);
+      return;
+    }
+    const have = BigInt(await this.call(address(asset), ERC20.encodeFunctionData("balanceOf", [this.wallet])));
+    if (have < amount) throw Error(have === 0n ? `Your wallet holds no ${symbol}.` : `Your wallet holds ${fmt(have)} ${symbol}: shield at most ${fmt(have)} ${symbol}.`);
   }
 
   /** Deposit HYPE ("HYPE") or a market's token from the connected wallet into a new note, plus the pool's deposit fee. */
@@ -518,6 +538,7 @@ export class ShieldedAccount {
     const { owner, blindKey } = this.keys;
     // the contract's nonce, not the indexed events: a deposit the index has not caught up with still counts
     await this.ensureChain();
+    await this.ensureWalletHolds(asset, amount, symbol);
     const nonce = BigInt(await this.call(this.config.pool, POOL.encodeFunctionData("depositNonce", [this.wallet])));
     const label = depositLabel(BigInt(this.config.chainId), this.config.pool, this.wallet, nonce);
     const blinding = blind(blindKey, DEPOSIT_DOMAIN + nonce);

@@ -133,6 +133,8 @@ const associationLabels = async () => (await api<{ association: { labels: string
 
 test("deposits join the tree and become spendable", async () => {
   await asOperator(L.deployment.tokens.USDC, "function mint(address,uint256)", B.wallet, 2_000_000_000n);
+  // more than the wallet holds: refused with what it can shield, before any proof or signature (not a wallet gas error)
+  await expect(B.deposit("USDC", "2001")).rejects.toThrow(/Your wallet holds 2000(\.0)? USDC: shield at most 2000(\.0)? USDC/);
   await B.deposit("USDC", "1500");
   await B.deposit("HYPE", "0.05");
   await S.deposit("UETH", "2.5");
