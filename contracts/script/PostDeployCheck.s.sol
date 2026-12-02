@@ -52,7 +52,7 @@ contract PostDeployCheck is Script {
     uint16 internal constant FEE_BPS = 5;
     uint256 internal failures;
 
-    function run() external {
+    function run() external virtual {
         check(vm.readFile(string.concat(vm.projectRoot(), "/deployments/", vm.toString(block.chainid), ".json")));
     }
 
