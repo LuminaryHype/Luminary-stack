@@ -63,3 +63,4 @@ circuits_v2/.prove.sh
 contracts/.local-*.sh
 contracts/deployments/31337-v2.json
 circuits_v2/target/local*
+contracts/deployments/*-v2-operator.json
