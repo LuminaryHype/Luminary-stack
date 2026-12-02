@@ -268,11 +268,20 @@ test("an order sealed to the wrong key is left out of the settlement and its loc
   const a = await schedule(L.deployment.tokens.UETH, KIND.CLOSE, 900);
   await until("auction indexed", indexed(B, a.id));
   const r = await ref("UETH");
+  const wrong = Wallet.createRandom().signingKey.compressedPublicKey;
+  const order = { auctionId: a.id, side: "buy" as const, sizeText: "0.2", limitText: (r * 0.5).toFixed(2), roll: false, selfSubmit: true };
   let cfg = B.config;
-  Object.defineProperty(B, "config", { configurable: true, get: () => ({ ...cfg, sealPublic: Wallet.createRandom().signingKey.compressedPublicKey }), set: (v) => (cfg = v) });
+  Object.defineProperty(B, "config", { configurable: true, get: () => ({ ...cfg, sealPublic: wrong }), set: (v) => (cfg = v) });
+  const { PUBLISHED } = await import("@/lib/sealing");
+  const published = PUBLISHED.operatorKey;
   try {
-    await B.placeOrder({ auctionId: a.id, side: "buy", sizeText: "0.2", limitText: (r * 0.5).toFixed(2), roll: false, selfSubmit: true });
+    // a server that sends a key other than the published one gets no order at all: the browser refuses to seal
+    await expect(B.placeOrder(order)).rejects.toThrow(/not the published one/);
+    // a client that sealed to a wrong key anyway (an old or modified one) is left out of the settlement
+    PUBLISHED.operatorKey = wrong;
+    await B.placeOrder(order);
   } finally {
+    PUBLISHED.operatorKey = published;
     Object.defineProperty(B, "config", { configurable: true, enumerable: true, writable: true, value: cfg });
   }
   await until("order seen", async () => (await B.sync(), ordersIn(B, a.id).length === 1));
@@ -288,7 +297,8 @@ test("committee mode: orders open only from members' partials, posted after the 
   const members = [1, 2, 3];
   const dealings = members.map((m) => deal(m, 2, members));
   const c = committeeOf(2, members, dealings);
-  process.env["COMMITTEE"] = JSON.stringify(c);
+  const { PUBLISHED } = await import("@/lib/sealing");
+  PUBLISHED.committee = c;
   try {
     await until("fresh notes", async () => (await spendable(B, "USDC", 100)()) && (await spendable(S, "UETH", 0.3)()));
     const a = await schedule(L.deployment.tokens.UETH, KIND.CLOSE, 900);
@@ -371,8 +381,13 @@ test("committee mode: orders open only from members' partials, posted after the 
     expect(await round(member(1))).toEqual({ accepted: 1, skipped: 0 });
     expect(await round(member(3))).toEqual({ accepted: 1, skipped: 0 });
     expect(await app.poolCommittee.openOrder(original.sealed)).not.toBeNull();
+    // the operator-key fallback opens what was sealed to the operator key (orders from before the switch, rolled
+    // openings), never what was sealed to the group key
+    const { seal } = await import("@/shielded/crypto");
+    expect(await app.poolCommittee.openOrder(await seal(process.env["SEAL_PUBLIC"]!, "before the switch"))).toBe("before the switch");
+    expect(await app.poolCommittee.openOrder(await seal(c.groupKey, "no partials"))).toBeNull();
   } finally {
-    delete process.env["COMMITTEE"];
+    PUBLISHED.committee = null;
   }
   // without a committee the member route is closed
   expect((await (await fetch("/api/pool/partials")).json()).ok).toBe(false);

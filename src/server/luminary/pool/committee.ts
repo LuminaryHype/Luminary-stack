@@ -47,7 +47,8 @@ export async function orderCiphertexts(a: OpenAuction) {
 /** Every openable order ciphertext of pinned, unsettled auctions that the committee has not yet opened. An order whose
  * envelope does not prove its ephemeral key for this exact order (a copy of someone's ciphertext, a related key, a
  * missing proof) is left out: members refuse it, so settlement does not wait for it and leaves the order out (its owner
- * reclaims the lock). A rolled order has no envelope on chain, so members never serve it either. */
+ * reclaims the lock). A rolled order has no envelope on chain, so members never serve it: its opening is sealed to the
+ * operator key (the operator wrote it at settlement) and openOrder opens it with that key. */
 export async function pendingForCommittee() {
   const c = committee();
   if (!c) return [];
@@ -80,10 +81,16 @@ export async function acceptPartials(items: { sealed: string; partial: Partial }
   return { accepted: stored, rejected: items.length - valid.length };
 }
 
-/** Opens an order ciphertext: from the committee's partials when there is a committee, else with the operator key. */
+/** Opens an order ciphertext: from the committee's partials when there is a committee, else (and for what the partials
+ * do not open) with the operator key. The fallback opens only ciphertexts sealed to the operator key: orders placed
+ * before the committee was switched on, and rolled openings, which the operator itself wrote at settlement. A ciphertext
+ * sealed to the group key never opens with it. */
 export async function openOrder(sealed: string): Promise<string | null> {
   const c = committee();
-  if (!c) return open(env("SEAL_KEY"), sealed);
-  const partials = await rpc<Record<string, Partial[]>>("lum_pool_partials_for", { p_hashes: [hashOf(sealed)] });
-  return openWithPartials(c, sealed, partials[hashOf(sealed)] ?? []);
+  if (c) {
+    const partials = await rpc<Record<string, Partial[]>>("lum_pool_partials_for", { p_hashes: [hashOf(sealed)] });
+    const text = await openWithPartials(c, sealed, partials[hashOf(sealed)] ?? []);
+    if (text !== null) return text;
+  }
+  return open(env("SEAL_KEY"), sealed);
 }

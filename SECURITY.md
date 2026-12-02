@@ -102,8 +102,9 @@ These are known, documented and accepted at launch. Each names what would change
    depends only on that key, so this is what stops a copy of someone's ciphertext, or a related key, placed in an
    auction that pins earlier, including by the operator acting as relayer, which sees relayed orders before they are on
    chain: only the sealer knows the key, so only the sealer's own order gets partials, and copying gains nothing and
-   costs the original nothing. A rolled order has no ciphertext on chain, so in committee mode it is left out of the
-   next settlement and its owner reclaims the lock (rolls work again once the roll re-seals on chain).
+   costs the original nothing. A rolled order has no ciphertext on chain: the operator, which wrote its remainder at
+   settlement, re-seals that opening to its own key and opens it at the next settlement. Orders sealed to the operator
+   key before the committee was switched on open the same way; a ciphertext sealed to the group key never does.
 2. **Some actions are linked to the user's wallet** (`zk-privacy|src/shielded/client.ts|wallet-linked-submissions`).
    Token withdrawals, reclaims, ragequits and RFQ opens are sent from the user's wallet, because the relayer is paid
    in the native coin (HYPE) only. They reveal that this wallet acted, not what it holds. Deposits are public by

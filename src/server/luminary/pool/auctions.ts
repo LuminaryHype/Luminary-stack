@@ -22,7 +22,7 @@ import { holdPin, laggingFeeds } from "../prices";
 import { provider } from "../chain";
 import { rpc } from "../db";
 import { env } from "../env";
-import { committee, openOrder, orderCiphertexts, pendingForCommittee, sealingPublicKey, type OpenAuction } from "./committee";
+import { committee, openOrder, orderCiphertexts, pendingForCommittee, type OpenAuction } from "./committee";
 import { DESK_ABI, deployment, pool } from "./contract";
 import { inFlightKeys, sendOperator, sendPool } from "./sends";
 
@@ -211,7 +211,7 @@ async function settleOne(a: OpenAuction) {
   }
   if (rolls.length) {
     // rolled orders rest in the next auction; their openings must exist before the transaction that creates them
-    const rows = await Promise.all(rolls.map(async (x) => ({ commitment: hex(x.residual), sealed: await seal(sealingPublicKey(), openingToJson(x.rolled!)) })));
+    const rows = await Promise.all(rolls.map(async (x) => ({ commitment: hex(x.residual), sealed: await seal(env("SEAL_PUBLIC"), openingToJson(x.rolled!)) })));
     await rpc("lum_pool_put_openings", { p_rows: rows });
   }
 

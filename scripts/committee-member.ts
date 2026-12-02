@@ -5,7 +5,7 @@
 // knowledge of the ciphertext's ephemeral key, bound to this chain, pool, auction and commitment. A partial depends only
 // on that key, so without the proof a copy of someone's ciphertext (or a related key such as k·R) placed in an auction
 // that pins earlier would open the original; with it, only the sealer's own order can be served. A rolled order rests
-// without a ciphertext on chain, so members skip it; the settlement leaves it out and its owner reclaims the lock.
+// without a ciphertext on chain, so members skip it; its opening is sealed to the operator key, which wrote it.
 // Run one per member, on a host the operator does not control:
 //   MEMBER=<index> KEY_SHARE=<0x… from the DKG> RPC_URL=<your own Elysium RPC> BASE_URL=https://useluminaries.com \
 //     bun scripts/committee-member.ts [--once]

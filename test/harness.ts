@@ -166,6 +166,9 @@ export async function startLocal(): Promise<Local> {
     FEE_SECRET: String(feeSecret),
     CRON_SECRET: "local-cron-secret",
   });
+  // the app pins the published sealing key (src/lib/committee.json): here it is this run's operator key, no committee
+  const { PUBLISHED } = await import("@/lib/sealing");
+  Object.assign(PUBLISHED, { operatorKey: seal.signingKey.compressedPublicKey, committee: null, heldBy: undefined });
 
   // snapshots: mock.module swaps the live module namespaces
   const [config, bbjs] = [{ ...realConfig }, { ...bb }];
