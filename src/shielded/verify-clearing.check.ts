@@ -52,5 +52,13 @@ vk.fill(0x00, 64, 96);
 const push = (w: string) => (w === "" ? "5f" : (0x5f + w.length / 2).toString(16) + w);
 assert.ok(keyInCode(vk, "0x" + push("13") + push("ab".repeat(32)) + push("")));
 assert.equal(keyInCode(vk, "0x" + push("13") + push("")), false);
+// a key word hidden inside another push's data is not a constant
+assert.equal(keyInCode(vk, "0x" + push("13") + push("") + "7f" + "00" + push("ab".repeat(32)).slice(0, 62)), false);
+// two curve-point words pushed in the wrong order fail
+const vk2 = new Uint8Array(64);
+vk2.fill(0xab, 0, 32);
+vk2.fill(0xcd, 32, 64);
+assert.ok(keyInCode(vk2, "0x" + push("ab".repeat(32)) + push("cd".repeat(32))));
+assert.equal(keyInCode(vk2, "0x" + push("cd".repeat(32)) + push("ab".repeat(32))), false);
 console.log(`verify-clearing.check: ok (269 inputs rebuilt, proof verified in ${check.ms} ms, key ${check.vkHash.slice(0, 10)}…)`);
 process.exit(0); // bb.js keeps its worker alive

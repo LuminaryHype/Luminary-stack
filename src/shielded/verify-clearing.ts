@@ -143,12 +143,23 @@ async function backendOf(circuit: Circuit) {
   return new UltraHonkBackend(((await CIRCUITS[circuit]()).default as { bytecode: string }).bytecode, await api);
 }
 
+// every bb.js call goes through this queue: one instance is shared, so two checks never interleave on it
+let queue: Promise<unknown> = Promise.resolve();
+const serial = <T,>(f: () => Promise<T>): Promise<T> => {
+  const run = queue.then(f, f);
+  queue = run.catch(() => {});
+  return run;
+};
+
 /** The verification key bb.js derives from a published circuit (EVM target, as the on-chain verifiers). */
-export const verificationKeyOf = async (circuit: Circuit) => (await backendOf(circuit)).getVerificationKey({ verifierTarget: "evm" });
+export const verificationKeyOf = (circuit: Circuit) => serial(async () => (await backendOf(circuit)).getVerificationKey({ verifierTarget: "evm" }));
 
 /** Verifies a clearing proof with bb.js against the published auction_clear circuit. `verifierCode` is the deployed
  * verifier's runtime code (eth_getCode); its constants must include every word of the key. */
-export async function verifyClearing(proof: string, inputs: string[], verifierCode?: string): Promise<Check> {
+export function verifyClearing(proof: string, inputs: string[], verifierCode?: string): Promise<Check> {
+  return serial(() => verifyClearingNow(proof, inputs, verifierCode));
+}
+async function verifyClearingNow(proof: string, inputs: string[], verifierCode?: string): Promise<Check> {
   const { keccak256 } = await import("ethers");
   const backend = await backendOf("auction_clear");
   const t = performance.now();
@@ -158,13 +169,34 @@ export async function verifyClearing(proof: string, inputs: string[], verifierCo
   return { ok, ms, vkHash: keccak256(vk), vkInVerifier: verifierCode === undefined ? null : keyInCode(vk, verifierCode) };
 }
 
-/** Every 32-byte word of the key appears in the code as a PUSH of that value (the compiler drops leading zero bytes). */
-export function keyInCode(vk: Uint8Array, code: string) {
-  const hex = code.toLowerCase().replace(/^0x/, "");
-  for (let i = 0; i < vk.length; i += 32) {
-    const value = hexlify(vk.subarray(i, i + 32)).slice(2).replace(/^(00)+/, "") || "00";
-    const push = value === "00" ? "5f" : (0x5f + value.length / 2).toString(16) + value;
-    if (!hex.includes(push)) return false;
+/** The constants a contract's code pushes, read instruction by instruction (so bytes inside another push's data never
+ * count), each without leading zero bytes, as the compiler emits them. */
+export function pushConstants(code: string): string[] {
+  const b = getBytes(code.startsWith("0x") ? code : "0x" + code);
+  const out: string[] = [];
+  for (let i = 0; i < b.length; i++) {
+    const op = b[i]!;
+    if (op === 0x5f) out.push("");
+    else if (op >= 0x60 && op <= 0x7f) {
+      const n = op - 0x5f;
+      out.push(hexlify(b.subarray(i + 1, i + 1 + n)).slice(2).replace(/^(00)+/, ""));
+      i += n;
+    }
   }
-  return true;
+  return out;
+}
+
+/** The key is the one the verifier was generated with: every 32-byte word of it is a constant the code pushes, and its
+ * curve-point words (longer than 4 bytes) are pushed in the key's order. A light check that runs anywhere;
+ * contracts/script/PostDeployCheck.s.sol compares each verifier's whole code with the build, byte for byte. */
+export function keyInCode(vk: Uint8Array, code: string) {
+  const pushed = pushConstants(code);
+  const set = new Set(pushed);
+  const words: string[] = [];
+  for (let i = 0; i < vk.length; i += 32) words.push(hexlify(vk.subarray(i, i + 32)).slice(2).replace(/^(00)+/, ""));
+  if (!words.every((w) => set.has(w))) return false;
+  const long = words.filter((w) => w.length > 8);
+  let j = 0;
+  for (const x of pushed) if (j < long.length && x === long[j]) j++;
+  return j === long.length;
 }

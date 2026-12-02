@@ -26,20 +26,37 @@ export async function sealingCheck(base = ""): Promise<Check> {
   };
 }
 
+/** True if `pub` is on the public repository's main branch and its message has the line "Source commit: <build>"; null
+ * when GitHub cannot be reached. */
+async function publicCommitNames(pub: string, build: string): Promise<boolean | null> {
+  try {
+    const [c, cmp] = await Promise.all([
+      json<{ sha?: string; commit?: { message?: string } }>(`${PUBLIC_API}/commits/${encodeURIComponent(pub)}`),
+      json<{ status?: string }>(`${PUBLIC_API}/compare/main...${encodeURIComponent(pub)}`),
+    ]);
+    if (c.sha === undefined || cmp.status === undefined) return null; // rate-limited or unreachable
+    const onMain = cmp.status === "identical" || cmp.status === "behind";
+    return c.sha.toLowerCase() === pub.toLowerCase() && onMain && new RegExp(`^Source commit: ${build}$`, "m").test(c.commit?.message ?? "");
+  } catch {
+    return null;
+  }
+}
+
 export async function buildCheck(base = ""): Promise<Check> {
   const res = await json<{ data?: { build?: { commit?: string; publicCommit?: string | null; contractsTag?: string } } }>(`${base}/api/status`);
   const b = res.data?.build;
   const pub = b?.publicCommit;
-  // the public commit must exist in the public repository and name this build as its source
-  const message = pub ? await json<{ commit?: { message?: string } }>(`${PUBLIC_API}/commits/${pub}`).then((c) => c.commit?.message ?? "", () => null) : "";
-  const names = message === null ? null : Boolean(b?.commit && message.includes(`Source commit: ${b.commit}`));
+  // the public commit must be on the public repository's main branch (a commit pushed to a fork is also served under
+  // this repository's API, so reachability from main is checked) and its message must name this build as its source
+  const sha = /^[0-9a-f]{40}$/i;
+  const names = !pub ? false : !sha.test(pub) || !sha.test(b?.commit ?? "") ? false : await publicCommitNames(pub, b!.commit!);
   return {
     label: "The app you are using is public",
     value: !pub
       ? `Build ${b?.commit?.slice(0, 7) ?? "?"} has no public commit yet`
-      : `Build ${b?.commit?.slice(0, 7)} is public commit ${pub.slice(0, 7)} (contracts tag ${b?.contractsTag})${names === false ? ", but that commit does not name this build" : names === null ? " (GitHub could not be reached to confirm it)" : ""}`,
-    ok: Boolean(pub) && names !== false,
-    how: "/api/status names the commit this deployment was built from and the public commit that carries it; that commit's message, read from GitHub, must say \"Source commit: …\" with the same build.",
+      : `Build ${b?.commit?.slice(0, 7)} is public commit ${pub.slice(0, 7)} (contracts tag ${b?.contractsTag})${names === false ? ", but that is not a commit on the public main branch naming this build" : names === null ? ", not confirmed: GitHub could not be reached (try again)" : ""}`,
+    ok: names === true, // fails closed: unconfirmed is not a pass
+    how: "/api/status names the commit this deployment was built from and the public commit that carries it; that commit, read from GitHub, must be on the public main branch and say \"Source commit: …\" with the same build.",
     link: pub ? `${PUBLIC_REPO}/commit/${pub}` : PUBLIC_REPO,
   };
 }
@@ -118,7 +135,7 @@ export async function verifierChecks(rpcUrl: string): Promise<Check[]> {
       label: `Verifier for ${v.what} (${v.circuit})`,
       value: ok ? `${address}: its code holds the key of the published circuit` : `${address}: its code does NOT hold the key of src/shielded/circuits/${v.circuit}.json`,
       ok,
-      how: `${v.on}.${v.getter}(), read from Elysium; the key is derived in place from the published circuit with bb.js.`,
+      how: `${v.on}.${v.getter}(), read from Elysium; the key is derived in place from the published circuit with bb.js and must be the constants the verifier's code pushes, in order (PostDeployCheck.s.sol compares the whole code byte for byte).`,
       link: addressUrl(address),
     });
   }

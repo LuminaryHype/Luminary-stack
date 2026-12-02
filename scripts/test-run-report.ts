@@ -118,8 +118,8 @@ async function main() {
       case "Transacted": {
         const tx = await rpc.getTransaction(log.transactionHash);
         const call = tx ? CALLS.parseTransaction({ data: tx.data }) : null;
+        if (a.to !== ZERO) own(a.to, "a transaction's recipient");
         const out = a.to !== ZERO && a.released > 0n;
-        if (out) own(a.to, "an exit");
         what = call?.name === "ragequit" ? `Ragequit: ${amount(a.asset, a.released)} back to ${a.to}` : out ? `Withdrawal of ${amount(a.asset, a.released)} to ${a.to}` : `Private send (${symbolOf(a.asset)})`;
         break;
       }
