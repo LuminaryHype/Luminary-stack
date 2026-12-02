@@ -58,3 +58,8 @@ circuits_v2/target
 circuits_v2/*/Prover*.toml
 circuits/.prove.sh
 circuits_v2/.prove.sh
+
+# local V2 runs (circuits_v2/local-run.ts): helper scripts and the throwaway anvil manifest
+contracts/.local-*.sh
+contracts/deployments/31337-v2.json
+circuits_v2/target/local*
