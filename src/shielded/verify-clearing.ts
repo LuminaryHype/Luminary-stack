@@ -124,12 +124,33 @@ export interface Check {
   vkInVerifier: boolean | null; // every key word is a constant in the deployed verifier (null: code not given)
 }
 
+const CIRCUITS = {
+  deposit: () => import("./circuits/deposit.json"),
+  transact: () => import("./circuits/transact.json"),
+  order_validity: () => import("./circuits/order_validity.json"),
+  reclaim: () => import("./circuits/reclaim.json"),
+  tree_update: () => import("./circuits/tree_update.json"),
+  auction_clear: () => import("./circuits/auction_clear.json"),
+  rfq_cross: () => import("./circuits/rfq_cross.json"),
+};
+export type Circuit = keyof typeof CIRCUITS;
+
+let api: Promise<import("@aztec/bb.js").Barretenberg> | undefined;
+async function backendOf(circuit: Circuit) {
+  const { Barretenberg, UltraHonkBackend } = await import("@aztec/bb.js");
+  const threads = typeof crossOriginIsolated !== "undefined" && crossOriginIsolated ? Math.max(1, Math.min(navigator.hardwareConcurrency || 1, 8)) : 1;
+  api ??= Barretenberg.new({ threads });
+  return new UltraHonkBackend(((await CIRCUITS[circuit]()).default as { bytecode: string }).bytecode, await api);
+}
+
+/** The verification key bb.js derives from a published circuit (EVM target, as the on-chain verifiers). */
+export const verificationKeyOf = async (circuit: Circuit) => (await backendOf(circuit)).getVerificationKey({ verifierTarget: "evm" });
+
 /** Verifies a clearing proof with bb.js against the published auction_clear circuit. `verifierCode` is the deployed
  * verifier's runtime code (eth_getCode); its constants must include every word of the key. */
 export async function verifyClearing(proof: string, inputs: string[], verifierCode?: string): Promise<Check> {
-  const [{ Barretenberg, UltraHonkBackend }, circuit, { keccak256 }] = await Promise.all([import("@aztec/bb.js"), import("./circuits/auction_clear.json"), import("ethers")]);
-  const threads = typeof crossOriginIsolated !== "undefined" && crossOriginIsolated ? Math.max(1, Math.min(navigator.hardwareConcurrency || 1, 8)) : 1;
-  const backend = new UltraHonkBackend((circuit.default as { bytecode: string }).bytecode, await Barretenberg.new({ threads }));
+  const { keccak256 } = await import("ethers");
+  const backend = await backendOf("auction_clear");
   const t = performance.now();
   const ok = await backend.verifyProof({ proof: getBytes(proof), publicInputs: inputs }, { verifierTarget: "evm" });
   const ms = Math.round(performance.now() - t);
