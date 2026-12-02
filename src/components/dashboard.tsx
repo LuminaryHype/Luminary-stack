@@ -45,7 +45,7 @@ const BALANCES = [NATIVE, QUOTE.symbol, ...MARKETS];
 const nameOf = (s: string) => assetOf(s)?.name ?? "";
 // the market tokens are prefixed U (bridged) or W (wrapped): the badge shows the asset's own letter
 const letterOf = (s: string) => s.charAt(1);
-type Modal = "wallet" | "funds" | "review" | "feenote" | "proof" | null;
+type Modal = "wallet" | "funds" | "review" | "feenote" | "proof" | "notes" | null;
 type Snapshot = ReturnType<ShieldedAccount["view"]>;
 type FundAction = "shield" | "unshield" | "feenote" | "ragequit" | "send";
 const errText = (e: unknown) => {
@@ -163,6 +163,8 @@ export default function Dashboard() {
   const [fundAsset, setFundAsset] = useState<string>(QUOTE.symbol);
   const [amount, setAmount] = useState("1000");
   const [recipient, setRecipient] = useState(""); // a shielded address (lm…) for private sends
+  const [noteAsset, setNoteAsset] = useState<string>(QUOTE.symbol); // the note manager's asset
+  const [splitAmount, setSplitAmount] = useState("");
   // rfq
   const [session, setSession] = useState<RfqSession | null>(null);
   const [peer, setPeer] = useState("");
@@ -893,6 +895,7 @@ export default function Dashboard() {
                   <Button variant="outline" disabled={!connected} onClick={() => { setFundAction("unshield"); setFundAsset(QUOTE.symbol); setModal("funds"); }}>{t("Withdraw funds ")}<ArrowUpRight size={15} /></Button>
                   <button className="exit-link" disabled={!connected} onClick={() => { setFundAction("send"); setFundAsset(QUOTE.symbol); setModal("funds"); }}><Send size={14} />{t("Send privately")}</button>
                   <button className="exit-link" disabled={!connected} onClick={() => { setFundAction("ragequit"); setFundAsset(QUOTE.symbol); setModal("funds"); }}><LogOut size={14} />{t("Emergency exit (ragequit)")}</button>
+                  <button className="exit-link" disabled={!connected} onClick={() => setModal("notes")}><Coins size={14} />{t("Manage notes")}</button>
                 </section>
                 <section className="treasury-explainer">
                   <Coins size={30} />
@@ -1076,6 +1079,35 @@ export default function Dashboard() {
               <Button className="main-button" disabled={busy || (fundAction !== "feenote" && !(Number(amount) > 0)) || (fundAction === "send" && !recipient.startsWith("lm"))} onClick={() => void fund()}>{busy ? <Loader2 className="animate-spin" /> : <Plus size={16} />} {t("Continue")}</Button>
             </>
           )}
+
+          {modal === "notes" && snap && (() => {
+            const mine = snap.notes.filter((n) => n.symbol === noteAsset);
+            const perDeposit = new Map<number, number>();
+            mine.filter((n) => n.ready).forEach((n) => perDeposit.set(n.deposit, (perDeposit.get(n.deposit) ?? 0) + 1));
+            const pairs = [...perDeposit.values()].reduce((a, c) => a + Math.floor(c / 2), 0);
+            const self = noteAsset !== NATIVE;
+            return (
+              <>
+                <p className="eyebrow orange">{t("TREASURY / NOTES")}</p>
+                <DialogTitle>{t("Your notes.")}</DialogTitle>
+                <DialogDescription>{t("Your balance is held as private notes. Notes from the same deposit can be merged into one, so small remainders reach an order's minimum; notes from different deposits never combine. Splitting cuts one note in two.")}</DialogDescription>
+                <label className="modal-label">{t("Asset")}<Pick value={noteAsset} onChange={setNoteAsset} label="Asset" options={BALANCES.map((s) => ({ value: s, label: s }))} /></label>
+                <dl className="review-details">
+                  {mine.length === 0 && <div><dt>{t("No notes")}</dt><dd>—</dd></div>}
+                  {mine.map((n) => (
+                    <div key={n.index}><dt>{t("Deposit")} {n.deposit} · {t(n.origin)}</dt><dd>{fmtQty(Number(n.amount), locale)} {n.symbol}{n.ready ? "" : ` · ${t("joining")}`}</dd></div>
+                  ))}
+                </dl>
+                <Button className="main-button" disabled={busy || pairs === 0} onClick={() => void run((p) => account!.tidy(noteAsset, self, p), "Notes merged.")}>
+                  {t("Tidy up")} {pairs > 0 ? `(${pairs} ${t(pairs === 1 ? "merge" : "merges")})` : ""}
+                </Button>
+                <p className="footnote">{t(pairs === 0 ? "Nothing to merge: no two ready notes come from the same deposit." : "Merges every pair of notes from the same deposit, one transaction each.")}</p>
+                <label className="modal-label">{t("Split off an amount")}<Input type="number" min="0" value={splitAmount} onChange={(e) => setSplitAmount(e.target.value)} aria-label={t("Split off an amount")} /></label>
+                <Button variant="outline" disabled={busy || !(Number(splitAmount) > 0)} onClick={() => void run((p) => account!.split(noteAsset, splitAmount, self, p), "Note split.")}>{t("Split")}</Button>
+                {self && <p className="footnote">{t("Token merges and splits are sent from your wallet; nothing leaves the pool.")}</p>}
+              </>
+            );
+          })()}
 
           {modal === "proof" && proof && (
             <>

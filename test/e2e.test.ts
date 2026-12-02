@@ -264,7 +264,20 @@ test("split, private transfer and merge", async () => {
   await B.merge("USDC", true);
   await until("merge in the tree", async () => (await B.sync(), notesOf(B).length === n1 - 1));
   expect(total(B)).toBe(b0 - 5_000_000n);
-}, 180_000);
+  // the note manager: two splits, then Tidy up merges the same-deposit pairs back, value unchanged
+  await B.split("USDC", "1", true);
+  await until("first split in the tree", async () => (await B.sync(), notesOf(B).length === n1));
+  await B.split("USDC", "2", true);
+  await until("second split in the tree", async () => (await B.sync(), notesOf(B).length === n1 + 1));
+  const before = notesOf(B).length;
+  const merged = await B.tidy("USDC", true);
+  expect(merged).toBeGreaterThan(0);
+  await until("tidy in the tree", async () => (await B.sync(), notesOf(B).length === before - merged));
+  expect(total(B)).toBe(b0 - 5_000_000n);
+  const listed = B.view().notes.filter((n) => n.symbol === "USDC" && n.ready);
+  expect(listed.length).toBe(notesOf(B).length);
+  expect(listed.every((n) => n.deposit >= 1)).toBe(true);
+}, 240_000);
 
 test("an auditor rebuilds the account from a disclosure grant", async () => {
   const auditor = Wallet.createRandom();

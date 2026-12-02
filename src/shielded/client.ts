@@ -699,6 +699,26 @@ export class ShieldedAccount {
     return this.transact(asset, pair, [], 0n, ZeroAddress, selfSubmit, progress);
   }
 
+  /** Note manager: merge every pair of spendable `symbol` notes from the same deposit, largest first (one transaction
+   * each; notes of different deposits never combine). Returns how many pairs were merged. */
+  async tidy(symbol: string, selfSubmit = false, progress: (s: string) => void = () => {}) {
+    await this.sync();
+    const asset = this.assetOf(symbol);
+    const fee = asset === ETH && !selfSubmit ? BigInt(this.config.relayFees.transactWei) : 0n;
+    const groups = new Map<bigint, Note[]>();
+    for (const n of this.spendableNotes(asset)) groups.set(n.label, [...(groups.get(n.label) ?? []), n]);
+    const pairs: Note[][] = [];
+    for (const notes of groups.values()) {
+      for (let i = 0; i + 1 < notes.length; i += 2) if (notes[i]!.amount + notes[i + 1]!.amount > fee) pairs.push([notes[i]!, notes[i + 1]!]);
+    }
+    if (!pairs.length) throw Error(`You have no two spendable ${symbol} notes from the same deposit.`);
+    for (const [i, pair] of pairs.entries()) {
+      progress(`Merging pair ${i + 1} of ${pairs.length}…`);
+      await this.transact(asset, pair, [], 0n, ZeroAddress, selfSubmit, progress);
+    }
+    return pairs.length;
+  }
+
   /** Split one note of `symbol` into `amountText` and the rest. */
   async split(symbol: string, amountText: string, selfSubmit = false, progress: (s: string) => void = () => {}) {
     await this.sync();
@@ -1051,6 +1071,17 @@ export class ShieldedAccount {
         })
         .reverse(),
       associationRoot: this.approval?.root ?? null,
+      // the note manager: every unspent note, numbered by the deposit it descends from (only same-deposit notes merge)
+      notes: (() => {
+        const deposits = new Map<bigint, number>();
+        return [...this.notes]
+          .filter((n) => !n.spent && n.amount > 0n)
+          .sort((a, b) => a.index - b.index)
+          .map((n) => {
+            if (!deposits.has(n.label)) deposits.set(n.label, deposits.size + 1);
+            return { symbol: this.symbol(n.asset), amount: fmt(n.asset, n.amount), deposit: deposits.get(n.label)!, origin: n.origin, ready: n.index < size, index: n.index };
+          });
+      })(),
       balances: assets.map((asset) => {
         const mine = this.notes.filter((n) => !n.spent && n.amount > 0n && n.asset === asset);
         const inOrders = this.orders

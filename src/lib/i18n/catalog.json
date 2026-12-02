@@ -3542,5 +3542,73 @@
   "Details": [
     "详情",
     "詳細"
+  ],
+  "Manage notes": [
+    "管理票据",
+    "ノートを管理"
+  ],
+  "TREASURY / NOTES": [
+    "金库 / 票据",
+    "トレジャリー / ノート"
+  ],
+  "Your notes.": [
+    "你的票据。",
+    "あなたのノート。"
+  ],
+  "Your balance is held as private notes. Notes from the same deposit can be merged into one, so small remainders reach an order's minimum; notes from different deposits never combine. Splitting cuts one note in two.": [
+    "你的余额以私密票据形式持有。来自同一笔存款的票据可以合并为一张，让零碎余额达到订单的最低锁定额；来自不同存款的票据永不合并。拆分会把一张票据分成两张。",
+    "残高はプライベートなノートとして保持されます。同じ入金から生じたノートは1つに統合でき、端数が注文の最低ロック額に届きます。異なる入金のノートは統合されません。分割は1つのノートを2つに分けます。"
+  ],
+  "No notes": [
+    "没有票据",
+    "ノートなし"
+  ],
+  "Deposit": [
+    "存款",
+    "入金"
+  ],
+  "joining": [
+    "加入中",
+    "追加中"
+  ],
+  "Tidy up": [
+    "整理",
+    "整理する"
+  ],
+  "merge": [
+    "次合并",
+    "件の統合"
+  ],
+  "merges": [
+    "次合并",
+    "件の統合"
+  ],
+  "Nothing to merge: no two ready notes come from the same deposit.": [
+    "无需合并：没有两张可用票据来自同一笔存款。",
+    "統合するものはありません：同じ入金の利用可能なノートが2つありません。"
+  ],
+  "Merges every pair of notes from the same deposit, one transaction each.": [
+    "合并每一对来自同一笔存款的票据，每对一笔交易。",
+    "同じ入金のノートを2つずつ統合します（1組につき1トランザクション）。"
+  ],
+  "Split off an amount": [
+    "拆出一个金额",
+    "金額を分割"
+  ],
+  "Split": [
+    "拆分",
+    "分割"
+  ],
+  "Token merges and splits are sent from your wallet; nothing leaves the pool.": [
+    "代币的合并与拆分由你的钱包发送；资金不会离开资金池。",
+    "トークンの統合・分割はあなたのウォレットから送信されます。資金はプールから出ません。"
+  ],
+  "Notes merged.": [
+    "票据已合并。",
+    "ノートを統合しました。"
+  ],
+  "Note split.": [
+    "票据已拆分。",
+    "ノートを分割しました。"
   ]
 }
