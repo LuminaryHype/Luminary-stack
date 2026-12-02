@@ -29,7 +29,24 @@ export default defineConfig({
   } as { preset?: string },
   // noir's WASM packages must not be pre-bundled in dev (their init fetches the .wasm next to the module). ES worker
   // output so the proving worker (src/shielded/prove.worker.ts) can code-split its WASM.
-  vite: { optimizeDeps: { exclude: ["@aztec/bb.js", "@noir-lang/noir_js", "@noir-lang/acvm_js", "@noir-lang/noirc_abi"] }, worker: { format: "es" } },
+  vite: {
+    // The dev server isolates the same pages (and the local V2 preview) so proving is threaded there too: every
+    // document under them, and every non-document response (scripts, workers, WASM) so their workers may run.
+    plugins: [
+      {
+        name: "luminary-isolate-dev",
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const path = (req.url ?? "").split("?")[0]!;
+            const doc = req.headers["sec-fetch-dest"] === "document";
+            if (!doc || path.startsWith("/dashboard") || path === "/v2") for (const [k, v] of Object.entries(ISOLATED)) res.setHeader(k, v);
+            next();
+          });
+        },
+      },
+    ],
+    optimizeDeps: { exclude: ["@aztec/bb.js", "@noir-lang/noir_js", "@noir-lang/acvm_js", "@noir-lang/noirc_abi"] }, worker: { format: "es" },
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
