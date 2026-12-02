@@ -44,7 +44,7 @@ async function notSanctioned(address: string) {
 }
 
 /** Screening verdicts for `addresses`: cached, refreshed when older than SCREEN_EVERY_SEC, missing when never checked. */
-async function screen(addresses: string[]) {
+export async function screen(addresses: string[]) {
   const now = Math.floor(Date.now() / 1000);
   const verdicts = (await rpc<Record<string, Verdict> | null>("lum_pool_get_state", { p_name: "screening" })) ?? {};
   const due = addresses.filter((a) => !verdicts[a] || now - verdicts[a]!.at > SCREEN_EVERY_SEC).slice(0, MAX_CHECKS_PER_RUN);

@@ -546,7 +546,18 @@ export class ShieldedAccount {
       return;
     }
     const have = BigInt(await this.call(address(asset), ERC20.encodeFunctionData("balanceOf", [this.wallet])));
-    if (have < amount) throw Error(have === 0n ? `Your wallet holds no ${symbol}.` : `Your wallet holds ${fmt(have)} ${symbol}: shield at most ${fmt(have)} ${symbol}.`);
+    if (have >= amount) return;
+    if (have === 0n) throw Error(`Your wallet holds no ${symbol}.`);
+    // at most 6 decimals, rounded down: "shield at most" must be an amount the wallet can actually shield
+    const decimals = this.decimalsOf(asset);
+    const step = decimals > 6 ? 10n ** BigInt(decimals - 6) : 1n;
+    const shown = fmt((have / step) * step);
+    // an order spends one note: a balance below the smallest order could be shielded but never sold
+    const min = BigInt(POOL.decodeFunctionResult("minLock", await this.call(this.config.pool, POOL.encodeFunctionData("minLock", [address(asset)])))[0]) * this.unit(asset);
+    if (have < min) {
+      throw Error(`Your wallet holds ${shown} ${symbol}, less than the smallest ${symbol} order (${fmt(min)} ${symbol} from one deposit). Add ${symbol} to your wallet first, or buy ${symbol} with USDC instead.`);
+    }
+    throw Error(`Your wallet holds ${shown} ${symbol}: shield at most ${shown} ${symbol}.`);
   }
 
   /** Deposit HYPE ("HYPE") or a market's token from the connected wallet into a new note, plus the pool's deposit fee. */

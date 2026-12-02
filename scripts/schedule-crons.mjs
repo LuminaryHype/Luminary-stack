@@ -8,6 +8,7 @@ const JOBS = [
   ["lum-tick", "* * * * *", "/api/cron/tick"],
   ["lum-nav", "*/5 * * * *", "/api/cron/nav"],
   ["lum-calendar", "7 * * * *", "/api/cron/calendar"],
+  ["lum-v2", "* * * * *", "/api/cron/v2"],
 ];
 
 const sql = postgres(process.env.DATABASE_URL, { ssl: "require", max: 1, onnotice: () => {} });
