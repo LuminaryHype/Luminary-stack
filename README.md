@@ -268,7 +268,8 @@ tests and verifiers, before any deployment.
 | Lane between Elysium and HyperEVM: value moves between the two pools in seconds from pre-positioned inventory, each lane attested and capped per epoch | Built and tested with real proofs |
 | Layered swap: routes of up to three hops (a call on Elysium, the lane, a HyperCore leg) with fresh keys per hop, outputs in standard sizes over several calls, a per-hop set-size warning | Built and tested: the route planner, and spot calls on HyperEVM whose remainder trades on HyperCore with every fill read back from the desk's own balances |
 | Outcome markets (HIP-4): sealed calls on YES and NO at one price, fully collateralised (the desk splits or merges exactly the complete sets each call creates), resolution with a veto window, claims | Built and tested with real proofs |
-| LUMI staking tiers, web app and SDK | Planned |
+| LUMI: staking tiers proven privately (a perk claimed without revealing which staker), operator bonds with slashing, fee split, buy-and-burn, funding rebate, listing votes | Built and tested |
+| V2 web app and SDK | Planned |
 
 Every V2 milestone ships with Noir circuit tests and Foundry tests; the commits of this repository name each step.
 
