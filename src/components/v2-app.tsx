@@ -84,15 +84,15 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, setTick] = useState(0);
-  // a payment link (/v2#send=lm…) opens on the Send tab, addressed to the link's owner
-  const [paidTo] = useState(() => {
+  // a payment link (/v2#send=lm…) offers its address; nothing is filled in until the user confirms it, full address shown
+  const [paidTo, setPaidTo] = useState(() => {
     const m = typeof window === "undefined" ? null : /^#send=(lm[1-9A-HJ-NP-Za-km-z]+)$/.exec(window.location.hash);
     return m && parseShieldedAddress(m[1]!) ? m[1]! : "";
   });
-  const [tab, setTab] = useState(paidTo ? "send" : "deposit");
+  const [tab, setTab] = useState("deposit");
   const [sharing, setSharing] = useState(false);
   const [allOrders, setAllOrders] = useState(false);
-  const [form, setForm] = useState({ dep: "", depToken: "", to: paidTo, sendAmt: "", sendToken: "", wdAmt: "", wdToken: "", market: "4", qty: "0.5", limit: "", buy: "buy" });
+  const [form, setForm] = useState({ dep: "", depToken: "", to: "", sendAmt: "", sendToken: "", wdAmt: "", wdToken: "", market: "4", qty: "0.5", limit: "", buy: "buy" });
 
   const run = async (label: string, f: () => Promise<unknown>) => {
     setBusy(label);
@@ -247,7 +247,7 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
             <Button className="main-button" disabled={!!busy} onClick={unlock}>
               <Wallet size={16} /> {net === "local" ? "Unlock my V2 account" : "Connect wallet and unlock"}
             </Button>
-            {paidTo && note(`You opened a payment link: after you unlock, Send is ready for ${paidTo.slice(0, 14)}…`)}
+            {paidTo && note("You opened a payment link: after you unlock, you can check its address and choose to send to it.")}
             {net === "elysium" && note("One signature, the same as V1's: it derives your private keys on this device. Nothing is sent anywhere.")}
             {progress}
             {error && note(error, "error")}
@@ -315,6 +315,31 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
         <span className={`v2-pill ${open ? "open" : "closed"}`}>{open ? "MARKETS OPEN" : "NOT OPEN YET"}</span>
       </section>
       {sharing && <ShareAddress address={shieldedAddress(acct.keys)} />}
+      {paidTo && (
+        <section className="panel v2-paylink">
+          <div className="v2-share-text">
+            <strong>Payment link: send to this address?</strong>
+            <code>{paidTo}</code>
+            <small className="muted">Check the whole address with the person who sent you the link. Nothing is filled in until you choose it.</small>
+            <span className="v2-share-actions">
+              <button
+                type="button"
+                className="small-link"
+                onClick={() => {
+                  setForm((f) => ({ ...f, to: paidTo }));
+                  setTab("send");
+                  setPaidTo("");
+                }}
+              >
+                <Send size={12} /> Use this address
+              </button>
+              <button type="button" className="small-link" onClick={() => setPaidTo("")}>
+                Dismiss
+              </button>
+            </span>
+          </div>
+        </section>
+      )}
 
       <div className="v2-grid">
         <div className="v2-col">
@@ -586,7 +611,7 @@ function ShareAddress({ address }: { address: string }) {
         </span>
         <small className="muted">
           Anyone can send to this address from their own V2 account; only you can open what arrives. Sharing it reveals nothing about your
-          balance or your trades. The payment link opens V2 with Send ready for you.
+          balance or your trades. The payment link opens V2 and offers your address to send to, after the sender checks it.
         </small>
       </div>
     </section>
