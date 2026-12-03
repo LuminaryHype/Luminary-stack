@@ -8,7 +8,7 @@
 import type { CompiledCircuit } from "@noir-lang/noir_js";
 import { BrowserProvider, Contract, HDNodeWallet, Interface, JsonRpcProvider, Mnemonic, formatUnits, parseUnits } from "ethers";
 import { AlertTriangle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Copy, Info, KeyRound, ListOrdered, Loader2, LockKeyhole, QrCode, RefreshCw, Send, Share2, ShieldCheck, Wallet } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -47,6 +47,14 @@ const POOL = new Interface([
 ]);
 const REGISTRY = new Interface(["function market(uint32) view returns (tuple(uint8 kind, uint8 refSource, address asset, address quote, address feed, uint32 coreIndex, uint88 unit, uint16 bandBps, uint32 maxAge, uint32 callInterval, uint16 maxLeverageX10, uint128 orderCap, uint128 callCap, uint128 netCap, uint8 minParticipants, bool listed))"]);
 const ERC20 = new Interface(["function symbol() view returns (string)", "function decimals() view returns (uint8)"]);
+// the V2 calls the relayer sends (server/luminary/v2/relay.ts): their selectors
+const RELAYED = new Set(
+  new Interface([
+    "function transact(tuple(bytes32 root, bytes32 aspRoot, bytes32[2] nullifiers, bytes32[2] outputs, uint8 kind, address asset, uint256 released, uint256 fee, address to, address relayer),bytes,bytes)",
+    "function placeOrder(uint256,tuple(bytes32 root, bytes32 nullifier, bytes32 feeNullifier, bytes32 change, bytes32 feeChange, bytes32 commitment, address relayer, uint256 fee, bytes32 aspRoot),bytes,bytes)",
+    "function reclaim(uint256,uint256,bytes32,bytes32,bytes)",
+  ]).fragments.map((f) => (f as unknown as { selector: string }).selector),
+);
 
 interface Token {
   address: string;
@@ -92,6 +100,10 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
   });
   const [tab, setTab] = useState("deposit");
   const [sharing, setSharing] = useState(false);
+  // send through the Luminary relayer (default): the wallet appears on chain only for deposits
+  const [relay, setRelay] = useState(true);
+  const relayOn = useRef(true);
+  relayOn.current = relay;
   const [allOrders, setAllOrders] = useState(false);
   const [form, setForm] = useState({ dep: "", depToken: "", to: "", sendAmt: "", sendToken: "", wdAmt: "", wdToken: "", market: "4", qty: "0.5", limit: "", buy: "buy" });
 
@@ -173,11 +185,23 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
         const signer = await new BrowserProvider(eth as never).getSigner();
         wallet = await signer.getAddress();
         sign = (m) => signer.signMessage(m);
-        send = async (to, data, value = 0n) => {
+        const fromWallet = async (to: string, data: string, value = 0n) => {
           await switchChain();
           const r = await (await signer.sendTransaction({ to, data, value })).wait();
           if (r?.status !== 1) throw new Error("The transaction failed on chain.");
           return r.hash;
+        };
+        // transfers, withdrawals, orders and reclaims go through the Luminary relayer (it pays the gas, so this wallet
+        // does not appear); deposits and token approvals come from the wallet, as their tokens do
+        send = async (to, data, value = 0n) => {
+          if (!relayOn.current || value !== 0n || to.toLowerCase() !== N.pool.toLowerCase() || !RELAYED.has(data.slice(0, 10))) return fromWallet(to, data, value);
+          const r = (await (await fetch("/api/v2/relay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ data }) })).json()) as {
+            ok: boolean;
+            data?: { tx: string };
+            error?: string;
+          };
+          if (!r.ok || !r.data) throw new Error(`${r.error ?? "the relayer did not answer"} (you can switch the relayer off and send from your wallet)`);
+          return r.data.tx;
         };
       }
       const token = async (address: string): Promise<Token> => ({
@@ -316,6 +340,14 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
               <QrCode size={11} /> {sharing ? "hide" : "share"}
             </button>
           </small>
+          {net === "elysium" && (
+            <label className="v2-relay-toggle">
+              <input type="checkbox" checked={relay} onChange={(e) => setRelay(e.target.checked)} />
+              {relay
+                ? "Private sending on: Luminary's relayer sends your transfers, withdrawals and orders and pays the gas, so your wallet only appears when you deposit."
+                : "Private sending off: transfers, withdrawals and orders are sent from your wallet, which pays the gas and appears on chain."}
+            </label>
+          )}
         </div>
         <span className={`v2-pill ${open ? "open" : "closed"}`}>{open ? "MARKETS OPEN" : "NOT OPEN YET"}</span>
       </section>

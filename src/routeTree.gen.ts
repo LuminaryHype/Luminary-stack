@@ -43,6 +43,7 @@ import { Route as ApiPoolRelayRouteImport } from './routes/api/pool_.relay'
 import { Route as ApiV2AssociationRouteImport } from './routes/api/v2.association'
 import { Route as ApiV2LogsRouteImport } from './routes/api/v2.logs'
 import { Route as ApiV2PqkeyRouteImport } from './routes/api/v2.pqkey'
+import { Route as ApiV2RelayRouteImport } from './routes/api/v2.relay'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -214,6 +215,11 @@ const ApiV2PqkeyRoute = ApiV2PqkeyRouteImport.update({
   path: '/api/v2/pqkey',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV2RelayRoute = ApiV2RelayRouteImport.update({
+  id: '/api/v2/relay',
+  path: '/api/v2/relay',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -250,6 +256,7 @@ export interface FileRoutesByFullPath {
   '/api/v2/association': typeof ApiV2AssociationRoute
   '/api/v2/logs': typeof ApiV2LogsRoute
   '/api/v2/pqkey': typeof ApiV2PqkeyRoute
+  '/api/v2/relay': typeof ApiV2RelayRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -286,6 +293,7 @@ export interface FileRoutesByTo {
   '/api/v2/association': typeof ApiV2AssociationRoute
   '/api/v2/logs': typeof ApiV2LogsRoute
   '/api/v2/pqkey': typeof ApiV2PqkeyRoute
+  '/api/v2/relay': typeof ApiV2RelayRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -323,6 +331,7 @@ export interface FileRoutesById {
   '/api/v2/association': typeof ApiV2AssociationRoute
   '/api/v2/logs': typeof ApiV2LogsRoute
   '/api/v2/pqkey': typeof ApiV2PqkeyRoute
+  '/api/v2/relay': typeof ApiV2RelayRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -361,6 +370,7 @@ export interface FileRouteTypes {
     | '/api/v2/association'
     | '/api/v2/logs'
     | '/api/v2/pqkey'
+    | '/api/v2/relay'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -397,6 +407,7 @@ export interface FileRouteTypes {
     | '/api/v2/association'
     | '/api/v2/logs'
     | '/api/v2/pqkey'
+    | '/api/v2/relay'
   id:
     | '__root__'
     | '/'
@@ -433,6 +444,7 @@ export interface FileRouteTypes {
     | '/api/v2/association'
     | '/api/v2/logs'
     | '/api/v2/pqkey'
+    | '/api/v2/relay'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -470,6 +482,7 @@ export interface RootRouteChildren {
   ApiV2AssociationRoute: typeof ApiV2AssociationRoute
   ApiV2LogsRoute: typeof ApiV2LogsRoute
   ApiV2PqkeyRoute: typeof ApiV2PqkeyRoute
+  ApiV2RelayRoute: typeof ApiV2RelayRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -712,6 +725,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV2PqkeyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v2/relay': {
+      id: '/api/v2/relay'
+      path: '/api/v2/relay'
+      fullPath: '/api/v2/relay'
+      preLoaderRoute: typeof ApiV2RelayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -750,6 +770,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV2AssociationRoute: ApiV2AssociationRoute,
   ApiV2LogsRoute: ApiV2LogsRoute,
   ApiV2PqkeyRoute: ApiV2PqkeyRoute,
+  ApiV2RelayRoute: ApiV2RelayRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -280,7 +280,7 @@ and the lock is reclaimed. Withdraw to the wallet you unlocked with, or send pri
 | Who can open a sealed order before the call | the 2-of-3 committee (all three shares held by the team today) | the operator's key (held by the team) |
 | Screening | ScreeningGate + association set | the same, with its own gate |
 | Proofs | made in the browser | made in the browser (deposit, order, withdrawal); the keeper proves the clearing |
-| Who sends the transaction | your wallet, or a relayer for orders (the wallet stays unlinked) | your wallet (a relayer is not built for V2 yet) |
+| Who sends the transaction | your wallet, or a relayer for orders (the wallet stays unlinked) | the Luminary relayer for transfers, withdrawals, orders and reclaims, free (Luminary pays the gas); your wallet only deposits |
 | Sealing | ECIES (secp256k1) | **post-quantum**: orders hybrid-sealed (ECIES + ML-KEM-768, FIPS 203); each order's results under its own AES-256 key; payments to V2 addresses hybrid-sealed too |
 | Caps | per market | about $100 an order, $500 a call |
 
@@ -290,6 +290,12 @@ entries, set the screening gate and register modules, and a registered module ca
 funds currently rely on that key: that is why its caps are very low. V2 orders are sealed to one operator key held by
 the team (not a 2-of-3 committee). The pool keeps the `ragequit` exit (a deposit back to its depositor, needing nothing
 from the team); the V2 page has no button for it yet.
+
+**Private sending** (`src/server/luminary/v2/relay.ts`): the V2 app sends transfers, withdrawals, orders and order
+reclaims through Luminary's relayer, which pays the gas, so a user's wallet appears on chain only when it deposits.
+None of these calls depends on who sends it, and they carry no relayer fee, so the proof binds no relayer and the
+relayer can only forward it: it simulates each call first, sends it once (the same call again returns its first
+transaction), and keeps to a daily budget. Users can switch it off and send from their wallet.
 
 **Post-quantum sealing** (`src/shielded/v2/pq.ts`): sealed orders are encrypted with an elliptic-curve exchange *and*
 ML-KEM-768, so data recorded on chain today stays sealed against a future quantum computer ("harvest now, decrypt

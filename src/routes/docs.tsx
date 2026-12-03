@@ -198,6 +198,10 @@ function Docs() {
           </p>
           <ul>
             <li>
+              <strong>Private sending.</strong> Transfers, withdrawals, orders and order reclaims are sent by Luminary's relayer, which pays the gas,
+              so your wallet appears on chain only when you deposit. It is on by default; switch it off on your account to send from your wallet.
+            </li>
+            <li>
               <strong>Hourly sealed calls.</strong> Each market (UBTC, UETH, USOL and WHYPE against USDC) has a call every full hour. Orders are
               sealed until the call; then every crossable order fills at one price within 5% of the Chainlink reference, proven on chain.
             </li>
