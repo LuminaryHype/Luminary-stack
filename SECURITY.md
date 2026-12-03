@@ -14,7 +14,7 @@ with funds you do not own, and do not attack the RPC, the website or other users
 
 ## Scope
 
-In scope: `contracts/src`, `circuits/`, `src/server/luminary`, `src/routes/api`, `src/shielded`,
+In scope: `contracts/src` (V2 in `contracts/src/v2`), `circuits/`, `circuits_v2/`, `src/server/luminary`, `src/routes/api`, `src/shielded`,
 `supabase/migrations`, the deploy and check scripts. The frontend UI and the test mocks (`contracts/test/mocks`) are
 out of scope. Each audit run's grade and findings are in `.audit-grade/`.
 
@@ -183,6 +183,14 @@ These are known, documented and accepted at launch. Each names what would change
 Closed with the 2026-10-19 mainnet deploy (on the retired previous chain): the hot-EOA owner that also priced the
 market (now a 48-hour timelock under the Safe, and Chainlink prices) and the note tree's 2^20-leaf limit (trees now
 roll over; every root of a full tree stays valid).
+
+14. **V2 is owned by a single team key** (`contracts|contracts/src/v2/PoolV2.sol|single-key-owner`). V2 spot on Elysium
+   (`contracts/deployments/99901-v2.json`) is live with very low caps (about $100 an order, $500 a call). Its PoolV2,
+   MarketRegistry and ScreeningGate are owned by the V2 deployer, one key with no timelock: it can change caps, fees and
+   markets, pause entries, set the gate, and register a module, and a module can pay out pool funds
+   (`PoolV2.moduleWithdraw`). V2 orders are sealed to one team-held operator key, not a threshold committee. Users keep
+   `ragequit` (a deposit back to its depositor; the V2 page has no button for it yet). Bounded by the caps; retired by
+   moving V2's ownership to the 48-hour timelock (V1's owner) before the caps rise.
 
 ## Leaked secret record
 

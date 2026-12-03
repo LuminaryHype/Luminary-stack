@@ -283,6 +283,13 @@ and the lock is reclaimed. Withdraw to the wallet you unlocked with, or send pri
 | Who sends the transaction | your wallet, or a relayer for orders (the wallet stays unlinked) | your wallet (a relayer is not built for V2 yet) |
 | Caps | per market | about $100 an order, $500 a call |
 
+**Who controls V2 today.** V1's contracts are owned by a 48-hour timelock; V2's PoolV2, MarketRegistry and
+ScreeningGate are owned by **a single team key with no delay**. That key can change caps, fees and markets, pause
+entries, set the screening gate and register modules, and a registered module can move funds out of the pool, so V2's
+funds currently rely on that key: that is why its caps are very low. V2 orders are sealed to one operator key held by
+the team (not a 2-of-3 committee). The pool keeps the `ragequit` exit (a deposit back to its depositor, needing nothing
+from the team); the V2 page has no button for it yet.
+
 | V2 contract (Elysium, 99901) | Address |
 | --- | --- |
 | PoolV2 | [`0x8B474488993310fF56dB55690Df6Ec8E636C57B5`](https://elysium.kinetiq.xyz/address/0x8B474488993310fF56dB55690Df6Ec8E636C57B5) |

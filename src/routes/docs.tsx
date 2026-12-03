@@ -226,6 +226,15 @@ function Docs() {
             address is visible as the sender.
           </p>
           <p>
+            <strong>Who controls V2 today.</strong> Unlike V1, whose contracts are owned by a 48-hour timelock, V2's pool, market registry and
+            screening gate are owned by <strong>a single team key with no delay</strong>. That key can change caps, fees and markets, pause new
+            deposits and orders, set the screening gate and register a module, and a registered module can move funds out of the pool. So V2's
+            funds currently rely on that one key, which is why its caps are kept very low. V2 orders are sealed to one operator key held by the team
+            (not V1's 2-of-3 committee): if that key leaked, orders waiting for a call could be read. The pool contract keeps a{" "}
+            <code>ragequit</code> exit (a deposit back to the wallet that made it, needing nothing from the team), but the V2 page does not have a
+            button for it yet.
+          </p>
+          <p>
             <strong>Not live in V2 yet:</strong> leveraged products and Hyperliquid-hedged perps, Square notes, outcome markets and the lane
             between pools. They are built and tested but stay off until their own mainnet checks pass. V2 is new: start small.
           </p>
@@ -431,6 +440,7 @@ function Docs() {
           </p>
           <ul>
             <li>The team holds all three committee shares, so it can read sealed orders before the call, until independent members hold them.</li>
+            <li>V2 (live, very low caps) is owned by a single team key with no timelock, which can register a module able to move V2 pool funds; its orders are sealed to one team-held operator key.</li>
             <li>The Safe's three signer keys are kept on one computer, so one compromise of it gives a quorum. The 48-hour timelock bounds what a compromise could do, and exits stay open.</li>
             <li>The tokens are only as good as the bridges and issuers behind them. WHYPE crosses through its own bridge gateway, and its token contract is upgradeable.</li>
             <li>Prices cross a bridge and can lag within the 25-hour limit. Use limit prices.</li>
