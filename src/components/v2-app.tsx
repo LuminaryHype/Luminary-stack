@@ -7,7 +7,7 @@
 //   net "local": the local anvil deployment with anvil's dev accounts (dev server only).
 import type { CompiledCircuit } from "@noir-lang/noir_js";
 import { BrowserProvider, Contract, HDNodeWallet, Interface, JsonRpcProvider, Mnemonic, formatUnits, parseUnits } from "ethers";
-import { AlertTriangle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Copy, Info, KeyRound, ListOrdered, Loader2, LockKeyhole, RefreshCw, Send, ShieldCheck, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Copy, Info, KeyRound, ListOrdered, Loader2, LockKeyhole, QrCode, RefreshCw, Send, Share2, ShieldCheck, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CHAIN_HEX, CONFIG } from "@/lib/luminary-config";
 import { injectedWallet } from "@/lib/luminary-client";
-import { KEY_MESSAGE, keysFromSignature, shieldedAddress } from "@/shielded/crypto";
+import { KEY_MESSAGE, keysFromSignature, parseShieldedAddress, shieldedAddress } from "@/shielded/crypto";
 import { type Input as ProofInput, prove } from "@/shielded/prove";
 import { ready } from "@/shielded/protocol";
 import { type LiveOrder, V2LiveAccount } from "@/shielded/v2/account";
@@ -84,9 +84,15 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, setTick] = useState(0);
-  const [tab, setTab] = useState("deposit");
+  // a payment link (/v2#send=lm…) opens on the Send tab, addressed to the link's owner
+  const [paidTo] = useState(() => {
+    const m = typeof window === "undefined" ? null : /^#send=(lm[1-9A-HJ-NP-Za-km-z]+)$/.exec(window.location.hash);
+    return m && parseShieldedAddress(m[1]!) ? m[1]! : "";
+  });
+  const [tab, setTab] = useState(paidTo ? "send" : "deposit");
+  const [sharing, setSharing] = useState(false);
   const [allOrders, setAllOrders] = useState(false);
-  const [form, setForm] = useState({ dep: "", depToken: "", to: "", sendAmt: "", sendToken: "", wdAmt: "", wdToken: "", market: "4", qty: "0.5", limit: "", buy: "buy" });
+  const [form, setForm] = useState({ dep: "", depToken: "", to: paidTo, sendAmt: "", sendToken: "", wdAmt: "", wdToken: "", market: "4", qty: "0.5", limit: "", buy: "buy" });
 
   const run = async (label: string, f: () => Promise<unknown>) => {
     setBusy(label);
@@ -241,6 +247,7 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
             <Button className="main-button" disabled={!!busy} onClick={unlock}>
               <Wallet size={16} /> {net === "local" ? "Unlock my V2 account" : "Connect wallet and unlock"}
             </Button>
+            {paidTo && note(`You opened a payment link: after you unlock, Send is ready for ${paidTo.slice(0, 14)}…`)}
             {net === "elysium" && note("One signature, the same as V1's: it derives your private keys on this device. Nothing is sent anywhere.")}
             {progress}
             {error && note(error, "error")}
@@ -299,11 +306,15 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
             {acct.wallet.slice(0, 6)}…{acct.wallet.slice(-4)} · shielded address {shieldedAddress(acct.keys).slice(0, 18)}…{" "}
             <button type="button" className="small-link" onClick={() => void navigator.clipboard?.writeText(shieldedAddress(acct.keys))}>
               <Copy size={11} /> copy
+            </button>{" "}
+            <button type="button" className="small-link" onClick={() => setSharing((x) => !x)}>
+              <QrCode size={11} /> {sharing ? "hide" : "share"}
             </button>
           </small>
         </div>
         <span className={`v2-pill ${open ? "open" : "closed"}`}>{open ? "MARKETS OPEN" : "NOT OPEN YET"}</span>
       </section>
+      {sharing && <ShareAddress address={shieldedAddress(acct.keys)} />}
 
       <div className="v2-grid">
         <div className="v2-col">
@@ -534,5 +545,50 @@ function Pick({ value, onChange, options, label }: { value: string; onChange: (v
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+/** Your shielded address to share: a QR code, the address and a link that opens V2's Send tab addressed to you. Showing
+ * it reveals nothing about your balance or activity; it is how others send to you privately. */
+function ShareAddress({ address }: { address: string }) {
+  const [svg, setSvg] = useState("");
+  const [copied, setCopied] = useState("");
+  const link = `${typeof window === "undefined" ? "https://useluminaries.com" : window.location.origin}/v2#send=${address}`;
+  useEffect(() => {
+    void import("qrcode").then((QR) =>
+      QR.toString(address, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#e8f1f5", light: "#0e151a" } }).then(setSvg),
+    );
+  }, [address]);
+  const copy = (what: string, text: string) => {
+    void navigator.clipboard?.writeText(text);
+    setCopied(what);
+    setTimeout(() => setCopied(""), 1500);
+  };
+  return (
+    <section className="panel v2-share">
+      {/* the SVG is the qrcode library's own output for this address */}
+      <div className="v2-qr" aria-label="QR code of your shielded address" dangerouslySetInnerHTML={{ __html: svg }} />
+      <div className="v2-share-text">
+        <strong>Receive privately</strong>
+        <code>{address}</code>
+        <span className="v2-share-actions">
+          <button type="button" className="small-link" onClick={() => copy("address", address)}>
+            <Copy size={12} /> {copied === "address" ? "copied" : "copy address"}
+          </button>
+          <button type="button" className="small-link" onClick={() => copy("link", link)}>
+            <Copy size={12} /> {copied === "link" ? "copied" : "copy payment link"}
+          </button>
+          {typeof navigator !== "undefined" && "share" in navigator && (
+            <button type="button" className="small-link" onClick={() => void navigator.share({ title: "Send to me on Luminary", url: link }).catch(() => {})}>
+              <Share2 size={12} /> share
+            </button>
+          )}
+        </span>
+        <small className="muted">
+          Anyone can send to this address from their own V2 account; only you can open what arrives. Sharing it reveals nothing about your
+          balance or your trades. The payment link opens V2 with Send ready for you.
+        </small>
+      </div>
+    </section>
   );
 }

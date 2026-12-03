@@ -197,3 +197,10 @@ html:not(:lang(en)) .dashboard-header .header-actions{gap:10px}
 .v2-app .panel-title h2{font-size:15px;line-height:1.3;margin:0;letter-spacing:-.01em;font-weight:500}
 .v2-app .panel-title{padding:18px 22px 16px}
 .v2-unlock{max-width:560px}
+.v2-share{display:flex;flex-wrap:wrap;gap:20px;align-items:center;padding:20px 22px}
+.v2-qr{width:156px;height:156px;flex:none;border-radius:4px;overflow:hidden;background:#0e151a}
+.v2-qr svg{width:100%;height:100%;display:block}
+.v2-share-text{display:grid;gap:8px;min-width:0;flex:1 1 260px}
+.v2-share-text code{font-size:11px;color:#c0ccd4;overflow-wrap:anywhere;line-height:1.5}
+.v2-share-actions{display:flex;flex-wrap:wrap;gap:14px}
+.v2-strip .who .small-link{display:inline-flex;align-items:center;gap:4px;margin-right:12px}
