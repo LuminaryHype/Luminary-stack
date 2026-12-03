@@ -308,6 +308,37 @@ wallet signatures.
 Every V2 contract on Elysium, its six proof verifiers and their libraries included, is verified on Sourcify (a
 bytecode match of this repository's source).
 
+### V2 cards
+
+**Prepaid Visa and Mastercard cards, bought and topped up from the V2 shielded balance**, at
+[useluminaries.com/v2/cards](https://useluminaries.com/v2/cards). Nothing on chain links a card to the wallet that funded
+the pool.
+
+- **Your cards key.** The same signature that opens V2 derives a card key from the account's spending secret. Every
+  request to the card service is signed by it (method, path, time and body), so the service knows which cards are
+  yours without ever learning your wallet.
+- **Paying privately.** Buying a card or topping one up, your device proves a private V2 payment of USDC to the
+  Luminary card treasury (a shielded account) and hands the transaction to the card service instead of sending it. The
+  service opens the payment, checks it pays the treasury exactly the price or amount asked, and sends it from its own
+  relayer wallet: your wallet never appears, and the payment carries no fee. Once it is mined, the card is issued or
+  topped up by the card issuer.
+- **Never lost, never twice.** Every card and top-up is recorded by its reference, which is also the issuer's
+  idempotency key. A payment backs one card or top-up only; an outcome that is not clear is checked again, never resent;
+  if the issuer refuses after you paid, it is retried until it goes through. A background job completes them even if
+  you close the page.
+- **Using the card.** The number, expiry and CVV appear on your screen for one minute, after your wallet signs again
+  and with a request that works once; they are never stored or logged by Luminary. Online payments that ask for a 3-D
+  Secure code: the code is shown on the card's page.
+- **Prices and limits.** A card costs $10 (online) or $20 (Apple Pay and Google Pay); top-ups go from $5 to $100, and
+  the issuer keeps 2.8% plus a network fee. One new card a day and three per account while cards are new.
+- **What others can see.** On chain: a payment into the pool from a relayer, nothing more. The card issuer (Izipay)
+  sees each card's top-ups and purchases, and merchants see purchases, as with any card. Luminary, receiving each
+  payment for the card account, can see which deposit it came from, as with any V2 note it receives. Cards are prepaid
+  and held by the issuer: keep on them only what you plan to spend.
+
+The card service is built privately for now and runs on the same server as the V2 app; its commits here are named
+"V2 cards".
+
 | Milestone | Status |
 | --- | --- |
 | Typed notes (asset, margin, position, ticket, Square, outcome), `PoolV2`, `MarketRegistry`, V1 → V2 migration | Built and tested |
@@ -324,6 +355,7 @@ bytecode match of this repository's source).
 | The V2 app's core: an account read only from the chain (keys from one wallet signature; deposit, private transfer to a shielded address, withdraw), sealed spot orders placed and cancelled from it, and a keeper that runs calls on its own (schedule, pin at the call time, open the sealed orders, clear, prove, settle in one transaction, seal each fill back to its owner) | Built and tested on a local V2 chain with real proofs; the app page drives it in the browser |
 | HyperCore checks on HyperEVM mainnet (a tiny test deployment) | Units confirmed live (margin and HyperEVM transfers), one USDC bridging bug found and fixed; HyperEVM's 2M-gas normal blocks cannot take a user's V2 proof (~3.9M gas), so V2 spot moved to Elysium |
 | V2 spot on Elysium: pool, verifiers, screening gate, four markets, server index and association set, keeper, the app page | **Live** (very low caps); first mainnet test passed end to end |
+| V2 cards: prepaid Visa and Mastercard cards bought and topped up privately from the shielded balance, card details shown once behind a fresh signature | **Live** |
 | Leveraged and HyperCore products (tickets, perps, Square, outcomes) | Next |
 
 Every V2 milestone ships with Noir circuit tests and Foundry tests; the commits of this repository name each step.

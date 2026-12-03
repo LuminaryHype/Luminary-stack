@@ -17,6 +17,7 @@ const SECTIONS = [
   ["auctions", "How a call auction works"],
   ["rfq", "RFQ blocks"],
   ["v2", "V2: private spot (live)"],
+  ["cards", "V2 cards (live)"],
   ["funds", "Your funds"],
   ["privacy", "What is private, what is public"],
   ["proofs", "Zero-knowledge proofs"],
@@ -288,6 +289,47 @@ function Docs() {
             Every V2 contract, its proof verifiers and their libraries included, is verified on Sourcify as a bytecode match of the public
             source. Source, circuits and tests: <A href={`${REPO}/tree/main/contracts/src/v2`}>contracts/src/v2</A>,{" "}
             <A href={`${REPO}/tree/main/circuits_v2`}>circuits_v2</A>, <A href={`${REPO}/tree/main/src/shielded/v2`}>src/shielded/v2</A>.
+          </p>
+        </Section>
+
+        <Section id="cards" title="V2 cards (live)">
+          <p>
+            Prepaid Visa and Mastercard cards, bought and topped up from your V2 shielded balance. Open them at{" "}
+            <A href="/v2/cards">useluminaries.com/v2/cards</A>. Nothing on chain links a card to the wallet that funded the pool.
+          </p>
+          <ul>
+            <li>
+              <strong>Unlock.</strong> The same signature that opens V2. It derives a card key from your account's spending secret; every request
+              to the card service is signed by it, so the service knows which cards are yours without learning your wallet.
+            </li>
+            <li>
+              <strong>Buy a card.</strong> Pick an online Visa or Mastercard ($10) or a Mastercard for Apple Pay and Google Pay ($20). Your
+              device proves a private payment of USDC from your shielded balance to the Luminary card account; our relayer sends it, so your
+              wallet never appears and the payment carries no fee. Once it is mined the card is issued, usually within two minutes.
+            </li>
+            <li>
+              <strong>Top up.</strong> From $5 to $100 at a time, paid the same way. The card issuer keeps 2.8% plus a network fee, so about $4.76
+              of a $5 top-up lands on the card.
+            </li>
+            <li>
+              <strong>Use it.</strong> Open a card and choose Show card details: your wallet signs again, then the number, expiry and CVV show on
+              your screen for one minute. They are never stored or logged by Luminary. If a shop asks for a verification code, Check for a
+              verification code shows it.
+            </li>
+            <li>
+              <strong>Never lost, never twice.</strong> Every card and top-up is recorded by its reference. One payment backs one card or top-up;
+              if the issuer refuses after you paid, it is retried until it goes through, even if you close the page. If the card account is
+              short, you are told before anything is paid.
+            </li>
+            <li>
+              <strong>Limits while cards are new.</strong> One new card a day and three per account.
+            </li>
+          </ul>
+          <p>
+            <strong>What others can see.</strong> On chain: a payment into the pool sent by a relayer, nothing more. The card issuer (Izipay)
+            sees your card's top-ups and purchases, and merchants see purchases, as with any card. Luminary, receiving each payment for the card
+            account, can see which deposit it came from, as with any V2 note it receives. Cards are prepaid and held by the issuer: keep on them
+            only what you plan to spend.
           </p>
         </Section>
 
