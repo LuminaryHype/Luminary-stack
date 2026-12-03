@@ -7,11 +7,17 @@
 //   net "local": the local anvil deployment with anvil's dev accounts (dev server only).
 import type { CompiledCircuit } from "@noir-lang/noir_js";
 import { BrowserProvider, Contract, HDNodeWallet, Interface, JsonRpcProvider, Mnemonic, formatUnits, parseUnits } from "ethers";
+import { AlertTriangle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Copy, Info, KeyRound, ListOrdered, Loader2, LockKeyhole, RefreshCw, Send, ShieldCheck, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CHAIN_HEX, CONFIG } from "@/lib/luminary-config";
 import { injectedWallet } from "@/lib/luminary-client";
 import { KEY_MESSAGE, keysFromSignature, shieldedAddress } from "@/shielded/crypto";
-import { type Input, prove } from "@/shielded/prove";
+import { type Input as ProofInput, prove } from "@/shielded/prove";
 import { ready } from "@/shielded/protocol";
 import { type LiveOrder, V2LiveAccount } from "@/shielded/v2/account";
 import { proverThreads } from "@/shielded/v2/theater";
@@ -63,7 +69,7 @@ async function proveIn(circuit: string, inputs: Record<string, unknown>) {
   const load = circuits[`../shielded/v2/circuits/${circuit}.json`];
   if (!load) throw new Error(`${circuit} is not available here`);
   const c = ((await load()) as { default: CompiledCircuit }).default;
-  return (await prove(c, inputs as Record<string, Input>, proverThreads())).proof;
+  return (await prove(c, inputs as Record<string, ProofInput>, proverThreads())).proof;
 }
 
 export function LiveAccount({ net = "local" }: { net?: Net }) {
@@ -78,7 +84,9 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, setTick] = useState(0);
-  const [form, setForm] = useState({ dep: "30", depToken: "", to: "", sendAmt: "5", sendToken: "", wdAmt: "5", wdToken: "", market: "1", qty: "0.01", limit: "", buy: "buy" });
+  const [tab, setTab] = useState("deposit");
+  const [allOrders, setAllOrders] = useState(false);
+  const [form, setForm] = useState({ dep: "", depToken: "", to: "", sendAmt: "", sendToken: "", wdAmt: "", wdToken: "", market: "4", qty: "0.5", limit: "", buy: "buy" });
 
   const run = async (label: string, f: () => Promise<unknown>) => {
     setBusy(label);
@@ -182,7 +190,8 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
       setUsdc(q);
       setMarkets(ms);
       setOpen(allowed && ms.some((m) => m.listed));
-      setForm((f) => ({ ...f, depToken: q.address, sendToken: q.address, wdToken: q.address }));
+      const first = ms.find((m) => m.id === 4 && m.listed) ?? ms.find((m) => m.listed) ?? ms[0]!; // WHYPE where it trades
+      setForm((f) => ({ ...f, depToken: q.address, sendToken: q.address, wdToken: q.address, market: String(first.id) }));
       const a = new V2LiveAccount(keysFromSignature(await sign(KEY_MESSAGE)), wallet, {
         rpcUrl: N.rpc,
         chainId: N.chainId,
@@ -200,187 +209,330 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
       setAcct(await a.sync());
     });
 
+  const note = (text: string, tone: "info" | "error" = "info") => (
+    <p className={`ticket-note${tone === "error" ? " v2-error" : ""}`}>
+      {tone === "error" ? <AlertTriangle size={13} /> : <Info size={13} />} {text}
+    </p>
+  );
+  const progress = busy && (
+    <p className="ticket-note">
+      <Loader2 size={13} className="animate-spin" /> {busy}…
+    </p>
+  );
+
   if (!acct || !usdc) {
     return (
-      <div className="verify-row">
-        <span style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          {net === "local" && (
-            <label>
-              Wallet{" "}
-              <select value={who} onChange={(e) => setWho(Number(e.target.value))}>
-                {[1, 3, 4, 5].map((i) => (
-                  <option key={i} value={i}>
-                    anvil dev account {i}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <button type="button" className="exit-link" disabled={!!busy} onClick={unlock}>
-            {net === "local" ? "Unlock my V2 account" : "Connect wallet and unlock"}
-          </button>
-        </span>
-        {net === "elysium" && <small className="muted">One signature, the same as V1's: it derives your private keys on this device. Nothing is sent.</small>}
-        {busy && <small className="muted">{busy}…</small>}
-        {error && <small style={{ color: "#ff6b57" }}>{error}</small>}
+      <div className="v2-app">
+        <section className="panel v2-unlock">
+          <div className="panel-title">
+            <div>
+              <KeyRound size={17} />
+              <h2>Your V2 account</h2>
+            </div>
+            <span className="tiny-label">PRIVATE</span>
+          </div>
+          <div className="v2-funds">
+            {net === "local" && (
+              <label className="modal-label">
+                Dev wallet
+                <Pick value={String(who)} onChange={(v) => setWho(Number(v))} label="Dev wallet" options={[1, 3, 4, 5].map((i) => ({ value: String(i), label: `anvil dev account ${i}` }))} />
+              </label>
+            )}
+            <Button className="main-button" disabled={!!busy} onClick={unlock}>
+              <Wallet size={16} /> {net === "local" ? "Unlock my V2 account" : "Connect wallet and unlock"}
+            </Button>
+            {net === "elysium" && note("One signature, the same as V1's: it derives your private keys on this device. Nothing is sent anywhere.")}
+            {progress}
+            {error && note(error, "error")}
+          </div>
+        </section>
       </div>
     );
   }
 
   const tokens = [usdc, ...markets.map((m) => m.asset)];
   const tokenOf = (address: string) => tokens.find((t) => t.address === address) ?? usdc;
-  const set = (k: keyof typeof form) => (ev: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: ev.target.value }));
+  const setValue = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k: keyof typeof form) => (ev: { target: { value: string } }) => setValue(k)(ev.target.value);
   const market = markets.find((m) => String(m.id) === form.market) ?? markets[0]!;
   const call = calls.filter((c) => c.market === market.id).at(-1);
-  const qty = micro(form.qty);
+  const qty = micro(form.qty || "0");
   const limit = micro(form.limit || "0");
-  const lock = form.buy === "buy" ? (qty * limit * 101n) / 100n / 1_000_000n + 1n : qty;
+  const buy = form.buy === "buy";
+  const lock = buy ? (qty * limit * 101n) / 100n / 1_000_000n + 1n : qty;
+  const lockToken = buy ? usdc : market.asset;
+  const lockSpendable = acct.balance(lockToken.id).spendable;
+  const lockNeeded = buy ? lock : qty * market.unit;
   const mine = acct.orders.slice().reverse();
   const STATUS: Record<LiveOrder["status"], string> = { resting: "#ffb27a", settled: "#5fd39a", cancelled: "#8fa3af", reclaimed: "#8fa3af", voided: "#8fa3af", "left out": "#ff6b57" };
-  const symbolOf = (id: number) => markets.find((m) => m.id === id)?.asset.symbol ?? `market ${id}`;
-  const marketOfOrder = (o: LiveOrder) => markets.find((m) => m.asset.address.toLowerCase() === o.copy.asset.toLowerCase() || m.asset.id === BigInt(o.copy.asset));
+  const marketOfOrder = (o: LiveOrder) => markets.find((m) => m.asset.id === BigInt(o.copy.asset));
   const qtyShow = (o: LiveOrder) => {
     const m = marketOfOrder(o);
     return m ? show(o.qty * m.unit, m.asset.decimals) : String(o.qty);
   };
-  const tokenSelect = (k: "depToken" | "sendToken" | "wdToken") => (
-    <select value={form[k]} onChange={set(k)}>
-      {tokens.map((t) => (
-        <option key={t.address} value={t.address}>
-          {t.symbol}
-        </option>
-      ))}
-    </select>
+  const minutes = call ? Math.max(0, Math.round((call.callTime - now) / 60)) : 0;
+  const utc = (t: number) => new Date(t * 1000).toISOString().slice(11, 16);
+  const tokenOptions = tokens.map((t) => ({ value: t.address, label: t.symbol }));
+  const amountField = (amountKey: "dep" | "wdAmt" | "sendAmt", tokenKey: "depToken" | "wdToken" | "sendToken", label: string) => (
+    <div className="form-row">
+      <label>
+        {label}
+        <div className="input-unit">
+          <Input type="number" min="0" step="any" value={form[amountKey]} onChange={set(amountKey)} aria-label={label} />
+          <span>{tokenOf(form[tokenKey]).symbol}</span>
+        </div>
+      </label>
+      <label>
+        Asset
+        <Pick value={form[tokenKey]} onChange={setValue(tokenKey)} label="Asset" options={tokenOptions} />
+      </label>
+    </div>
   );
+  const ticketReady = !!call && !!N.operator && limit > 0n && qty > 0n && market.listed && lockSpendable >= lockNeeded;
 
   return (
-    <div className="verify-list">
-      {!open && <div className="verify-row" style={{ borderColor: "#ffb27a55" }}><strong>V2 is not open yet</strong><small className="muted">Deposits and orders open once the markets are listed. You can unlock and look around.</small></div>}
-      <div className="verify-row">
-        <strong>Your V2 account</strong>
-        <small className="muted" style={{ wordBreak: "break-all" }}>
-          {acct.wallet} · shielded address {shieldedAddress(acct.keys)}
-        </small>
-        <table className="stats-table" style={{ marginTop: 6 }}>
-          <thead>
-            <tr>
-              <th>Asset</th>
-              <th>Spendable</th>
-              <th>Waiting for the next append</th>
-              <th>Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tokens.map((t) => {
-              const b = acct.balance(t.id);
-              return (
-                <tr key={t.address}>
-                  <td>{t.symbol}</td>
-                  <td>{show(b.spendable, t.decimals)}</td>
-                  <td>{show(b.waiting, t.decimals)}</td>
-                  <td>{b.notes}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+    <div className="v2-app">
+      <section className="panel v2-strip">
+        <div className="who">
+          <strong>Your V2 account</strong>
+          <small>
+            {acct.wallet.slice(0, 6)}…{acct.wallet.slice(-4)} · shielded address {shieldedAddress(acct.keys).slice(0, 18)}…{" "}
+            <button type="button" className="small-link" onClick={() => void navigator.clipboard?.writeText(shieldedAddress(acct.keys))}>
+              <Copy size={11} /> copy
+            </button>
+          </small>
+        </div>
+        <span className={`v2-pill ${open ? "open" : "closed"}`}>{open ? "MARKETS OPEN" : "NOT OPEN YET"}</span>
+      </section>
 
-      <div className="verify-row">
-        <strong>Move funds</strong>
-        <span style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", fontSize: 13 }}>
-          <input value={form.dep} onChange={set("dep")} style={{ width: 80 }} aria-label="deposit amount" />
-          {tokenSelect("depToken")}
-          <button type="button" className="exit-link" disabled={!!busy || !open} onClick={() => run("Depositing (approve if needed, then a deposit_v2 proof)", () => acct.deposit(tokenOf(form.depToken).id, parseUnits(form.dep, tokenOf(form.depToken).decimals)))}>
-            Deposit
-          </button>
-        </span>
-        <span style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", fontSize: 13 }}>
-          <input value={form.sendAmt} onChange={set("sendAmt")} style={{ width: 80 }} aria-label="send amount" />
-          {tokenSelect("sendToken")} to
-          <input value={form.to} onChange={set("to")} placeholder="lm… shielded address" style={{ width: 240 }} aria-label="shielded address" />
-          <button type="button" className="exit-link" disabled={!!busy || !form.to} onClick={() => run("Sending privately (transact_v2 proof)", () => acct.transfer(tokenOf(form.sendToken).id, parseUnits(form.sendAmt, tokenOf(form.sendToken).decimals), form.to.trim()))}>
-            Send privately
-          </button>
-        </span>
-        <span style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", fontSize: 13 }}>
-          <input value={form.wdAmt} onChange={set("wdAmt")} style={{ width: 80 }} aria-label="withdraw amount" />
-          {tokenSelect("wdToken")}
-          <button type="button" className="exit-link" disabled={!!busy} onClick={() => run("Withdrawing to your wallet (transact_v2 proof)", () => acct.withdraw(tokenOf(form.wdToken).id, parseUnits(form.wdAmt, tokenOf(form.wdToken).decimals), acct.wallet))}>
-            Withdraw to my wallet
-          </button>
-        </span>
-        <small className="muted">An order or withdrawal spends one deposit's notes: keep each deposit large enough for the orders you plan.</small>
-      </div>
+      <div className="v2-grid">
+        <div className="v2-col">
+          <section className="panel">
+            <div className="panel-title">
+              <div>
+                <ShieldCheck size={17} />
+                <h2>Shielded balances</h2>
+              </div>
+              <button type="button" className="small-link" disabled={!!busy} onClick={() => void run("Reading the pool", refresh)}>
+                <RefreshCw size={12} /> refresh
+              </button>
+            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Asset</TableHead>
+                  <TableHead>Spendable</TableHead>
+                  <TableHead>Arriving</TableHead>
+                  <TableHead>Notes</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {tokens.map((t) => {
+                  const b = acct.balance(t.id);
+                  return (
+                    <TableRow key={t.address}>
+                      <TableCell>
+                        <strong>{t.symbol}</strong>
+                      </TableCell>
+                      <TableCell>{show(b.spendable, t.decimals)}</TableCell>
+                      <TableCell>{b.waiting ? show(b.waiting, t.decimals) : "—"}</TableCell>
+                      <TableCell>{b.notes}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+            <div className="v2-funds">{note("Arriving: in the pool, spendable after the next tree update (about a minute). An order spends one deposit's notes, so keep each deposit large enough for the orders you plan.")}</div>
+          </section>
 
-      <div className="verify-row">
-        <strong>Trade</strong>
-        <span style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", fontSize: 13 }}>
-          <select value={form.market} onChange={set("market")} aria-label="market">
-            {markets.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.asset.symbol} / {usdc.symbol}
-                {m.listed ? "" : " (closed)"}
-              </option>
-            ))}
-          </select>
-          <select value={form.buy} onChange={set("buy")}>
-            <option value="buy">Buy</option>
-            <option value="sell">Sell</option>
-          </select>
-          <input value={form.qty} onChange={set("qty")} style={{ width: 70 }} aria-label="quantity" /> {market.asset.symbol} at $
-          <input value={form.limit} onChange={set("limit")} placeholder="limit" style={{ width: 80 }} aria-label="limit price" /> or better
-          <button
-            type="button"
-            className="exit-link"
-            disabled={!!busy || !call || !N.operator || !limit || !market.listed}
-            onClick={() => call && run("Sealing and proving the order (order_validity_v2 proof)", () => acct.placeSpot(call.id, { buy: form.buy === "buy", qty, limitUsd: limit, lock }))}
-          >
-            Place sealed order
-          </button>
-        </span>
-        <small className="muted">
-          {call
-            ? `Call ${call.id} collects for ${Math.max(0, Math.round((call.callTime - now) / 60))} more minutes; then every sealed order in it clears at one price.`
-            : market.listed
-              ? "No call is collecting in this market right now: the next one opens within the hour."
-              : "This market is not open yet."}{" "}
-          {!limit ? "Enter a limit price." : form.buy === "buy" ? `Locks up to ${show(lock, 6)} ${usdc.symbol} (the most it pays, with room for the fee).` : `Locks ${form.qty} ${market.asset.symbol}.`} The chain sees only a commitment.
-        </small>
-        {mine.length > 0 && (
-          <table className="stats-table" style={{ marginTop: 6 }}>
-            <thead>
-              <tr>
-                <th>Call</th>
-                <th>Order</th>
-                <th>Status</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {mine.map((o) => (
-                <tr key={o.commitment.toString()}>
-                  <td>{o.id}</td>
-                  <td>
-                    {o.buy ? "Buy" : "Sell"} {qtyShow(o)} {marketOfOrder(o)?.asset.symbol ?? symbolOf(0)}
-                    {o.limitUsd !== null ? ` at $${show(o.limitUsd, 6)}` : ""}
-                  </td>
-                  <td style={{ color: STATUS[o.status], textTransform: "uppercase", fontFamily: "monospace", fontSize: 12 }}>{o.status}</td>
-                  <td>
-                    {(o.status === "resting" || o.status === "voided") && (
-                      <button type="button" className="exit-link" disabled={!!busy} onClick={() => run("Taking the lock back (reclaim_v2 proof)", () => acct.cancel(o))}>
-                        {o.status === "resting" ? "Cancel" : "Reclaim"}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+          <section className="panel">
+            <div className="panel-title">
+              <div>
+                <ListOrdered size={17} />
+                <h2>Your orders</h2>
+              </div>
+              <span className="tiny-label">SEALED</span>
+            </div>
+            {mine.length === 0 ? (
+              <div className="v2-funds">{note("No orders yet. Orders you place appear here; nobody else can see them before their call.")}</div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Call</TableHead>
+                    <TableHead>Order</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(allOrders ? mine : mine.slice(0, 10)).map((o) => (
+                    <TableRow key={o.commitment.toString()}>
+                      <TableCell>#{o.id}</TableCell>
+                      <TableCell>
+                        <strong>
+                          {o.buy ? "Buy" : "Sell"} {qtyShow(o)} {marketOfOrder(o)?.asset.symbol ?? ""}
+                        </strong>
+                        {o.limitUsd !== null && <small>limit ${show(o.limitUsd, 6)}</small>}
+                      </TableCell>
+                      <TableCell>
+                        <span className="v2-status" style={{ color: STATUS[o.status] }}>
+                          {o.status}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        {(o.status === "resting" || o.status === "voided") && (
+                          <button type="button" className="small-link" disabled={!!busy} onClick={() => run("Taking the lock back (reclaim proof)", () => acct.cancel(o))}>
+                            {o.status === "resting" ? "Cancel" : "Reclaim"}
+                          </button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+            {mine.length > 10 && (
+              <div className="v2-funds">
+                <button type="button" className="small-link" onClick={() => setAllOrders((a) => !a)}>
+                  {allOrders ? "Show the 10 most recent" : `Show all ${mine.length} orders`}
+                </button>
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="v2-col">
+          <section className="panel order-ticket">
+            <div className="panel-title">
+              <div>
+                <LockKeyhole size={17} />
+                <h2>Sealed order</h2>
+              </div>
+              <span className="tiny-label">PRIVATE</span>
+            </div>
+            <Tabs value={form.buy} onValueChange={setValue("buy")} className="side-tabs">
+              <TabsList>
+                <TabsTrigger value="buy">Buy</TabsTrigger>
+                <TabsTrigger value="sell">Sell</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <div className="ticket-fields">
+              <label>
+                Market
+                <Pick value={form.market} onChange={setValue("market")} label="Market" options={markets.map((m) => ({ value: String(m.id), label: `${m.asset.symbol} / ${usdc.symbol}${m.listed ? "" : " (closed)"}` }))} />
+              </label>
+              <div className="form-row">
+                <label>
+                  Quantity
+                  <div className="input-unit">
+                    <Input type="number" min="0" step="any" value={form.qty} onChange={set("qty")} aria-label="Quantity" />
+                    <span>{market.asset.symbol}</span>
+                  </div>
+                </label>
+                <label>
+                  Limit price
+                  <div className="input-unit">
+                    <Input type="number" min="0" step="any" placeholder="0.00" value={form.limit} onChange={set("limit")} aria-label="Limit price" />
+                    <span>USD</span>
+                  </div>
+                </label>
+              </div>
+              <div className="ticket-summary">
+                <div>
+                  <span>Call</span>
+                  <span>{call ? `#${call.id} · closes ${utc(call.callTime)} UTC (${minutes} min)` : market.listed ? "next one opens within the hour" : "market closed"}</span>
+                </div>
+                <div>
+                  <span>Order value</span>
+                  <span>{limit && qty ? `$${show((qty * limit) / 1_000_000n, 6)}` : "—"}</span>
+                </div>
+                <div>
+                  <span>{buy ? `Locked (${usdc.symbol}, at most paid incl. fee)` : `Locked (${market.asset.symbol})`}</span>
+                  <span>{limit && qty ? show(lockNeeded, lockToken.decimals) : "—"}</span>
+                </div>
+                <div>
+                  <span>Your spendable {lockToken.symbol}</span>
+                  <span>{show(lockSpendable, lockToken.decimals)}</span>
+                </div>
+              </div>
+              {limit > 0n && qty > 0n && lockSpendable < lockNeeded && note(`Not enough shielded ${lockToken.symbol}: deposit some first.`)}
+              <Button className="main-button" disabled={!!busy || !ticketReady} onClick={() => call && run("Sealing and proving your order on this device", () => acct.placeSpot(call.id, { buy, qty, limitUsd: limit, lock }))}>
+                <LockKeyhole size={16} /> Place sealed order
+              </Button>
+              {note("Sealed to the operator and to you; the chain sees only a commitment. Every order in the call clears at one price, within 5% of the Chainlink reference. A call needs at least two orders, or it closes empty and you reclaim your lock.")}
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-title">
+              <div>
+                <ArrowLeftRight size={17} />
+                <h2>Funds</h2>
+              </div>
+            </div>
+            <Tabs value={tab} onValueChange={setTab} className="side-tabs">
+              <TabsList>
+                <TabsTrigger value="deposit">Deposit</TabsTrigger>
+                <TabsTrigger value="withdraw">Withdraw</TabsTrigger>
+                <TabsTrigger value="send">Send</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <div className="ticket-fields">
+              {tab === "deposit" && (
+                <>
+                  {amountField("dep", "depToken", "Amount")}
+                  <Button className="main-button" disabled={!!busy || !open || !Number(form.dep)} onClick={() => run("Depositing: approve if asked, then the deposit (proven on this device)", () => acct.deposit(tokenOf(form.depToken).id, parseUnits(form.dep, tokenOf(form.depToken).decimals)))}>
+                    <ArrowDownToLine size={16} /> Deposit
+                  </Button>
+                  {note("From your wallet into the shielded pool. Screening runs every minute: a new deposit can be traded or withdrawn a minute or two after it lands.")}
+                </>
+              )}
+              {tab === "withdraw" && (
+                <>
+                  {amountField("wdAmt", "wdToken", "Amount")}
+                  <Button className="main-button" disabled={!!busy || !Number(form.wdAmt)} onClick={() => run("Withdrawing to your wallet (proven on this device)", () => acct.withdraw(tokenOf(form.wdToken).id, parseUnits(form.wdAmt, tokenOf(form.wdToken).decimals), acct.wallet))}>
+                    <ArrowUpFromLine size={16} /> Withdraw to my wallet
+                  </Button>
+                  {note(`To ${acct.wallet.slice(0, 6)}…${acct.wallet.slice(-4)}, the wallet you unlocked with.`)}
+                </>
+              )}
+              {tab === "send" && (
+                <>
+                  {amountField("sendAmt", "sendToken", "Amount")}
+                  <label>
+                    To (shielded address)
+                    <Input value={form.to} onChange={set("to")} placeholder="lm…" aria-label="Shielded address" />
+                  </label>
+                  <Button className="main-button" disabled={!!busy || !form.to || !Number(form.sendAmt)} onClick={() => run("Sending privately (proven on this device)", () => acct.transfer(tokenOf(form.sendToken).id, parseUnits(form.sendAmt, tokenOf(form.sendToken).decimals), form.to.trim()))}>
+                    <Send size={16} /> Send privately
+                  </Button>
+                  {note("Stays inside the pool: only the receiver can open the note. Nothing public says who or how much.")}
+                </>
+              )}
+            </div>
+          </section>
+          {progress}
+          {error && note(error, "error")}
+        </div>
       </div>
-      {busy && <small className="muted">{busy}…</small>}
-      {error && <small style={{ color: "#ff6b57" }}>{error}</small>}
     </div>
+  );
+}
+
+function Pick({ value, onChange, options, label }: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; label: string }) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className="field-select" aria-label={label}>
+        <SelectValue placeholder="None available" />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

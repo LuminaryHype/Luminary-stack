@@ -6,7 +6,7 @@ import { LiveAccount } from "@/components/v2-app";
 export default function V2Live() {
   return (
     <main className="landing editorial-page">
-      <SiteHeader />
+      <SiteHeader active="v2" />
       <section className="section-wrap stats-page">
         <p className="eyebrow orange">LUMINARY V2 · PRIVATE SPOT ON ELYSIUM</p>
         <h1>Sealed orders. One clearing price.</h1>
