@@ -2,9 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { CHAIN_ID, CONFIG, DEPLOYMENT, LUMI, QUOTE, addressUrl } from "@/lib/luminary-config";
+import V2 from "../../contracts/deployments/99901-v2.json";
 
-// User documentation. Every statement here must hold for the live deployment (contracts/deployments/99901.json, tag
-// elysium-v1) and match SECURITY.md; anything not live is labelled as such. Public material only: the public repository
+// User documentation. Every statement here must hold for the live deployments (contracts/deployments/99901.json, tag
+// elysium-v1, and V2 spot: contracts/deployments/99901-v2.json) and match SECURITY.md; anything not live is labelled as such. Public material only: the public repository
 // is the one link to source.
 
 const REPO = "https://github.com/LuminaryHype/Luminary-stack";
@@ -15,6 +16,7 @@ const SECTIONS = [
   ["start", "Getting started"],
   ["auctions", "How a call auction works"],
   ["rfq", "RFQ blocks"],
+  ["v2", "V2: private spot (live)"],
   ["funds", "Your funds"],
   ["privacy", "What is private, what is public"],
   ["proofs", "Zero-knowledge proofs"],
@@ -185,6 +187,79 @@ function Docs() {
           <p>
             Anyone can place an order into an open block. A stranger's order cannot take the trade: it only makes the cross fail, and both parties are
             refunded.
+          </p>
+        </Section>
+
+        <Section id="v2" title="V2: private spot (live)">
+          <p>
+            V2 is a second shielded pool on Elysium, built next to V1 and live with <strong>very low caps</strong> while it is new: about $100 an
+            order and $500 a call. Open it at <A href="/v2">useluminaries.com/v2</A>. V1 keeps running exactly as described on this page.
+          </p>
+          <ul>
+            <li>
+              <strong>Hourly sealed calls.</strong> Each market (UBTC, UETH, USOL and WHYPE against USDC) has a call every full hour. Orders are
+              sealed until the call; then every crossable order fills at one price within 5% of the Chainlink reference, proven on chain.
+            </li>
+            <li>
+              <strong>Your keys, your device.</strong> One signature, the same message as V1, derives your private keys in the browser, so V1 and V2
+              share one private identity. Every proof for a deposit, an order or a withdrawal is made on your device.
+            </li>
+            <li>
+              <strong>Screened like V1.</strong> V2 has its own screening gate. Deposits are checked against the sanctions list within a minute or
+              two, and orders and withdrawals prove their deposit is in the approved set.
+            </li>
+            <li>
+              <strong>Bigger calls.</strong> Up to 192 orders a call, cleared in 64-order shards that settle together in one transaction.
+            </li>
+          </ul>
+          <p>
+            <strong>Using it.</strong> Connect a wallet on Elysium and unlock. Deposit USDC or a market's token. Once it is screened, choose a
+            market, buy or sell, a quantity and a limit price, and place the sealed order before the call closes. A buy locks the most it can pay
+            including the fee; a sell locks the tokens. At the call, fills and refunds return to you as private notes. A call needs at least two
+            orders, or it closes empty and you reclaim your lock from your orders list. Withdraw to the wallet you unlocked with, or send privately
+            to another shielded address.
+          </p>
+          <p>
+            <strong>Who can see what.</strong> Before the call, a V2 order is sealed to the operator's key, which the team holds: like V1 today, the
+            team could read orders before the call, and nobody else can. The chain shows only a commitment until the call; after it, the clearing
+            price and volume are public, while who traded what stays private. An order and a withdrawal are sent from your own wallet, so that
+            address is visible as the sender.
+          </p>
+          <p>
+            <strong>Not live in V2 yet:</strong> leveraged products and Hyperliquid-hedged perps, Square notes, outcome markets and the lane
+            between pools. They are built and tested but stay off until their own mainnet checks pass. V2 is new: start small.
+          </p>
+          <table className="stats-table">
+            <thead>
+              <tr>
+                <th>V2 contract (Elysium)</th>
+                <th>Address</th>
+                <th>Role</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                [
+                  ["PoolV2", V2.PoolV2, "custody of notes, sealed orders, hourly calls and settlement"],
+                  ["MarketRegistry", V2.MarketRegistry, "the four spot markets, their feeds and caps"],
+                  ["ScreeningGate (V2)", V2.ScreeningGate, "association roots for V2's approved deposits"],
+                ] as const
+              ).map(([name, address, role]) => (
+                <tr key={name}>
+                  <td>{name}</td>
+                  <td>
+                    <A href={addressUrl(address)}>
+                      <code>{address}</code>
+                    </A>
+                  </td>
+                  <td>{role}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>
+            Source, circuits and tests: <A href={`${REPO}/tree/main/contracts/src/v2`}>contracts/src/v2</A>,{" "}
+            <A href={`${REPO}/tree/main/circuits_v2`}>circuits_v2</A>, <A href={`${REPO}/tree/main/src/shielded/v2`}>src/shielded/v2</A>.
           </p>
         </Section>
 
