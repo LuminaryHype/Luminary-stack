@@ -14,6 +14,7 @@ import { KEY_MESSAGE, keysFromSignature } from "../crypto";
 import { ready } from "../protocol";
 import { V2LiveAccount } from "./account";
 import { appendQueued, pinDue, scheduleCall, settlePinned } from "./keeper";
+import { pqKeys } from "./pq";
 
 await ready();
 const RPC = process.argv[2] ?? "http://127.0.0.1:8545";
@@ -44,7 +45,7 @@ const POOL = D.PoolV2H!;
 const operator = keysFromSignature(await wallets[2]!.signMessage(KEY_MESSAGE)); // the operator key (dev account 2)
 const keeper = { rpcUrl: RPC, pool: POOL, send: sender(0), prove }; // dev account 0: the scheduler
 const open = async (i: number) =>
-  new V2LiveAccount(keysFromSignature(await wallets[i]!.signMessage(KEY_MESSAGE)), await wallets[i]!.getAddress(), { rpcUrl: RPC, chainId, pool: POOL, send: sender(i), prove, operatorViewPub: operator.viewPub }).sync();
+  new V2LiveAccount(keysFromSignature(await wallets[i]!.signMessage(KEY_MESSAGE)), await wallets[i]!.getAddress(), { rpcUrl: RPC, chainId, pool: POOL, send: sender(i), prove, operatorViewPub: operator.viewPub, operatorPqPub: pqKeys(operator.viewPriv).publicKey }).sync();
 
 const m = await new Contract(D.MarketRegistry!, ["function market(uint32) view returns (tuple(uint8 kind, uint8 refSource, address asset, address quote, address feed, uint32 coreIndex, uint88 unit, uint16 bandBps, uint32 maxAge, uint32 callInterval, uint16 maxLeverageX10, uint128 orderCap, uint128 callCap, uint128 netCap, uint8 minParticipants, bool listed))"], provider).getFunction("market")(1);
 if (!m.listed) throw new Error("market 1 is not listed: run contracts/script/LocalSetupV2.s.sol first");
@@ -107,6 +108,19 @@ assert.ok(A.orders.some((o) => o.id === id && o.status === "settled"));
 const w0 = await balanceOf(m.asset, B.wallet);
 await B.withdraw(UETH, qty * UNIT, B.wallet);
 assert.equal((await balanceOf(m.asset, B.wallet)) - w0, qty * UNIT, "the filled UETH arrived in B's wallet");
-console.log(`trade.check (v2): ok (call ${id} at p* $${Number(pStar) / 1e6}: the keeper pinned it, opened the sealed orders, settled in one transaction (shards proven in ${secs} s); A got ${Number(got) / 1e6} USDC, B 0.05 UETH and its lock's rest, a cancelled order came back; B withdrew the UETH)`);
+// post-quantum sealing was used: both order copies hybrid (0x51), every settlement result under its order's key (0x53)
+const pqLogs = new Interface([
+  "event OrderResting(uint256 indexed id, uint256 slot, bytes32 commitment, bytes sealedOrder)",
+  "event CallSettled(uint256 indexed id, uint256 pStar, uint256 crossedQty, uint256 excluded, bytes notes)",
+]);
+const idTopic = "0x" + BigInt(id).toString(16).padStart(64, "0");
+const AbiC = (await import("ethers")).AbiCoder.defaultAbiCoder();
+for (const l of await provider.getLogs({ address: POOL, topics: [pqLogs.getEvent("OrderResting")!.topicHash, idTopic], fromBlock: 0 })) {
+  const [copies] = AbiC.decode(["bytes[]"], pqLogs.parseLog(l)!.args.sealedOrder) as unknown as [string[]];
+  assert.ok(copies.length === 2 && copies.every((c) => c.startsWith("0x51")), "order copies sealed post-quantum");
+}
+const [notes] = AbiC.decode(["bytes[]"], settled.parseLog(log)!.args.notes) as unknown as [string[]];
+assert.ok(notes.length > 0 && notes.every((n) => n.startsWith("0x53")), "settlement results sealed under each order's key");
+console.log(`trade.check (v2): ok, post-quantum sealing (call ${id} at p* $${Number(pStar) / 1e6}: the keeper pinned it, opened the sealed orders, settled in one transaction (shards proven in ${secs} s); A got ${Number(got) / 1e6} USDC, B 0.05 UETH and its lock's rest, a cancelled order came back; B withdrew the UETH)`);
 void api.destroy();
 process.exit(0);

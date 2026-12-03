@@ -226,6 +226,14 @@ function Docs() {
             address is visible as the sender.
           </p>
           <p>
+            <strong>Post-quantum sealing.</strong> Encrypted data stored on chain today could be decrypted by a future quantum computer
+            ("harvest now, decrypt later"). V2 seals every order with hybrid encryption: an elliptic-curve exchange <em>and</em> ML-KEM-768,
+            the NIST post-quantum standard (FIPS 203), so reading one needs both secrets. Each order also carries a fresh 256-bit key, and its fill
+            and refund are sealed back to you with it (AES-256), and so is the change of your own transfers. Not post-quantum yet: notes sent to
+            another account's address (it carries no ML-KEM key), the zero-knowledge proofs, and wallet signatures, which still rest on elliptic
+            curves.
+          </p>
+          <p>
             <strong>Who controls V2 today.</strong> Unlike V1, whose contracts are owned by a 48-hour timelock, V2's pool, market registry and
             screening gate are owned by <strong>a single team key with no delay</strong>. That key can change caps, fees and markets, pause new
             deposits and orders, set the screening gate and register a module, and a registered module can move funds out of the pool. So V2's

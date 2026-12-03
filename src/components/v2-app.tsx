@@ -30,12 +30,12 @@ const circuits = import.meta.glob("../shielded/v2/circuits/*.json");
 const NETS = {
   elysium: (() => {
     const d = deployments["../../contracts/deployments/99901-v2.json"];
-    return d && { chainId: 99901, rpc: CONFIG.rpcUrl, pool: d.PoolV2!, registry: d.MarketRegistry!, usdc: d.usdc!, operator: d.operatorViewPub, markets: [1, 2, 3, 4] };
+    return d && { chainId: 99901, rpc: CONFIG.rpcUrl, pool: d.PoolV2!, registry: d.MarketRegistry!, usdc: d.usdc!, operator: d.operatorViewPub, operatorPq: d.operatorPqPub, markets: [1, 2, 3, 4] };
   })(),
   local: (() => {
     const d = deployments["../../contracts/deployments/31337-v2.json"];
     const op = deployments["../../contracts/deployments/31337-v2-operator.json"];
-    return d && { chainId: 31337, rpc: "http://127.0.0.1:8545", pool: d.PoolV2H!, registry: d.MarketRegistry!, usdc: d.usdc!, operator: op?.viewPub, markets: [1] };
+    return d && { chainId: 31337, rpc: "http://127.0.0.1:8545", pool: d.PoolV2H!, registry: d.MarketRegistry!, usdc: d.usdc!, operator: op?.viewPub, operatorPq: op?.pqPub, markets: [1] };
   })(),
 };
 const ANVIL = "test test test test test test test test test test test junk"; // anvil's public dev mnemonic: local chain only
@@ -205,6 +205,7 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
         send,
         prove: proveIn,
         operatorViewPub: N.operator ?? "",
+        operatorPqPub: N.operatorPq, // with it, orders are sealed post-quantum
         ...(net === "elysium"
           ? {
               feed: async (after: number) => ((await (await fetch(`/api/v2/logs?after=${after}`)).json()) as { data: { logs: { id: number; topics: string[]; data: string }[] } }).data.logs,

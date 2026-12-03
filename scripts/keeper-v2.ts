@@ -15,6 +15,7 @@ import { KEY_MESSAGE, keysFromSignature } from "../src/shielded/crypto";
 import { prove } from "../src/shielded/prove";
 import { ready } from "../src/shielded/protocol";
 import { resetLogs, scheduleCall, tick } from "../src/shielded/v2/keeper";
+import { pqKeys } from "../src/shielded/v2/pq";
 
 await ready();
 const RPC = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8545";
@@ -33,7 +34,7 @@ if (LOCAL) {
   const ANVIL = Mnemonic.fromPhrase("test test test test test test test test test test test junk");
   signer = HDNodeWallet.fromMnemonic(ANVIL, "m/44'/60'/0'/0/0").connect(provider);
   operator = keysFromSignature(await HDNodeWallet.fromMnemonic(ANVIL, "m/44'/60'/0'/0/2").signMessage(KEY_MESSAGE));
-  writeFileSync(`contracts/deployments/${chainId}-v2-operator.json`, JSON.stringify({ viewPub: operator.viewPub }, null, 2) + "\n");
+  writeFileSync(`contracts/deployments/${chainId}-v2-operator.json`, JSON.stringify({ viewPub: operator.viewPub, pqPub: pqKeys(operator.viewPriv).publicKey }, null, 2) + "\n");
 } else {
   const env = Object.fromEntries(
     readFileSync(process.env.LUMINARY_KEYS ?? join(homedir(), ".luminary-mainnet", "keys.env"), "utf8")
@@ -46,8 +47,9 @@ if (LOCAL) {
   operator = keysFromSignature(await signer.signMessage(`Luminary V2 operator sealing key
 chain ${chainId}
 pool ${POOL.toLowerCase()}`));
-  if (D.operatorViewPub !== operator.viewPub) {
-    writeFileSync(MANIFEST, JSON.stringify({ ...D, operatorViewPub: operator.viewPub }, null, 2) + "\n");
+  const operatorPqPub = pqKeys(operator.viewPriv).publicKey; // orders are sealed post-quantum to it (pq.ts)
+  if (D.operatorViewPub !== operator.viewPub || D.operatorPqPub !== operatorPqPub) {
+    writeFileSync(MANIFEST, JSON.stringify({ ...D, operatorViewPub: operator.viewPub, operatorPqPub }, null, 2) + "\n");
     console.log("operator sealing key written into", MANIFEST, "(commit it: the app reads it)");
   }
 }

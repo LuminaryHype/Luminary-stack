@@ -7,12 +7,13 @@
 // proven by the injected prover and sent by the injected signer. Asset notes only at this stage (margin and the typed
 // products come with their stages).
 import { AbiCoder, Contract, Interface, JsonRpcProvider, ZeroAddress, getAddress, hexlify, keccak256, randomBytes } from "ethers";
-import { type ShieldedKeys, open, parseShieldedAddress, seal } from "../crypto";
+import { type ShieldedKeys, parseShieldedAddress, seal } from "../crypto";
 import { DEPOSIT_DOMAIN } from "../ledger";
 import { DEPTH, aspLeaf, blind, hex, nullifier, orderNullifier, pathOf, rootOf } from "../protocol";
 import { transactContext } from "./claim";
 import type { SealedOrder } from "./keeper";
 import { NOTE_KIND, noteV2, orderV2 } from "./notes";
+import { openAny, pqKeys, resultKey, sealPQ } from "./pq";
 import { V2Account } from "./sdk";
 
 const ASSET = NOTE_KIND.Asset;
@@ -65,6 +66,8 @@ export interface Deps {
   send: (to: string, data: string, value?: bigint) => Promise<string>;
   /** The operator's viewing key (its public half): orders are sealed to it so it can clear them. */
   operatorViewPub: string;
+  /** The operator's ML-KEM-768 key: with it, orders are sealed post-quantum (pq.ts); without it, classically. */
+  operatorPqPub?: string;
   /** Proves `circuit`'s witness (circuits_v2 package name, or "tree_update"): the proof bytes. */
   prove: (circuit: string, inputs: Record<string, unknown>) => Promise<Uint8Array | string>; // proof bytes (or hex)
   /** The pool's logs after an index id, in chain order (the server's `/api/v2/logs`); without it, read from the RPC. */
@@ -120,6 +123,11 @@ export class V2LiveAccount {
   }
 
   private pool = () => new Contract(this.d.pool, POOL, this.rpc);
+  private pqCache?: ReturnType<typeof pqKeys>;
+  /** This account's ML-KEM keys (from its viewing key): its own copies and change are sealed post-quantum to them. */
+  get pq() {
+    return (this.pqCache ??= pqKeys(this.keys.viewPriv));
+  }
   private fed: { id: number; topics: string[]; data: string }[] = []; // every pool log from the feed so far
 
   /** Pulls the feed's new logs (a sync reads them once, then filters locally). */
@@ -173,30 +181,6 @@ export class V2LiveAccount {
       const commitment = noteV2(n.kind, n.asset, n.amount, 0n, this.keys.owner, n.blinding, n.label);
       if (commitment === BigInt(e.args.commitment)) found.set(commitment, { ...n, commitment });
     });
-    // outputs sealed to this account: transfer memos, and the fills and refunds a settlement seals back to each owner
-    const sealedLists = [
-      ...(await this.logs(POOL.getEvent("Transacted")!.topicHash)).map((l) => POOL.parseLog(l)!.args.memo as string),
-      ...(await this.logs(POOL.getEvent("CallSettled")!.topicHash)).map((l) => POOL.parseLog(l)!.args.notes as string),
-    ];
-    for (const memo of sealedLists) {
-      if (!memo || memo === "0x") continue;
-      let sealed: string[] = [];
-      try {
-        [sealed] = abi.decode(["bytes[]"], memo) as unknown as [string[]];
-      } catch {
-        continue;
-      }
-      for (const s of sealed) {
-        const plain = await open(this.keys.viewPriv, s);
-        if (!plain) continue;
-        try {
-          const o = JSON.parse(plain) as Opening;
-          const n = { kind: BigInt(o.k), asset: BigInt(o.a), amount: BigInt(o.m), blinding: BigInt(o.b), label: BigInt(o.l) };
-          const commitment = noteV2(n.kind, n.asset, n.amount, 0n, this.keys.owner, n.blinding, n.label);
-          if (at.has(commitment)) found.set(commitment, { ...n, commitment });
-        } catch {}
-      }
-    }
     // this account's orders: its own sealed copy next to the operator's; the change and any reclaimed lock are notes
     const reclaimed = new Map<bigint, boolean>(); // commitment → cancelled (else reclaimed after a void or a leave-out)
     for (const l of await this.logs(POOL.getEvent("OrderReclaimed")!.topicHash)) {
@@ -214,7 +198,7 @@ export class V2LiveAccount {
         continue;
       }
       for (const s of copies) {
-        const plain = await open(this.keys.viewPriv, s);
+        const plain = await openAny(s, { viewPriv: this.keys.viewPriv, pqSecret: this.pq.secretKey });
         if (!plain) continue;
         let c: OwnCopy;
         try {
@@ -239,6 +223,37 @@ export class V2LiveAccount {
       }
     }
     this.orders = orders;
+    // outputs sealed to this account: transfer memos, and the fills and refunds a settlement seals back to each owner
+    // (post-quantum results open with the key of one of this account's orders in that call)
+    const keysByCall = new Map<string, string[]>();
+    for (const o of orders) if (o.copy.k) keysByCall.set(String(o.id), [...(keysByCall.get(String(o.id)) ?? []), o.copy.k]);
+    const sealedLists: { memo: string; call?: string }[] = [
+      ...(await this.logs(POOL.getEvent("Transacted")!.topicHash)).map((l) => ({ memo: POOL.parseLog(l)!.args.memo as string })),
+      ...(await this.logs(POOL.getEvent("CallSettled")!.topicHash)).map((l) => {
+        const e = POOL.parseLog(l)!;
+        return { memo: e.args.notes as string, call: String(e.args.id) };
+      }),
+    ];
+    for (const { memo, call } of sealedLists) {
+      if (!memo || memo === "0x") continue;
+      let sealed: string[] = [];
+      try {
+        [sealed] = abi.decode(["bytes[]"], memo) as unknown as [string[]];
+      } catch {
+        continue;
+      }
+      for (const s of sealed) {
+        let plain = await openAny(s, { viewPriv: this.keys.viewPriv, pqSecret: this.pq.secretKey });
+        for (const key32 of call ? (keysByCall.get(call) ?? []) : []) plain ??= await openAny(s, { viewPriv: this.keys.viewPriv, key32 });
+        if (!plain) continue;
+        try {
+          const o = JSON.parse(plain) as Opening;
+          const n = { kind: BigInt(o.k), asset: BigInt(o.a), amount: BigInt(o.m), blinding: BigInt(o.b), label: BigInt(o.l) };
+          const commitment = noteV2(n.kind, n.asset, n.amount, 0n, this.keys.owner, n.blinding, n.label);
+          if (at.has(commitment)) found.set(commitment, { ...n, commitment });
+        } catch {}
+      }
+    }
     const notes: LiveNote[] = [];
     for (const n of found.values()) {
       const index = at.get(n.commitment);
@@ -299,7 +314,16 @@ export class V2LiveAccount {
       outputs, kind: ASSET, asset, released, fee: 0n, context: transactContext(this.d.chainId, this.d.pool, to), public_label: 0n,
     });
     // every output's opening sealed to its owner, so each finds its note from the chain
-    const memo = abi.encode(["bytes[]"], [await Promise.all(outs.map((o, i) => seal(o.viewPub, JSON.stringify({ k: String(ASSET), a: asset.toString(), m: o.amount.toString(), b: blindings[i]!.toString(), l: label.toString() } satisfies Opening))))]);
+    // this account's own outputs (change) are sealed post-quantum; another account's classically, as its address carries
+    // no ML-KEM key yet
+    const memo = abi.encode(["bytes[]"], [
+      await Promise.all(
+        outs.map((o, i) => {
+          const plain = JSON.stringify({ k: String(ASSET), a: asset.toString(), m: o.amount.toString(), b: blindings[i]!.toString(), l: label.toString() } satisfies Opening);
+          return o.viewPub === this.keys.viewPub ? sealPQ(o.viewPub, this.pq.publicKey, plain) : seal(o.viewPub, plain);
+        }),
+      ),
+    ]);
     const t = { root: hex(root), aspRoot: hex(asp?.root ?? 0n), nullifiers: spent.map(hex), outputs: outputs.map(hex), kind: ASSET, asset: getAddress("0x" + asset.toString(16).padStart(40, "0")), released, fee: 0n, to, relayer: ZeroAddress };
     return this.d.send(this.d.pool, POOL.encodeFunctionData("transact", [t, proof, memo]));
   }
@@ -334,9 +358,14 @@ export class V2LiveAccount {
     const order: SealedOrder = {
       owner: this.keys.owner.toString(), salt: salt.toString(), buy: o.buy, qty: o.qty.toString(), hasLimit: o.limitUsd !== undefined, limitUsd: (o.limitUsd ?? 0n).toString(),
       roll: false, rollsLeft: "0", lock: o.lock.toString(), label: note.label.toString(), viewPub: this.keys.viewPub,
+      ...(this.d.operatorPqPub ? { k: resultKey() } : {}), // the key the operator seals this order's fill and refund with
     };
     const own: OwnCopy = { ...order, id: String(id), asset: asset.toString(), quote: quote.toString(), unit: unit.toString(), quoteUnit: quoteUnit.toString(), change: (note.amount - locked).toString() };
-    const sealed = abi.encode(["bytes[]"], [[await seal(this.d.operatorViewPub, JSON.stringify(order)), await seal(this.keys.viewPub, JSON.stringify(own))]]);
+    const sealed = abi.encode(["bytes[]"], [
+      this.d.operatorPqPub
+        ? [await sealPQ(this.d.operatorViewPub, this.d.operatorPqPub, JSON.stringify(order)), await sealPQ(this.keys.viewPub, this.pq.publicKey, JSON.stringify(own))]
+        : [await seal(this.d.operatorViewPub, JSON.stringify(order)), await seal(this.keys.viewPub, JSON.stringify(own))],
+    ]);
     const context = BigInt(await p.getFunction("placementContext")(id, ZeroAddress, 0n, keccak256(sealed)));
     const asp = await this.asp(note.label); // every order proves its deposit was approved, where the pool requires it
     const w = acct.spotOrder({ asset, unit, quoteToken: quote, quoteUnit, buy: o.buy, qty: o.qty, limitUsd: o.limitUsd, lock: o.lock, salt, minLock, context, asp });

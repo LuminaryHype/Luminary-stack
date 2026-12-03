@@ -7,7 +7,8 @@
 //    sealed back to its owner's viewing key in the settlement's notes, so owners find them from the chain alone.
 // Shard proofs are injected (bb natively for auction_clear_v2's size; the small circuits use the same `prove`).
 import { AbiCoder, Contract, Interface, JsonRpcProvider, keccak256 } from "ethers";
-import { type ShieldedKeys, open, seal } from "../crypto";
+import { type ShieldedKeys, seal } from "../crypto";
+import { openAny, pqKeys, sealSym } from "./pq";
 import { BATCH, blind, hex, rootOf, treeUpdateInputs } from "../protocol";
 import { type CallV2, type OrderV2, commitOrder, shardCall } from "./clearing";
 
@@ -54,7 +55,8 @@ export interface SealedOrder {
   rollsLeft: string;
   lock: string;
   label: string;
-  viewPub: string; // where its results are sealed back to
+  viewPub: string; // where its results are sealed back to (classically, when the order carries no `k`)
+  k?: string; // the order's result key: its fill and refund are sealed with it (post-quantum orders)
 }
 
 const rpcOf = (url: string) => new JsonRpcProvider(url, undefined, { staticNetwork: true });
@@ -135,6 +137,7 @@ export async function pinDue(k: KeeperDeps) {
 export async function settlePinned(k: KeeperDeps, operator: ShieldedKeys, proveShards: (shards: ReturnType<typeof shardCall>["shards"]) => Promise<string[]>) {
   const rpc = rpcOf(k.rpcUrl);
   const pool = new Contract(k.pool, POOL, rpc);
+  const operatorPq = pqKeys(operator.viewPriv); // opens post-quantum sealed orders
   const settled: number[] = [];
   for (let id = k.since ?? 0; id < Number(await pool.getFunction("callCount")()); id++) {
     const c = await pool.getFunction("calls")(id);
@@ -152,35 +155,39 @@ export async function settlePinned(k: KeeperDeps, operator: ShieldedKeys, proveS
     const asset = BigInt(c.asset);
     const orders: (OrderV2 | null)[] = [];
     const views: (string | null)[] = [];
+    const resultKeys: (string | null)[] = []; // a post-quantum order's key for its results
     const leaveOut: number[] = [];
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i];
       if (!s || s.commitment === 0n) {
         orders.push(null);
         views.push(null);
+        resultKeys.push(null);
         continue;
       }
       // the sealed order is a list of copies (the operator's, the owner's own): the one the operator key opens counts
       let o: OrderV2 | null = null;
       let view: string | null = null;
+      let key32: string | null = null;
       let copies: string[] = [];
       try {
         [copies] = abi.decode(["bytes[]"], s.sealed) as unknown as [string[]];
       } catch {}
       for (const copy of copies) {
-        const plain = await open(operator.viewPriv, copy);
+        const plain = await openAny(copy, { viewPriv: operator.viewPriv, pqSecret: operatorPq.secretKey });
         if (!plain) continue;
         try {
           const j = JSON.parse(plain) as SealedOrder;
           const x: OrderV2 = { owner: BigInt(j.owner), salt: BigInt(j.salt), buy: j.buy, qty: BigInt(j.qty), hasLimit: j.hasLimit, limitUsd: BigInt(j.limitUsd), roll: j.roll, rollsLeft: BigInt(j.rollsLeft), lock: BigInt(j.lock), label: BigInt(j.label) };
           if (commitOrder(x, asset) !== s.commitment || x.roll) continue; // must open to its commitment; no rolling yet
-          [o, view] = [x, j.viewPub];
+          [o, view, key32] = [x, j.viewPub, typeof j.k === "string" && /^0x[0-9a-fA-F]{64}$/.test(j.k) ? j.k : null];
           break;
         } catch {}
       }
       if (!o) leaveOut.push(i);
       orders.push(o);
       views.push(view);
+      resultKeys.push(key32);
     }
     const call: CallV2 = {
       asset, unit: BigInt(market.unit), quoteToken: BigInt(c.quote), quoteUnit: BigInt(q.unit), refUsd: BigInt(c.refUsd), capBps: BigInt(c.bandBps), quoteUsd: BigInt(c.quoteUsd),
@@ -196,7 +203,8 @@ export async function settlePinned(k: KeeperDeps, operator: ShieldedKeys, proveS
       if (!o || !out || !views[i]) continue;
       for (const n of [out.fill, out.refund]) {
         if (!n || n.amount === 0n) continue;
-        notes.push(await seal(views[i]!, JSON.stringify({ k: "0", a: n.asset.toString(), m: n.amount.toString(), b: n.blinding.toString(), l: o.label.toString() })));
+        const opening = JSON.stringify({ k: "0", a: n.asset.toString(), m: n.amount.toString(), b: n.blinding.toString(), l: o.label.toString() });
+        notes.push(resultKeys[i] ? await sealSym(resultKeys[i]!, opening) : await seal(views[i]!, opening));
       }
     }
     const batch = {
