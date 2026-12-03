@@ -556,7 +556,7 @@ function ShareAddress({ address }: { address: string }) {
   const link = `${typeof window === "undefined" ? "https://useluminaries.com" : window.location.origin}/v2#send=${address}`;
   useEffect(() => {
     void import("qrcode").then((QR) =>
-      QR.toString(address, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#e8f1f5", light: "#0e151a" } }).then(setSvg),
+      QR.toString(address, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#07090b", light: "#e8f1f5" } }).then(setSvg),
     );
   }, [address]);
   const copy = (what: string, text: string) => {
