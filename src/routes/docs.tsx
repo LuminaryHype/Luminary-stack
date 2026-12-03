@@ -308,8 +308,8 @@ function Docs() {
               wallet never appears and the payment carries no fee. Once it is mined the card is issued, usually within two minutes.
             </li>
             <li>
-              <strong>Top up.</strong> From $5 to $100 at a time, paid the same way. The card issuer keeps 2.8% plus a network fee, so about $4.76
-              of a $5 top-up lands on the card.
+              <strong>Top up.</strong> From $5 at a time, up to $100 per card a day, paid the same way. The card issuer keeps 2.8% plus a network
+              fee, which comes off the amount that lands on the card.
             </li>
             <li>
               <strong>Use it.</strong> Open a card and choose Show card details: your wallet signs again, then the number, expiry and CVV show on
@@ -322,7 +322,8 @@ function Docs() {
               short, you are told before anything is paid.
             </li>
             <li>
-              <strong>Limits while cards are new.</strong> One new card a day and three per account.
+              <strong>Limits.</strong> Up to three new cards a day per account, and up to $100 of top-ups per card a day. They limit adding money,
+              not what a card can hold.
             </li>
           </ul>
           <p>

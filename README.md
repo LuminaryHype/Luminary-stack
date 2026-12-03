@@ -329,8 +329,9 @@ the pool.
 - **Using the card.** The number, expiry and CVV appear on your screen for one minute, after your wallet signs again
   and with a request that works once; they are never stored or logged by Luminary. Online payments that ask for a 3-D
   Secure code: the code is shown on the card's page.
-- **Prices and limits.** A card costs $10 (online) or $20 (Apple Pay and Google Pay); top-ups go from $5 to $100, and
-  the issuer keeps 2.8% plus a network fee. One new card a day and three per account while cards are new.
+- **Prices and limits.** A card costs $10 (online) or $20 (Apple Pay and Google Pay). Top-ups go from $5 at a time, up
+  to $100 per card a day, and the issuer keeps 2.8% plus a network fee. Up to three new cards a day per account. These
+  are limits on adding money, not on what a card can hold.
 - **What others can see.** On chain: a payment into the pool from a relayer, nothing more. The card issuer (Izipay)
   sees each card's top-ups and purchases, and merchants see purchases, as with any card. Luminary, receiving each
   payment for the card account, can see which deposit it came from, as with any V2 note it receives. Cards are prepaid
