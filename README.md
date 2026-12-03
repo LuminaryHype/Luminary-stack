@@ -290,11 +290,14 @@ funds currently rely on that key: that is why its caps are very low. V2 orders a
 the team (not a 2-of-3 committee). The pool keeps the `ragequit` exit (a deposit back to its depositor, needing nothing
 from the team); the V2 page has no button for it yet.
 
-| V2 contract (Elysium, 99901) | Address |
-| --- | --- |
-| PoolV2 | [`0x8B474488993310fF56dB55690Df6Ec8E636C57B5`](https://elysium.kinetiq.xyz/address/0x8B474488993310fF56dB55690Df6Ec8E636C57B5) |
-| MarketRegistry | [`0xe9722C1319F45a70032114d5601904860eA05572`](https://elysium.kinetiq.xyz/address/0xe9722C1319F45a70032114d5601904860eA05572) |
-| ScreeningGate (V2) | [`0x795befE4963421F419956682b08D2479ed49EeF8`](https://elysium.kinetiq.xyz/address/0x795befE4963421F419956682b08D2479ed49EeF8) |
+| V2 contract (Elysium, 99901) | Address | Source |
+| --- | --- | --- |
+| PoolV2 | [`0x8B474488993310fF56dB55690Df6Ec8E636C57B5`](https://elysium.kinetiq.xyz/address/0x8B474488993310fF56dB55690Df6Ec8E636C57B5) | [Sourcify, match](https://repo.sourcify.dev/99901/0x8B474488993310fF56dB55690Df6Ec8E636C57B5) |
+| MarketRegistry | [`0xe9722C1319F45a70032114d5601904860eA05572`](https://elysium.kinetiq.xyz/address/0xe9722C1319F45a70032114d5601904860eA05572) | [Sourcify, match](https://repo.sourcify.dev/99901/0xe9722C1319F45a70032114d5601904860eA05572) |
+| ScreeningGate (V2) | [`0x795befE4963421F419956682b08D2479ed49EeF8`](https://elysium.kinetiq.xyz/address/0x795befE4963421F419956682b08D2479ed49EeF8) | [Sourcify, match](https://repo.sourcify.dev/99901/0x795befE4963421F419956682b08D2479ed49EeF8) |
+
+Every V2 contract on Elysium, its six proof verifiers and their libraries included, is verified on Sourcify (a
+bytecode match of this repository's source).
 
 | Milestone | Status |
 | --- | --- |

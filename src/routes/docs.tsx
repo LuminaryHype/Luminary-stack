@@ -244,6 +244,7 @@ function Docs() {
                 <th>V2 contract (Elysium)</th>
                 <th>Address</th>
                 <th>Role</th>
+                <th>Source</th>
               </tr>
             </thead>
             <tbody>
@@ -262,12 +263,16 @@ function Docs() {
                     </A>
                   </td>
                   <td>{role}</td>
+                  <td>
+                    <A href={sourcify(address)}>Sourcify</A>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
           <p>
-            Source, circuits and tests: <A href={`${REPO}/tree/main/contracts/src/v2`}>contracts/src/v2</A>,{" "}
+            Every V2 contract, its proof verifiers and their libraries included, is verified on Sourcify as a bytecode match of the public
+            source. Source, circuits and tests: <A href={`${REPO}/tree/main/contracts/src/v2`}>contracts/src/v2</A>,{" "}
             <A href={`${REPO}/tree/main/circuits_v2`}>circuits_v2</A>, <A href={`${REPO}/tree/main/src/shielded/v2`}>src/shielded/v2</A>.
           </p>
         </Section>
