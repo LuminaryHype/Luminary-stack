@@ -205,3 +205,9 @@ html:not(:lang(en)) .dashboard-header .header-actions{gap:10px}
 .v2-share-actions{display:flex;flex-wrap:wrap;gap:14px}
 .v2-strip .who .small-link{display:inline-flex;align-items:center;gap:4px;margin-right:12px}
 .v2-paylink{padding:18px 22px;border-color:#ffb27a55}
+.v2-board{margin-top:22px}
+.v2-countdown{display:inline-flex;align-items:center;gap:6px;font:13px monospace;color:#e8f1f5}
+.v2-countdown{flex-wrap:wrap}
+.v2-countdown small{display:block;flex-basis:100%;font:10px monospace;color:#6e899a;margin-top:3px}
+.v2-board .panel-title h2{font-size:15px;line-height:1.3;margin:0;letter-spacing:-.01em;font-weight:500}
+.v2-board .panel-title{padding:18px 22px 16px}

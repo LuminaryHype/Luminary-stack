@@ -55,7 +55,7 @@ const scheduler = new NonceManager(signer);
 
 const circuits: Record<string, unknown> = {};
 const send = async (to: string, data: string) => {
-  const r = await (await scheduler.sendTransaction({ to, data })).wait();
+  const r = await (await scheduler.sendTransaction({ to, data })).wait(1, 180_000); // a receipt that never comes ends the pass
   if (r?.status !== 1) throw new Error("reverted");
   return r.hash;
 };
@@ -78,8 +78,24 @@ const registry = new Contract(D.MarketRegistry!, [`function market(uint32) view 
 const MARKETS = LOCAL ? [1] : [1, 2, 3, 4];
 
 console.log(`keeper (v2) on chain ${chainId}, pool ${POOL}, scheduler ${await signer.getAddress()}; operator view key ${operator.viewPub.slice(0, 14)}…`);
+// a pass that hangs (an RPC that never answers, a machine waking from sleep) is abandoned after this long
+const PASS_LIMIT_MS = 10 * 60_000;
+const withLimit = <T,>(p: Promise<T>) =>
+  Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`pass took over ${PASS_LIMIT_MS / 60_000} min: abandoned`)), PASS_LIMIT_MS))]);
+
 for (;;) {
   try {
+    await withLimit(pass());
+  } catch (e) {
+    console.error(`  ${new Date().toISOString()} pass failed:`, (e as Error).message.split(/\r?\n/)[0]!.slice(0, 200));
+    scheduler.reset(); // re-read the nonce: a failed send may have left it out of step
+    resetLogs(); // and the chain: the next pass reads its logs afresh
+  }
+  await new Promise((r) => setTimeout(r, LOCAL ? 5_000 : 15_000));
+}
+
+/** One pass: schedule what is missing, then append, pin and settle (keeper.ts `tick`). */
+async function pass() {
     const now = (await provider.getBlock("latest"))!.timestamp;
     const count = Number(await pool.getFunction("callCount")());
     const collecting = new Set<number>();
@@ -109,10 +125,4 @@ for (;;) {
     }
     const r = await tick(k, operator, proveShards);
     if (r.appended || r.pinned.length || r.settled.length) console.log(`  appended ${r.appended}, pinned [${r.pinned}], settled [${r.settled}]`);
-  } catch (e) {
-    console.error(`  ${new Date().toISOString()} pass failed:`, (e as Error).message.split("\n")[0]!.slice(0, 200));
-    scheduler.reset(); // re-read the nonce: a failed send may have left it out of step
-    resetLogs(); // and the chain: the next pass reads its logs afresh
-  }
-  await new Promise((r) => setTimeout(r, LOCAL ? 5_000 : 15_000));
 }

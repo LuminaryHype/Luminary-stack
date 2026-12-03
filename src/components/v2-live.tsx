@@ -2,6 +2,7 @@
 // the browser (v2-app.tsx); the server only indexes the pool's public logs and screens deposits as V1 does.
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { LiveAccount } from "@/components/v2-app";
+import { CallBoard } from "@/components/v2-board";
 
 export default function V2Live() {
   return (
@@ -15,6 +16,7 @@ export default function V2Live() {
           order before the call; every order in it clears at one price, proven on chain. Every proof is made on your device. Very low caps while V2 is
           new: about $100 an order.
         </p>
+        <CallBoard />
         <LiveAccount net="elysium" />
         <p className="muted" style={{ marginTop: 18 }}>
           Deposits are screened as in V1: a deposit from a sanctioned address never joins the approved set, and withdrawals and orders prove their
