@@ -321,6 +321,11 @@ function Docs() {
               verification code shows it.
             </li>
             <li>
+              <strong>Freeze or cash out.</strong> Freeze a card in one click if you lose track of it (its balance stays), and unfreeze it
+              the same way. Cash out moves what is left on a card back to your shielded balance: the issuer returns it to the card account
+              with no fee, then the card treasury pays it to you privately, usually within a few minutes.
+            </li>
+            <li>
               <strong>Never lost, never twice.</strong> Every card and top-up is recorded by its reference. One payment backs one card or top-up;
               if the issuer refuses after you paid, it is retried until it goes through, even if you close the page. If the card account is
               short, you are told before anything is paid.
