@@ -16,6 +16,11 @@ export default function V2Live() {
           order before the call; every order in it clears at one price, proven on chain. Every proof is made on your device. Very low caps while V2 is
           new: about $100 an order.
         </p>
+        {import.meta.env.VITE_CARDS_LIVE === "true" && (
+          <p className="muted" style={{ marginTop: 10 }}>
+            New: <a href="/v2/cards">prepaid cards</a>, paid and topped up privately from your V2 shielded balance.
+          </p>
+        )}
         <CallBoard />
         <LiveAccount net="elysium" />
         <p className="muted" style={{ marginTop: 18 }}>
