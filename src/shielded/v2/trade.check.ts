@@ -14,7 +14,7 @@ import { KEY_MESSAGE, keysFromSignature } from "../crypto";
 import { ready } from "../protocol";
 import { V2LiveAccount } from "./account";
 import { appendQueued, pinDue, scheduleCall, settlePinned } from "./keeper";
-import { pqKeys } from "./pq";
+import { pqFingerprint, pqKeys } from "./pq";
 
 await ready();
 const RPC = process.argv[2] ?? "http://127.0.0.1:8545";
@@ -44,8 +44,12 @@ const sender = (i: number) => async (to: string, data: string, value = 0n) => {
 const POOL = D.PoolV2H!;
 const operator = keysFromSignature(await wallets[2]!.signMessage(KEY_MESSAGE)); // the operator key (dev account 2)
 const keeper = { rpcUrl: RPC, pool: POOL, send: sender(0), prove }; // dev account 0: the scheduler
-const open = async (i: number) =>
-  new V2LiveAccount(keysFromSignature(await wallets[i]!.signMessage(KEY_MESSAGE)), await wallets[i]!.getAddress(), { rpcUrl: RPC, chainId, pool: POOL, send: sender(i), prove, operatorViewPub: operator.viewPub, operatorPqPub: pqKeys(operator.viewPriv).publicKey }).sync();
+const directory = new Map<string, string>(); // stands in for /api/v2/pqkey
+const open = async (i: number) => {
+  const a = new V2LiveAccount(keysFromSignature(await wallets[i]!.signMessage(KEY_MESSAGE)), await wallets[i]!.getAddress(), { rpcUrl: RPC, chainId, pool: POOL, send: sender(i), prove, operatorViewPub: operator.viewPub, operatorPqPub: pqKeys(operator.viewPriv).publicKey, pqKey: async (h) => directory.get(h) ?? null });
+  directory.set(pqFingerprint(a.pq.publicKey), a.pq.publicKey);
+  return a.sync();
+};
 
 const m = await new Contract(D.MarketRegistry!, ["function market(uint32) view returns (tuple(uint8 kind, uint8 refSource, address asset, address quote, address feed, uint32 coreIndex, uint88 unit, uint16 bandBps, uint32 maxAge, uint32 callInterval, uint16 maxLeverageX10, uint128 orderCap, uint128 callCap, uint128 netCap, uint8 minParticipants, bool listed))"], provider).getFunction("market")(1);
 if (!m.listed) throw new Error("market 1 is not listed: run contracts/script/LocalSetupV2.s.sol first");
@@ -121,6 +125,27 @@ for (const l of await provider.getLogs({ address: POOL, topics: [pqLogs.getEvent
 }
 const [notes] = AbiC.decode(["bytes[]"], settled.parseLog(log)!.args.notes) as unknown as [string[]];
 assert.ok(notes.length > 0 && notes.every((n) => n.startsWith("0x53")), "settlement results sealed under each order's key");
+
+// A pays B's post-quantum address 1 USDC: both outputs of the payment sealed post-quantum, and B finds it from the chain.
+// A directory that withholds or swaps B's key stops the payment instead of downgrading it.
+const bHash = pqFingerprint(B.pq.publicKey);
+const bKey = directory.get(bHash)!;
+const bU = B.balance(USDC).spendable;
+directory.delete(bHash);
+await assert.rejects(A.transfer(USDC, U, B.address), /post-quantum key/, "a withheld key stops the payment");
+directory.set(bHash, A.pq.publicKey);
+await assert.rejects(A.transfer(USDC, U, B.address), /post-quantum key/, "a swapped key is refused");
+directory.set(bHash, bKey);
+const payTx = await A.transfer(USDC, U, B.address);
+await appendQueued(keeper);
+[A, B] = [await A.sync(), await B.sync()];
+assert.equal(B.balance(USDC).spendable - bU, U, "B received 1 USDC at its post-quantum address");
+const transacted = new Interface(["event Transacted(bytes32 indexed nullifier0, bytes32 indexed nullifier1, uint8 kind, address indexed asset, address to, uint256 released, address relayer, uint256 fee, bytes memo)"]);
+const payLog = (await provider.getTransactionReceipt(payTx))!.logs.map((l) => { try { return transacted.parseLog(l); } catch { return null; } }).find(Boolean)!;
+const [payMemo] = AbiC.decode(["bytes[]"], payLog.args.memo) as unknown as [string[]];
+assert.ok(payMemo.length === 2 && payMemo.every((m) => m.startsWith("0x51")), "the payment and its change sealed post-quantum");
+
+console.log(`trade.check (v2): ok, post-quantum sealing and addresses (B paid at its post-quantum address; withheld and swapped keys refused)`);
 console.log(`trade.check (v2): ok, post-quantum sealing (call ${id} at p* $${Number(pStar) / 1e6}: the keeper pinned it, opened the sealed orders, settled in one transaction (shards proven in ${secs} s); A got ${Number(got) / 1e6} USDC, B 0.05 UETH and its lock's rest, a cancelled order came back; B withdrew the UETH)`);
 void api.destroy();
 process.exit(0);

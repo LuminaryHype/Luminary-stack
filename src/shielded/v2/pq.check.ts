@@ -3,8 +3,9 @@
 // key or a missing secret gives null; keys derive the same from the same viewing key.
 import assert from "node:assert/strict";
 import { SigningKey, hexlify, randomBytes } from "ethers";
-import { seal } from "../crypto";
-import { openAny, pqKeys, resultKey, sealPQ, sealSym } from "./pq";
+import { keysFromSignature, parseShieldedAddress, seal, shieldedAddress } from "../crypto";
+import { ready } from "../protocol";
+import { checkPqKey, openAny, parseAnyAddress, pqAddress, pqFingerprint, pqKeys, resultKey, sealPQ, sealSym } from "./pq";
 
 const viewPriv = hexlify(randomBytes(32));
 const viewPub = new SigningKey(viewPriv).compressedPublicKey;
@@ -34,4 +35,20 @@ const c = await seal(viewPub, msg);
 assert.equal(await openAny(c, { viewPriv, pqSecret: pq.secretKey }), msg, "payloads sealed before this still open");
 assert.equal((h.length - 2) / 2, 1 + 33 + 1088 + 12 + 512 + 16, "hybrid size: 1,662 bytes for a short payload");
 assert.equal((s.length - 2) / 2, 1 + 12 + 512 + 16, "result size: 541 bytes");
+// post-quantum addresses: the owner, the viewing key and the ML-KEM key's fingerprint; classical ones still parse
+await ready();
+const acct = keysFromSignature(hexlify(randomBytes(65)));
+const acctPq = pqKeys(acct.viewPriv).publicKey;
+const addr = pqAddress(acct, acctPq);
+const parsed = parseAnyAddress(addr)!;
+assert.ok(parsed && parsed.owner === acct.owner && parsed.viewPub === acct.viewPub && parsed.pqHash === pqFingerprint(acctPq), "round trip");
+assert.equal(parseShieldedAddress(addr), null, "V1 does not take a post-quantum address for a classical one");
+const old = parseAnyAddress(shieldedAddress(acct))!;
+assert.ok(old.owner === acct.owner && old.pqHash === undefined, "a classical address still parses, without a fingerprint");
+const typo = addr.slice(0, 40) + (addr[40] === "2" ? "3" : "2") + addr.slice(41);
+assert.equal(parseAnyAddress(typo), null, "a typo fails the checksum");
+assert.equal(checkPqKey(acctPq, parsed.pqHash), acctPq, "the published key matches its fingerprint");
+assert.equal(checkPqKey(other.publicKey, parsed.pqHash), null, "a swapped key is refused");
+assert.equal(checkPqKey("0x" + "ff".repeat(1184)), null, "a key outside ML-KEM's modulus is refused");
+console.log(`pq.check: ok (address ${addr.length} chars, classical ${shieldedAddress(acct).length}); `);
 console.log(`pq.check: ok (hybrid ${(h.length - 2) / 2} B, result ${(s.length - 2) / 2} B, classical ${(c.length - 2) / 2} B)`);

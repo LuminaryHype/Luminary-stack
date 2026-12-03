@@ -281,7 +281,7 @@ and the lock is reclaimed. Withdraw to the wallet you unlocked with, or send pri
 | Screening | ScreeningGate + association set | the same, with its own gate |
 | Proofs | made in the browser | made in the browser (deposit, order, withdrawal); the keeper proves the clearing |
 | Who sends the transaction | your wallet, or a relayer for orders (the wallet stays unlinked) | your wallet (a relayer is not built for V2 yet) |
-| Sealing | ECIES (secp256k1) | **post-quantum**: orders hybrid-sealed (ECIES + ML-KEM-768, FIPS 203); each order's results under its own AES-256 key |
+| Sealing | ECIES (secp256k1) | **post-quantum**: orders hybrid-sealed (ECIES + ML-KEM-768, FIPS 203); each order's results under its own AES-256 key; payments to V2 addresses hybrid-sealed too |
 | Caps | per market | about $100 an order, $500 a call |
 
 **Who controls V2 today.** V1's contracts are owned by a 48-hour timelock; V2's PoolV2, MarketRegistry and
@@ -293,8 +293,11 @@ from the team); the V2 page has no button for it yet.
 
 **Post-quantum sealing** (`src/shielded/v2/pq.ts`): sealed orders are encrypted with an elliptic-curve exchange *and*
 ML-KEM-768, so data recorded on chain today stays sealed against a future quantum computer ("harvest now, decrypt
-later"); fills, refunds and transfer change come back under 256-bit symmetric keys. Not post-quantum yet: notes sent to
-another account's address (it carries no ML-KEM key), the zero-knowledge proofs and wallet signatures.
+later"); fills, refunds and transfer change come back under 256-bit symmetric keys. **Post-quantum addresses**: a V2
+address carries a fingerprint (keccak256) of its owner's ML-KEM key, fetched from a directory (`/api/v2/pqkey`) and
+checked against it, so payments to it are sealed with both locks; the directory can withhold a key (the payment stops)
+but never swap one. Older addresses still work, classically. Not post-quantum yet: the zero-knowledge proofs and
+wallet signatures.
 
 | V2 contract (Elysium, 99901) | Address | Source |
 | --- | --- | --- |

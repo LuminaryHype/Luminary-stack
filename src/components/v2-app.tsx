@@ -16,7 +16,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CHAIN_HEX, CONFIG } from "@/lib/luminary-config";
 import { injectedWallet } from "@/lib/luminary-client";
-import { KEY_MESSAGE, keysFromSignature, parseShieldedAddress, shieldedAddress } from "@/shielded/crypto";
+import { KEY_MESSAGE, keysFromSignature } from "@/shielded/crypto";
+import { parseAnyAddress } from "@/shielded/v2/pq";
 import { type Input as ProofInput, prove } from "@/shielded/prove";
 import { ready } from "@/shielded/protocol";
 import { type LiveOrder, V2LiveAccount } from "@/shielded/v2/account";
@@ -87,7 +88,7 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
   // a payment link (/v2#send=lm…) offers its address; nothing is filled in until the user confirms it, full address shown
   const [paidTo, setPaidTo] = useState(() => {
     const m = typeof window === "undefined" ? null : /^#send=(lm[1-9A-HJ-NP-Za-km-z]+)$/.exec(window.location.hash);
-    return m && parseShieldedAddress(m[1]!) ? m[1]! : "";
+    return m && parseAnyAddress(m[1]!) ? m[1]! : "";
   });
   const [tab, setTab] = useState("deposit");
   const [sharing, setSharing] = useState(false);
@@ -206,6 +207,7 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
         prove: proveIn,
         operatorViewPub: N.operator ?? "",
         operatorPqPub: N.operatorPq, // with it, orders are sealed post-quantum
+        pqKey: async (h: string) => ((await (await fetch(`/api/v2/pqkey?h=${h}`)).json()) as { data?: { pub: string | null } }).data?.pub ?? null,
         ...(net === "elysium"
           ? {
               feed: async (after: number) => ((await (await fetch(`/api/v2/logs?after=${after}`)).json()) as { data: { logs: { id: number; topics: string[]; data: string }[] } }).data.logs,
@@ -213,6 +215,8 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
             }
           : {}),
       });
+      // publish this account's ML-KEM key, so payments to its post-quantum address can be sealed to it (a public key)
+      void fetch("/api/v2/pqkey", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pub: a.pq.publicKey }) }).catch(() => undefined);
       setAcct(await a.sync());
     });
 
@@ -304,8 +308,8 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
         <div className="who">
           <strong>Your V2 account</strong>
           <small>
-            {acct.wallet.slice(0, 6)}…{acct.wallet.slice(-4)} · shielded address {shieldedAddress(acct.keys).slice(0, 18)}…{" "}
-            <button type="button" className="small-link" onClick={() => void navigator.clipboard?.writeText(shieldedAddress(acct.keys))}>
+            {acct.wallet.slice(0, 6)}…{acct.wallet.slice(-4)} · shielded address {acct.address.slice(0, 18)}…{" "}
+            <button type="button" className="small-link" onClick={() => void navigator.clipboard?.writeText(acct.address)}>
               <Copy size={11} /> copy
             </button>{" "}
             <button type="button" className="small-link" onClick={() => setSharing((x) => !x)}>
@@ -315,7 +319,7 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
         </div>
         <span className={`v2-pill ${open ? "open" : "closed"}`}>{open ? "MARKETS OPEN" : "NOT OPEN YET"}</span>
       </section>
-      {sharing && <ShareAddress address={shieldedAddress(acct.keys)} />}
+      {sharing && <ShareAddress address={acct.address} />}
       {paidTo && (
         <section className="panel v2-paylink">
           <div className="v2-share-text">
@@ -611,8 +615,9 @@ function ShareAddress({ address }: { address: string }) {
           )}
         </span>
         <small className="muted">
-          Anyone can send to this address from their own V2 account; only you can open what arrives. Sharing it reveals nothing about your
-          balance or your trades. The payment link opens V2 and offers your address to send to, after the sender checks it.
+          Anyone can send to this address from their own V2 account; only you can open what arrives, and payments to it are sealed
+          post-quantum (ML-KEM-768). Sharing it reveals nothing about your balance or your trades. The payment link opens V2 and offers
+          your address to send to, after the sender checks it. Your old, shorter address still works.
         </small>
       </div>
     </section>

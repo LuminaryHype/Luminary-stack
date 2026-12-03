@@ -7,13 +7,13 @@
 // proven by the injected prover and sent by the injected signer. Asset notes only at this stage (margin and the typed
 // products come with their stages).
 import { AbiCoder, Contract, Interface, JsonRpcProvider, ZeroAddress, getAddress, hexlify, keccak256, randomBytes } from "ethers";
-import { type ShieldedKeys, parseShieldedAddress, seal } from "../crypto";
+import { type ShieldedKeys, seal } from "../crypto";
 import { DEPOSIT_DOMAIN } from "../ledger";
 import { DEPTH, aspLeaf, blind, hex, nullifier, orderNullifier, pathOf, rootOf } from "../protocol";
 import { transactContext } from "./claim";
 import type { SealedOrder } from "./keeper";
 import { NOTE_KIND, noteV2, orderV2 } from "./notes";
-import { openAny, pqKeys, resultKey, sealPQ } from "./pq";
+import { checkPqKey, openAny, parseAnyAddress, pqAddress, pqKeys, resultKey, sealPQ } from "./pq";
 import { V2Account } from "./sdk";
 
 const ASSET = NOTE_KIND.Asset;
@@ -74,6 +74,8 @@ export interface Deps {
   feed?: (after: number) => Promise<{ id: number; topics: string[]; data: string }[]>;
   /** The pool's current association set (`/api/v2/association`): withdrawals and orders prove their label is in it. */
   association?: () => Promise<{ root: string; labels: string[] } | null>;
+  /** The ML-KEM key with this fingerprint (`/api/v2/pqkey`), to pay a post-quantum address; checked here, never trusted. */
+  pqKey?: (pqHash: string) => Promise<string | null>;
 }
 
 /** What a memo carries for one output: enough for its owner to rebuild the note. */
@@ -127,6 +129,10 @@ export class V2LiveAccount {
   /** This account's ML-KEM keys (from its viewing key): its own copies and change are sealed post-quantum to them. */
   get pq() {
     return (this.pqCache ??= pqKeys(this.keys.viewPriv));
+  }
+  /** The address others pay this account at: payments to it are sealed post-quantum (once its ML-KEM key is published). */
+  get address() {
+    return pqAddress(this.keys, this.pq.publicKey);
   }
   private fed: { id: number; topics: string[]; data: string }[] = []; // every pool log from the feed so far
 
@@ -297,7 +303,7 @@ export class V2LiveAccount {
   }
 
   /** transact_v2 over `ins`: `outs` (owner, amount, the viewing key its opening is sealed to), `released` to `to`. */
-  private async transact(asset: bigint, ins: LiveNote[], outs: { owner: bigint; amount: bigint; viewPub: string }[], released: bigint, to: string) {
+  private async transact(asset: bigint, ins: LiveNote[], outs: { owner: bigint; amount: bigint; viewPub: string; pqPub?: string }[], released: bigint, to: string) {
     const label = ins[0]!.label;
     const dummyBlinding = randomField();
     const inputs = [...ins.map((n) => ({ amount: n.amount, blinding: n.blinding, index: n.index, commitment: n.commitment }))];
@@ -314,13 +320,12 @@ export class V2LiveAccount {
       outputs, kind: ASSET, asset, released, fee: 0n, context: transactContext(this.d.chainId, this.d.pool, to), public_label: 0n,
     });
     // every output's opening sealed to its owner, so each finds its note from the chain
-    // this account's own outputs (change) are sealed post-quantum; another account's classically, as its address carries
-    // no ML-KEM key yet
+    // post-quantum where the owner's ML-KEM key is known (this account's change, a post-quantum address), else classically
     const memo = abi.encode(["bytes[]"], [
       await Promise.all(
         outs.map((o, i) => {
           const plain = JSON.stringify({ k: String(ASSET), a: asset.toString(), m: o.amount.toString(), b: blindings[i]!.toString(), l: label.toString() } satisfies Opening);
-          return o.viewPub === this.keys.viewPub ? sealPQ(o.viewPub, this.pq.publicKey, plain) : seal(o.viewPub, plain);
+          return o.pqPub ? sealPQ(o.viewPub, o.pqPub, plain) : seal(o.viewPub, plain);
         }),
       ),
     ]);
@@ -328,13 +333,24 @@ export class V2LiveAccount {
     return this.d.send(this.d.pool, POOL.encodeFunctionData("transact", [t, proof, memo]));
   }
 
-  /** Sends `amount` privately to a shielded address (lm…): only the receiver can open its note. */
+  /** Sends `amount` privately to a shielded address (lm…): only the receiver can open its note. A post-quantum address is
+   *  paid post-quantum or not at all: a key the directory withholds or swaps stops the payment, never downgrades it. */
   async transfer(asset: bigint, amount: bigint, toAddress: string) {
-    const to = parseShieldedAddress(toAddress);
+    const to = parseAnyAddress(toAddress);
     if (!to) throw new Error("not a shielded address");
+    let pqPub: string | undefined;
+    if (to.pqHash) {
+      pqPub = checkPqKey(await this.d.pqKey?.(to.pqHash).catch(() => null), to.pqHash) ?? undefined;
+      if (!pqPub) throw new Error("could not fetch this address's post-quantum key: nothing was sent, try again in a minute");
+    }
     const ins = this.cover(asset, amount);
     const change = ins.reduce((t, n) => t + n.amount, 0n) - amount;
-    return this.transact(asset, ins, [{ owner: to.owner, amount, viewPub: to.viewPub }, { owner: this.keys.owner, amount: change, viewPub: this.keys.viewPub }], 0n, ZeroAddress);
+    return this.transact(asset, ins, [{ owner: to.owner, amount, viewPub: to.viewPub, pqPub }, this.self(change)], 0n, ZeroAddress);
+  }
+
+  /** An output to this account: sealed post-quantum to its own keys. */
+  private self(amount: bigint) {
+    return { owner: this.keys.owner, amount, viewPub: this.keys.viewPub, pqPub: this.pq.publicKey };
   }
 
   /**
@@ -392,7 +408,7 @@ export class V2LiveAccount {
   async withdraw(asset: bigint, amount: bigint, to: string) {
     const ins = this.cover(asset, amount);
     const change = ins.reduce((t, n) => t + n.amount, 0n) - amount;
-    return this.transact(asset, ins, [{ owner: this.keys.owner, amount: change, viewPub: this.keys.viewPub }, { owner: this.keys.owner, amount: 0n, viewPub: this.keys.viewPub }], amount, getAddress(to));
+    return this.transact(asset, ins, [this.self(change), this.self(0n)], amount, getAddress(to));
   }
 }
 

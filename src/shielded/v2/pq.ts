@@ -8,10 +8,12 @@
 //   openAny: opens either, or the classical format (crypto.ts) for payloads sealed before this.
 // Formats: 0x51 ‖ ephemeral key (33 B) ‖ ML-KEM ciphertext (1088 B) ‖ iv (12 B) ‖ ciphertext, and 0x53 ‖ iv ‖ ciphertext.
 // The classical format starts with 0x02 or 0x03 (a compressed key), so the first byte tells them apart.
+// Payments to a post-quantum address (pqAddress below) are sealed with sealPQ too.
 // Not covered: zero-knowledge proofs and wallet signatures still rest on elliptic curves.
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
-import { SigningKey, concat, getBytes, hexlify, keccak256, randomBytes, toUtf8Bytes, toUtf8String } from "ethers";
-import { open } from "../crypto";
+import { SigningKey, concat, decodeBase58, encodeBase58, getBytes, hexlify, keccak256, randomBytes, toBeHex, toUtf8Bytes, toUtf8String } from "ethers";
+import { open, parseShieldedAddress } from "../crypto";
+import { FIELD } from "../protocol";
 
 const PQ_TAG = 0x51;
 const SYM_TAG = 0x53;
@@ -75,6 +77,55 @@ export async function openAny(sealed: string, keys: { viewPriv: string; pqSecret
       return await decrypt(hybrid(new SigningKey(keys.viewPriv).computeSharedSecret(eph), ml_kem768.decapsulate(kemCt, keys.pqSecret), eph, kemCt), body.slice(0, 12), body.slice(12));
     }
     return await open(keys.viewPriv, sealed);
+  } catch {
+    return null;
+  }
+}
+
+// A post-quantum shielded address: the classical address's owner key and viewing key, plus a 32-byte fingerprint
+// (keccak256) of the account's ML-KEM key, so a payment to it can be sealed post-quantum. The 1,184-byte key itself would
+// make an address about 1,700 characters long (and its QR code unreadable), so it is fetched by its fingerprint from a
+// directory (/api/v2/pqkey) and checked against it: the directory can withhold a key, never swap one.
+// Same "lm" prefix; the length tells the formats apart. Classical addresses (crypto.ts) still parse here.
+const PQ_ADDRESS_BODY = 32 + 33 + 32;
+const addrChecksum = (body: string) => keccak256(body).slice(0, 10); // as crypto.ts
+
+/** The fingerprint an address carries for an ML-KEM public key. */
+export const pqFingerprint = (pqPub: string) => keccak256(pqPub);
+
+/** This account's post-quantum address. */
+export function pqAddress(keys: { owner: bigint; viewPub: string }, pqPub: string): string {
+  const body = concat([toBeHex(keys.owner, 32), keys.viewPub, pqFingerprint(pqPub)]);
+  return "lm" + encodeBase58(concat([body, addrChecksum(body)]));
+}
+
+/** The keys in a shielded address, post-quantum (with `pqHash`) or classical; null when it is not one. */
+export function parseAnyAddress(text: string): { owner: bigint; viewPub: string; pqHash?: string } | null {
+  const classical = parseShieldedAddress(text);
+  if (classical) return classical;
+  const t = String(text ?? "").trim();
+  if (!t.startsWith("lm")) return null;
+  try {
+    const b = getBytes(toBeHex(decodeBase58(t.slice(2)), PQ_ADDRESS_BODY + 4));
+    const body = hexlify(b.slice(0, PQ_ADDRESS_BODY));
+    if (addrChecksum(body) !== hexlify(b.slice(PQ_ADDRESS_BODY))) return null;
+    const owner = BigInt(hexlify(b.slice(0, 32)));
+    const viewPub = hexlify(b.slice(32, 65));
+    if (owner === 0n || owner >= FIELD) return null;
+    SigningKey.computePublicKey(viewPub, true); // throws unless it is a point on the curve
+    return { owner, viewPub, pqHash: hexlify(b.slice(65, 97)) };
+  } catch {
+    return null;
+  }
+}
+
+/** An ML-KEM-768 public key that matches `pqHash` and is well formed (FIPS 203's modulus check), else null. */
+export function checkPqKey(pqPub: unknown, pqHash?: string): string | null {
+  try {
+    if (typeof pqPub !== "string" || !/^0x[0-9a-fA-F]{2368}$/.test(pqPub)) return null;
+    if (pqHash && pqFingerprint(pqPub) !== pqHash.toLowerCase()) return null;
+    ml_kem768.encapsulate(getBytes(pqPub)); // throws on a key outside the modulus
+    return pqPub.toLowerCase();
   } catch {
     return null;
   }
