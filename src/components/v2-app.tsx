@@ -28,7 +28,7 @@ const deployments = import.meta.glob<Record<string, string>>("../../contracts/de
 // the four circuits a browser proves, copied from circuits_v2/target (source map emptied: it names the build machine's
 // folders); refresh them whenever those circuits are recompiled
 const circuits = import.meta.glob("../shielded/v2/circuits/*.json");
-const NETS = {
+export const NETS = {
   elysium: (() => {
     const d = deployments["../../contracts/deployments/99901-v2.json"];
     return d && { chainId: 99901, rpc: CONFIG.rpcUrl, pool: d.PoolV2!, registry: d.MarketRegistry!, usdc: d.usdc!, operator: d.operatorViewPub, operatorPq: d.operatorPqPub, markets: [1, 2, 3, 4] };
@@ -66,7 +66,7 @@ type Call = { id: number; market: number; callTime: number };
 const show = (v: bigint, decimals: number) => Number(formatUnits(v, decimals)).toLocaleString("en", { maximumFractionDigits: 6 });
 const micro = (s: string) => BigInt(Math.round(Number(s) * 1e6));
 
-async function proveIn(circuit: string, inputs: Record<string, unknown>) {
+export async function proveIn(circuit: string, inputs: Record<string, unknown>) {
   const load = circuits[`../shielded/v2/circuits/${circuit}.json`];
   if (!load) throw new Error(`${circuit} is not available here`);
   const c = ((await load()) as { default: CompiledCircuit }).default;
