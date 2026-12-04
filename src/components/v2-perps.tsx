@@ -36,7 +36,7 @@ import { HYPEREVM, getLogsPaced, rpcFor } from "@/shielded/v2/hyperevm";
 import { NOTE_KIND } from "@/shielded/v2/notes";
 import { liqLevel } from "@/shielded/v2/tickets";
 
-const LIVE = import.meta.env.VITE_PERPS_LIVE === "true";
+const LIVE = import.meta.env.VITE_PERPS_LIVE?.trim() === "true";
 const MARGIN = NOTE_KIND.Margin;
 const ANVIL = "test test test test test test test test test test test junk";
 const deployments = import.meta.glob("../../contracts/deployments/*-v2.json", {
@@ -145,7 +145,7 @@ async function loadMarkets(): Promise<Market[]> {
   const out: Market[] = [];
   for (const id of (await reg.getFunction("marketIds")()) as bigint[]) {
     const m = await reg.getFunction("market")(id);
-    if (![1, 2].includes(Number(m.kind))) continue; // Perp and Ticket markets
+    if (![1, 2].includes(Number(m.kind)) || !m.listed) continue; // listed Perp and Ticket markets
     const coin = meta ? (meta.universe[Number(m.coreIndex)]?.name as string) : `#${m.coreIndex}`;
     let next: Market["next"] = null;
     for (const l of scheduled) {
@@ -434,7 +434,6 @@ function PerpsApp() {
                 <TableRow key={x.id}>
                   <TableCell>
                     <strong>{x.coin}-PERP</strong>
-                    {!x.listed && <small>not listed</small>}
                   </TableCell>
                   <TableCell>{x.mark ? usd(x.mark) : "—"}</TableCell>
                   <TableCell>up to {(x.maxLevX10 / 10).toFixed(0)}x</TableCell>

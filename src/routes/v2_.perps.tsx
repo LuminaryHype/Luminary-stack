@@ -7,7 +7,7 @@ export const Route = createFileRoute("/v2_/perps")({
   head: () => ({
     meta: [
       { title: "Private perps · Luminary V2" },
-      ...(import.meta.env.VITE_PERPS_LIVE === "true"
+      ...(import.meta.env.VITE_PERPS_LIVE?.trim() === "true"
         ? []
         : [{ name: "robots", content: "noindex" }]),
     ],

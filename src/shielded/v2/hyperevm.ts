@@ -14,7 +14,8 @@ import {
 // the app, the relayer and the keepers use; all of them are public on chain.
 
 const RANGE = 1_000; // HyperEVM's public RPC refuses eth_getLogs over wider ranges
-const limited = (m: string) => /rate limit|-32005|429|too many/i.test(m);
+// a refusal worth retrying: a rate limit, or "invalid block height" (a node behind the one that answered the block number)
+const limited = (m: string) => /rate limit|-32005|429|too many|invalid block height/i.test(m);
 const pause = (i: number) => new Promise((r) => setTimeout(r, 1_000 * 2 ** i));
 
 // our server's index of the perps contracts' logs (server/luminary/v2/hevm.ts); keepers can point HEVM_INDEX elsewhere
