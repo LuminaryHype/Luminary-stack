@@ -67,7 +67,7 @@ const MAX_PAGE = 5_000;
 /** Forgets every cached log: after a failed pass, the next one re-reads the chain (a stale cache can only stall a
  * settlement, since the pool checks every slot on chain, never misdirect one). */
 export const resetLogs = () => seen.clear();
-async function logsOf(rpc: JsonRpcProvider, address: string, topics: (string | string[] | null)[], fromBlock = 0) {
+export async function logsOf(rpc: JsonRpcProvider, address: string, topics: (string | string[] | null)[], fromBlock = 0) {
   const key = `${rpc._getConnection().url}|${address.toLowerCase()}`;
   const c = seen.get(key) ?? { next: fromBlock, logs: [] };
   seen.set(key, c);

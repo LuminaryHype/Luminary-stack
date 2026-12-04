@@ -1,0 +1,603 @@
+// V2 private perps (stage P6): BTC and ETH margin perps on HyperEVM, hedged on HyperCore. Not live: on the site this page
+// says so unless VITE_PERPS_LIVE is "true"; on the dev server it runs against the local chain (contracts/deployments/
+// 31337-v2.json, anvil's dev wallets). An account unlocks with one signature (V1's), keeps its perps balance as margin
+// notes on the HyperEVM pool, moves margin in and out over the lane (Elysium <-> HyperEVM), opens sealed long or short
+// orders into the next call, and sees its positions (each rebuilt from what the keeper sealed back and found in the
+// pool, never trusted). On HyperEVM every transaction after the deposit goes through Luminary's relayer (a V2 proof
+// needs a big block); deposits stay with the wallet, on Elysium.
+import {
+  Activity,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Loader2,
+  LockKeyhole,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
+import { Contract, HDNodeWallet, Interface, JsonRpcProvider, Mnemonic, parseUnits } from "ethers";
+import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { HedgeDesk } from "@/components/v2-hedge";
+import { proveIn } from "@/components/v2-app";
+import { KEY_MESSAGE, keysFromSignature } from "@/shielded/crypto";
+import { ready } from "@/shielded/protocol";
+import { type Position, V2LiveAccount } from "@/shielded/v2/account";
+import { HYPEREVM } from "@/shielded/v2/hyperevm";
+import { NOTE_KIND } from "@/shielded/v2/notes";
+import { liqLevel } from "@/shielded/v2/tickets";
+
+const LIVE = import.meta.env.VITE_PERPS_LIVE === "true";
+const MARGIN = NOTE_KIND.Margin;
+const ANVIL = "test test test test test test test test test test test junk";
+const deployments = import.meta.glob("../../contracts/deployments/*-v2.json", {
+  eager: true,
+  import: "default",
+}) as Record<string, Record<string, string> | undefined>;
+const local = deployments["../../contracts/deployments/31337-v2.json"];
+const localOp = deployments["../../contracts/deployments/31337-v2-operator.json"];
+const elysium = deployments["../../contracts/deployments/99901-v2.json"];
+
+/** Where the perps run: the local chain on the dev server, HyperEVM mainnet otherwise. */
+const NET =
+  import.meta.env.DEV && local
+    ? {
+        local: true,
+        chainId: 31337,
+        rpc: "http://127.0.0.1:8545",
+        pool: local.PoolV2H!,
+        desk: local.TicketDesk!,
+        registry: local.MarketRegistry!,
+        book: local.TicketBook!,
+        usdc: local.usdc!,
+        laneH: local.LaneDeskH!,
+        poolE: local.PoolV2E!,
+        laneE: local.LaneDeskE!,
+        rpcE: "http://127.0.0.1:8545",
+        chainE: 31337,
+        operator: localOp?.["viewPub"] ?? "",
+        operatorPq: localOp?.["pqPub"],
+        fromBlock: 0,
+      }
+    : {
+        local: false,
+        chainId: HYPEREVM.chainId,
+        rpc: HYPEREVM.rpcUrl,
+        pool: HYPEREVM.PoolV2H,
+        desk: HYPEREVM.TicketDesk,
+        registry: HYPEREVM.MarketRegistry,
+        book: HYPEREVM.TicketBook,
+        usdc: HYPEREVM.usdc,
+        laneH: HYPEREVM.LaneDeskH,
+        poolE: elysium?.["PoolV2"] ?? "",
+        laneE: elysium?.["LaneDeskE"] ?? "",
+        rpcE: "https://rpc.elysium.kinetiq.xyz",
+        chainE: 99901,
+        operator: elysium?.["operatorViewPub"] ?? "",
+        operatorPq: elysium?.["operatorPqPub"],
+        fromBlock: HYPEREVM.deployBlock,
+      };
+
+const REGISTRY = new Interface([
+  "function marketIds() view returns (uint32[])",
+  "function market(uint32) view returns (tuple(uint8 kind, uint8 refSource, address asset, address quote, address feed, uint32 coreIndex, uint88 unit, uint16 bandBps, uint32 maxAge, uint32 callInterval, uint16 maxLeverageX10, uint128 orderCap, uint128 callCap, uint128 netCap, uint8 minParticipants, bool listed))",
+]);
+const DESK = new Interface([
+  "event CallScheduled(uint256 indexed id, uint32 indexed market, uint256 callTime)",
+  "function calls(uint256) view returns (tuple(uint32 market, uint64 callTime, uint64 pinnedAt, uint64 refPx, uint16 live, bool settled, bool voided, bool hedged, bool netBuy, uint128 netAbs, uint256 intent))",
+]);
+const BOOK = new Interface([
+  "function stepOf(uint32) view returns (uint256)",
+  "function mmOf(uint32) view returns (uint16)",
+]);
+
+interface Market {
+  id: number;
+  coin: string;
+  maxLevX10: number;
+  mmBps: bigint;
+  listed: boolean;
+  mark: number | null;
+  next: { id: number; callTime: number; live: number } | null;
+}
+
+const usd = (v: number) =>
+  `$${v.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const info = async (body: object) =>
+  (
+    await fetch("https://api.hyperliquid.xyz/info", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    })
+  ).json();
+
+async function loadMarkets(): Promise<Market[]> {
+  const rpc = new JsonRpcProvider(NET.rpc, undefined, { staticNetwork: true });
+  const reg = new Contract(NET.registry, REGISTRY, rpc);
+  const desk = new Contract(NET.desk, DESK, rpc);
+  const book = new Contract(NET.book, BOOK, rpc);
+  const [meta, mids] = NET.local
+    ? [null, null]
+    : await Promise.all([info({ type: "meta" }), info({ type: "allMids" })]);
+  const now = Math.floor(Date.now() / 1000);
+  const scheduled = await rpc.getLogs({
+    address: NET.desk,
+    topics: [DESK.getEvent("CallScheduled")!.topicHash],
+    fromBlock: Math.max(NET.fromBlock, (await rpc.getBlockNumber()) - 50_000),
+  });
+  const out: Market[] = [];
+  for (const id of (await reg.getFunction("marketIds")()) as bigint[]) {
+    const m = await reg.getFunction("market")(id);
+    if (![1, 2].includes(Number(m.kind))) continue; // Perp and Ticket markets
+    const coin = meta ? (meta.universe[Number(m.coreIndex)]?.name as string) : `#${m.coreIndex}`;
+    let next: Market["next"] = null;
+    for (const l of scheduled) {
+      const e = DESK.parseLog(l)!;
+      if (Number(e.args.market) !== Number(id) || Number(e.args.callTime) <= now) continue;
+      const c = await desk.getFunction("calls")(e.args.id);
+      if (!next || Number(c.callTime) < next.callTime)
+        next = { id: Number(e.args.id), callTime: Number(c.callTime), live: Number(c.live) };
+    }
+    out.push({
+      id: Number(id),
+      coin,
+      maxLevX10: Number(m.maxLeverageX10),
+      mmBps: BigInt(await book.getFunction("mmOf")(id)),
+      listed: Boolean(m.listed),
+      mark: mids ? Number(mids[coin]) : null,
+      next,
+    });
+  }
+  return out;
+}
+
+export default function V2Perps() {
+  return (
+    <main className="landing editorial-page">
+      <SiteHeader active="v2" />
+      <section className="section-wrap stats-page">
+        <p className="eyebrow orange">LUMINARY V2 · PRIVATE PERPS ON HYPEREVM</p>
+        <h1>Trade perps without showing your hand.</h1>
+        <p className="muted">
+          BTC and ETH perpetuals with up to 2x leverage. Your orders are sealed and proven on your
+          device, every order in a call fills at one price, and your position, size and liquidation
+          level are yours alone. Luminary hedges the net of each call on HyperCore, in public.
+        </p>
+        {!LIVE && !import.meta.env.DEV ? (
+          <section className="panel v2-board">
+            <p className="ticket-note" style={{ padding: "18px 22px" }}>
+              Private perps are not open yet. They are being tested on HyperEVM mainnet with tiny
+              caps; this page opens when they launch.
+            </p>
+          </section>
+        ) : (
+          <PerpsApp />
+        )}
+        <HedgeDesk />
+      </section>
+      <SiteFooter />
+    </main>
+  );
+}
+
+function PerpsApp() {
+  const [markets, setMarkets] = useState<Market[] | null>(null);
+  const [H, setH] = useState<V2LiveAccount | null>(null);
+  const [E, setE] = useState<V2LiveAccount | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState({ market: "", long: true, sizeUsd: "20", lev: "2", move: "10" });
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    const t = () =>
+      void loadMarkets()
+        .then(
+          (m) =>
+            live &&
+            (setMarkets(m),
+            setForm((f) =>
+              f.market
+                ? f
+                : { ...f, market: String(m.find((x) => x.listed)?.id ?? m[0]?.id ?? "") },
+            )),
+        )
+        .catch((e) => {
+          console.error("perps markets", e);
+          if (live) setMarkets([]);
+        });
+    t();
+    const i = setInterval(t, 30_000);
+    return () => {
+      live = false;
+      clearInterval(i);
+    };
+  }, []);
+
+  const run = async (label: string, f: () => Promise<unknown>) => {
+    setBusy(label);
+    setError(null);
+    try {
+      await f();
+    } catch (e) {
+      setError(
+        String(
+          (e as { shortMessage?: string; message?: string }).shortMessage ??
+            (e as Error).message ??
+            e,
+        ).slice(0, 300),
+      );
+    }
+    setBusy(null);
+  };
+
+  const refresh = useCallback(async () => {
+    if (H) await (await H.sync()).syncPerps(NET.desk, NET.fromBlock);
+    if (E) await E.sync();
+    setTick((x) => x + 1);
+  }, [H, E]);
+
+  const unlock = () =>
+    run("Unlocking: one signature, then reading the pools", async () => {
+      await ready();
+      const rpc = new JsonRpcProvider(NET.rpc, undefined, { staticNetwork: true });
+      let wallet: string;
+      let sign: (m: string) => Promise<string>;
+      let fromWallet: (to: string, data: string, value?: bigint) => Promise<string>;
+      if (NET.local) {
+        const w = HDNodeWallet.fromMnemonic(Mnemonic.fromPhrase(ANVIL), "m/44'/60'/0'/0/3").connect(
+          rpc,
+        );
+        wallet = w.address;
+        sign = (m) => w.signMessage(m);
+        fromWallet = async (to, data, value = 0n) => {
+          const r = await (await w.sendTransaction({ to, data, value })).wait();
+          if (r?.status !== 1) throw new Error("reverted");
+          return r.hash;
+        };
+      } else {
+        const { injectedWallet } = await import("@/lib/luminary-client");
+        const { BrowserProvider } = await import("ethers");
+        const eth = injectedWallet();
+        if (!eth) throw new Error("No wallet found in this browser");
+        await eth.request({ method: "eth_requestAccounts" });
+        const signer = await new BrowserProvider(eth as never).getSigner();
+        wallet = await signer.getAddress();
+        sign = (m) => signer.signMessage(m);
+        fromWallet = async (to, data, value = 0n) => {
+          const r = await (await signer.sendTransaction({ to, data, value })).wait();
+          if (r?.status !== 1) throw new Error("The transaction failed on chain.");
+          return r.hash;
+        };
+      }
+      // the relayer sends everything on HyperEVM (and lane-outs on Elysium); deposits come from the wallet
+      const relay = (net: "hyperevm" | "elysium") => async (to: string, data: string) => {
+        const r = (await (
+          await fetch("/api/v2/relay", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ data, to, net }),
+          })
+        ).json()) as { ok: boolean; data?: { tx: string }; error?: string };
+        if (!r.ok || !r.data) throw new Error(r.error ?? "the relayer did not answer");
+        return r.data.tx;
+      };
+      const keys = keysFromSignature(await sign(KEY_MESSAGE));
+      const base = { prove: proveIn, operatorViewPub: NET.operator, operatorPqPub: NET.operatorPq };
+      const h = new V2LiveAccount(keys, wallet, {
+        ...base,
+        rpcUrl: NET.rpc,
+        chainId: NET.chainId,
+        pool: NET.pool,
+        fromBlock: NET.fromBlock,
+        send: NET.local ? fromWallet : relay("hyperevm"),
+      });
+      setH(await (await h.sync()).syncPerps(NET.desk, NET.fromBlock));
+      if (NET.poolE) {
+        const e = new V2LiveAccount(keys, wallet, {
+          ...base,
+          rpcUrl: NET.rpcE,
+          chainId: NET.chainE,
+          pool: NET.poolE,
+          send: async (to, data, value = 0n) =>
+            NET.local || value !== 0n || to.toLowerCase() !== NET.laneE.toLowerCase()
+              ? fromWallet(to, data, value)
+              : relay("elysium")(to, data),
+        });
+        setE(await e.sync());
+      }
+    });
+
+  const m = markets?.find((x) => String(x.id) === form.market);
+  const marginH = H?.balance(BigInt(NET.usdc), MARGIN);
+  const marginE = E?.balance(BigInt(NET.usdc), MARGIN);
+  const fmt = (v?: bigint) => (v === undefined ? "—" : usd(Number(v) / 1e6));
+
+  const place = () =>
+    run("Placing a sealed order (proven on this device)", async () => {
+      if (!H || !m?.next) throw new Error("no call is collecting orders for this market yet");
+      const mark = m.mark ?? 0;
+      if (!mark && !NET.local) throw new Error("no price from HyperCore right now");
+      const px = mark || 60_000;
+      const size = Number(form.sizeUsd);
+      const qty = BigInt(Math.floor((size / px) * 1e6));
+      const margin = BigInt(Math.ceil((size / Number(form.lev)) * 1e6));
+      const limitUsd = BigInt(Math.round(px * (form.long ? 1.005 : 0.995) * 1e6)); // 0.5% through the mark
+      await H.openPerp(NET.desk, m.next.id, { long: form.long, qty, limitUsd, margin });
+      await refresh();
+    });
+
+  const close = (p: Position) =>
+    run("Closing the position (proven on this device)", async () => {
+      const next = markets?.find((x) => x.id === p.market)?.next;
+      if (!H || !next) throw new Error("no call is collecting orders for this market yet");
+      await H.closePerp(NET.desk, next.id, p);
+      await refresh();
+    });
+
+  const moveIn = () =>
+    run("Moving margin to perps over the lane (several steps)", async () => {
+      if (!E || !H || !NET.laneE) throw new Error("the lane from Elysium is not open yet");
+      const amount = parseUnits(form.move, 6);
+      const usdc = BigInt(NET.usdc);
+      if (!E.exact(usdc, amount, MARGIN)) {
+        await E.split(usdc, amount, MARGIN);
+        for (let i = 0; i < 60 && !(await E.sync()).exact(usdc, amount, MARGIN); i++)
+          await new Promise((r) => setTimeout(r, 10_000));
+      }
+      const j = await E.nextExit([
+        { desk: NET.laneE, rpcUrl: NET.rpcE },
+        { desk: NET.laneH, rpcUrl: NET.rpc, fromBlock: NET.fromBlock },
+      ]);
+      const { exit } = await E.laneOut(
+        NET.laneE,
+        { chainId: NET.chainId, desk: NET.laneH, asset: NET.usdc },
+        usdc,
+        amount,
+        MARGIN,
+        j,
+      );
+      setBusy("Waiting for the lane to be attested on HyperEVM");
+      const { lanesOut } = await import("@/shielded/v2/laneKeeper");
+      const src = {
+        rpc: new JsonRpcProvider(NET.rpcE, undefined, { staticNetwork: true }),
+        chainId: BigInt(NET.chainE),
+        desk: NET.laneE,
+      };
+      const dst = {
+        rpc: new JsonRpcProvider(NET.rpc, undefined, { staticNetwork: true }),
+        chainId: BigInt(NET.chainId),
+        desk: NET.laneH,
+      };
+      const head = await src.rpc.getBlockNumber();
+      const lane = (await lanesOut(src, dst, Math.max(0, head - 500), head)).find(
+        (l) => l.exit === exit,
+      );
+      if (!lane)
+        throw new Error("the lane-out is not visible yet: refresh in a minute and complete it");
+      await H.completeLane(NET.laneH, lane, j);
+      await refresh();
+    });
+
+  return (
+    <>
+      <section className="panel v2-board">
+        <div className="panel-title">
+          <div>
+            <Activity size={17} />
+            <h2>Markets</h2>
+          </div>
+          <span className="tiny-label">{NET.local ? "LOCAL CHAIN" : "HYPEREVM"}</span>
+        </div>
+        {!markets ? (
+          <p className="ticket-note" style={{ padding: "0 22px 18px" }}>
+            Reading the markets…
+          </p>
+        ) : markets.length === 0 ? (
+          <p className="ticket-note" style={{ padding: "0 22px 18px" }}>
+            No perps market is listed yet.
+          </p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Market</TableHead>
+                <TableHead>Mark (HyperCore)</TableHead>
+                <TableHead>Leverage</TableHead>
+                <TableHead>Next call</TableHead>
+                <TableHead>Sealed orders</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {markets.map((x) => (
+                <TableRow key={x.id}>
+                  <TableCell>
+                    <strong>{x.coin}-PERP</strong>
+                    {!x.listed && <small>not listed</small>}
+                  </TableCell>
+                  <TableCell>{x.mark ? usd(x.mark) : "—"}</TableCell>
+                  <TableCell>up to {(x.maxLevX10 / 10).toFixed(0)}x</TableCell>
+                  <TableCell>
+                    {x.next
+                      ? `#${x.next.id} · ${new Date(x.next.callTime * 1000).toISOString().slice(11, 16)} UTC`
+                      : "none scheduled"}
+                  </TableCell>
+                  <TableCell>{x.next ? x.next.live : "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </section>
+
+      <section className="panel v2-board">
+        <div className="panel-title">
+          <div>
+            <LockKeyhole size={17} />
+            <h2>Your perps account</h2>
+          </div>
+          <span className="tiny-label">PRIVATE</span>
+        </div>
+        <div style={{ padding: "0 22px 18px", display: "grid", gap: 12 }}>
+          {!H ? (
+            <Button className="main-button" disabled={!!busy} onClick={() => void unlock()}>
+              {NET.local ? "Unlock (local dev wallet)" : "Connect wallet and unlock"}
+            </Button>
+          ) : (
+            <>
+              <p className="ticket-note">
+                Perps margin <strong>{fmt(marginH?.spendable)}</strong>
+                {marginH?.waiting ? ` (+${fmt(marginH.waiting)} arriving)` : ""} · Elysium margin{" "}
+                <strong>{fmt(marginE?.spendable)}</strong>
+              </p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <Input
+                  style={{ maxWidth: 120 }}
+                  value={form.move}
+                  onChange={(e) => setForm((f) => ({ ...f, move: e.target.value }))}
+                  aria-label="Margin to move, USDC"
+                />
+                <Button
+                  variant="outline"
+                  disabled={!!busy || !NET.laneE}
+                  onClick={() => void moveIn()}
+                >
+                  <ArrowDownToLine size={14} /> Move to perps
+                </Button>
+                <Button variant="outline" disabled>
+                  <ArrowUpFromLine size={14} /> Move back
+                </Button>
+                {!NET.laneE && <small className="muted">The Elysium lane opens at launch.</small>}
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <select
+                  value={form.market}
+                  onChange={(e) => setForm((f) => ({ ...f, market: e.target.value }))}
+                  aria-label="Market"
+                >
+                  {markets?.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.coin}-PERP
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  variant={form.long ? "default" : "outline"}
+                  onClick={() => setForm((f) => ({ ...f, long: true }))}
+                >
+                  <TrendingUp size={14} /> Long
+                </Button>
+                <Button
+                  variant={!form.long ? "default" : "outline"}
+                  onClick={() => setForm((f) => ({ ...f, long: false }))}
+                >
+                  <TrendingDown size={14} /> Short
+                </Button>
+                <Input
+                  style={{ maxWidth: 110 }}
+                  value={form.sizeUsd}
+                  onChange={(e) => setForm((f) => ({ ...f, sizeUsd: e.target.value }))}
+                  aria-label="Size in USD"
+                />
+                <select
+                  value={form.lev}
+                  onChange={(e) => setForm((f) => ({ ...f, lev: e.target.value }))}
+                  aria-label="Leverage"
+                >
+                  <option value="1">1x</option>
+                  <option value="2">2x</option>
+                </select>
+                <Button
+                  className="main-button"
+                  disabled={!!busy || !m?.next}
+                  onClick={() => void place()}
+                >
+                  Place sealed order
+                </Button>
+              </div>
+              <small className="muted">
+                Size in USD at the mark; margin = size / leverage; the limit sits 0.5% through the
+                mark. The order joins call #{m?.next?.id ?? "—"} and nobody sees it before the call.
+              </small>
+            </>
+          )}
+          {busy && (
+            <p className="ticket-note">
+              <Loader2 size={14} className="spin" /> {busy}
+            </p>
+          )}
+          {error && <p className="ticket-note verify-bad">{error}</p>}
+        </div>
+        {H && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Position</TableHead>
+                <TableHead>Size</TableHead>
+                <TableHead>Entry</TableHead>
+                <TableHead>Margin</TableHead>
+                <TableHead>Liquidation</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {H.positions.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="muted">
+                    No open positions
+                    {H.perpOrders.some((o) => !o.settled)
+                      ? ": an order is waiting for its call"
+                      : ""}
+                    .
+                  </TableCell>
+                </TableRow>
+              ) : (
+                H.positions.map((p) => {
+                  const mk = markets?.find((x) => x.id === p.market);
+                  return (
+                    <TableRow key={String(p.commitment)}>
+                      <TableCell>
+                        <strong>
+                          {mk?.coin ?? p.market}-PERP {p.long ? "long" : "short"}
+                        </strong>
+                      </TableCell>
+                      <TableCell>{(Number(p.qty) / 1e6).toString()}</TableCell>
+                      <TableCell>{usd(Number(p.entryPx) / 1e6)}</TableCell>
+                      <TableCell>{usd(Number(p.margin) / 1e6)}</TableCell>
+                      <TableCell>
+                        {usd(
+                          Number(liqLevel(p.long, p.qty, p.entryPx, p.margin, mk?.mmBps ?? 100n)) /
+                            1e6,
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          variant="outline"
+                          disabled={!!busy || !p.inTree}
+                          onClick={() => void close(p)}
+                        >
+                          Close
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        )}
+      </section>
+    </>
+  );
+}

@@ -31,3 +31,23 @@ export async function proveShards(shards: ReturnType<typeof shardCall>["shards"]
   if (r.status !== 0) throw new Error(`shard proving failed\n${r.stdout}\n${r.stderr}`);
   return shards.map((_, k) => "0x" + readFileSync(`${ROOT}/target/local/s${k}/proof`).toString("hex"));
 }
+
+/** A ticket call's ticket_clear_v2 shards (ticketClear.ts clearTicketCall), proven the same way: hex proofs in order. */
+export async function proveTicketShards(shards: { [k: string]: unknown }[]) {
+  const script = ["set -e", "cd /mnt/c/luminarylah/circuits_v2", "mkdir -p target/ticket_clear_v2"];
+  script.push("[ -f target/ticket_clear_v2/vk ] || ~/.bb/bb write_vk -b target/ticket_clear_v2.json -o target/ticket_clear_v2 -t evm >/dev/null");
+  shards.forEach((s, k) => {
+    writeFileSync(`${ROOT}/ticket_clear_v2/Prover_tk${k}.toml`, Object.entries(s as Record<string, Value>).map(([key, v]) => `${key} = ${toml(v)}`).join("\n") + "\n");
+    script.push(
+      `~/.nargo/bin/nargo execute --package ticket_clear_v2 --prover-name Prover_tk${k} --silence-warnings local_tk${k} >/dev/null`,
+      `mkdir -p target/local_tk/s${k}`,
+      `~/.bb/bb prove -b target/ticket_clear_v2.json -w target/local_tk${k}.gz -k target/ticket_clear_v2/vk -o target/local_tk/s${k} -t evm >/dev/null`,
+    );
+  });
+  writeFileSync(`${ROOT}/.tk.sh`, script.join("\n") + "\n");
+  const r = spawnSync("wsl.exe", ["-d", "Ubuntu", "--", "bash", "/mnt/c/luminarylah/circuits_v2/.tk.sh"], { encoding: "utf8", env: { ...process.env, MSYS_NO_PATHCONV: "1" } });
+  rmSync(`${ROOT}/.tk.sh`, { force: true });
+  shards.forEach((_, k) => rmSync(`${ROOT}/ticket_clear_v2/Prover_tk${k}.toml`, { force: true }));
+  if (r.status !== 0) throw new Error(`ticket shard proving failed\n${r.stdout}\n${r.stderr}`);
+  return shards.map((_, k) => "0x" + readFileSync(`${ROOT}/target/local_tk/s${k}/proof`).toString("hex"));
+}
