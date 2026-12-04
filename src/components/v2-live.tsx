@@ -3,6 +3,7 @@
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { LiveAccount } from "@/components/v2-app";
 import { CallBoard } from "@/components/v2-board";
+import { HedgeDesk } from "@/components/v2-hedge";
 
 export default function V2Live() {
   return (
@@ -27,6 +28,7 @@ export default function V2Live() {
           Deposits are screened as in V1: a deposit from a sanctioned address never joins the approved set, and withdrawals and orders prove their
           deposit is in it. Screening runs every minute, so a new deposit can be withdrawn or traded a minute or two after it lands.
         </p>
+        <HedgeDesk />
       </section>
       <SiteFooter />
     </main>
