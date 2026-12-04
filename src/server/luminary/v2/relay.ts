@@ -1,6 +1,7 @@
 // V2 relayer: sends users' V2 transactions from Luminary's wallet and pays their gas, so a user's wallet appears on chain
 // only when it deposits. On Elysium (V2 spot) three pool calls qualify: transact (a private transfer or a withdrawal),
-// placeOrder and reclaim. On HyperEVM (V2 private perps) also the perps calls: TicketDesk's placeOrder and reclaim,
+// placeOrder and reclaim. On HyperEVM (V2 private perps) also the perps calls: TicketDesk's placeOrder, reclaim and
+// abandon (a call nobody settled in time, so its orders can be taken back),
 // PositionDesk's claim and adjustMargin, and the lane's laneOut, complete and refund. None of them depends on who sends
 // it. Each must carry no relayer fee (Luminary pays the gas; the proof then binds no relayer), must pass a simulation
 // before anything is sent, and is sent once (keyed by its target and calldata, which also counts against a daily budget,
@@ -26,6 +27,7 @@ export const RELAYABLE = new Interface([
 const TICKET = new Interface([
   "function placeOrder(uint256 id, tuple(bytes32 root, bytes32 nullifier, bytes32 change, bytes32 commitment, bool close, bool side, uint128 bucket, uint32 gen, bytes32 aspRoot) p, bytes proof, bytes sealedOrder)",
   "function reclaim(uint256 id, uint256 slot, bytes32 orderNullifier, bytes32 refund, bytes proof)",
+  "function abandon(uint256 id)",
 ]);
 const POSITION = new Interface([
   "function claim(uint32 market, tuple(bytes32 root, bytes32 nullifier, bytes32 payoutNote, bool side, uint128 bucket, uint32 gen, uint256 payout, uint256 released) k, bytes proof)",

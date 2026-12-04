@@ -20,6 +20,7 @@ import { closeOrder, commitTicketOrder, ticketNote, type TicketOrder } from "./t
 import { checkPqKey, openAny, parseAnyAddress, pqAddress, pqKeys, resultKey, sealPQ } from "./pq";
 import { V2Account } from "./sdk";
 import { getLogsPaced, rpcFor } from "./hyperevm";
+import { takeBack } from "./perpsCalls";
 
 const ASSET = NOTE_KIND.Asset;
 /** A lane's arrival note: blind(blindKey, LANE_DOMAIN + j) for this account's j-th exit address. */
@@ -63,7 +64,10 @@ const ERC20 = new Interface(["function allowance(address,address) view returns (
 const TICKETS = new Interface([
   "event OrderResting(uint256 indexed id, uint256 slot, bytes32 commitment, bool close, bytes sealedOrder)",
   "event CallSettled(uint256 indexed id, uint256 refPx, uint256 netAbs, uint256 filledAbs, uint256 avgPx, uint256 payouts, uint256 released, bytes notes)",
+  "event OrderReclaimed(uint256 indexed id, uint256 slot, bytes32 commitment, bool cancelled)",
   "function calls(uint256) view returns (tuple(uint32 market, uint64 callTime, uint64 pinnedAt, uint64 refPx, uint16 live, bool settled, bool voided, bool hedged, bool netBuy, uint128 netAbs, uint256 intent))",
+  "function reclaim(uint256 id, uint256 slot, bytes32 orderNullifier, bytes32 refund, bytes proof)",
+  "function abandon(uint256 id)",
   "function minMargin() view returns (uint128)",
   "function registry() view returns (address)",
   "function placeOrder(uint256 id, tuple(bytes32 root, bytes32 nullifier, bytes32 change, bytes32 commitment, bool close, bool side, uint128 bucket, uint32 gen, bytes32 aspRoot) p, bytes proof, bytes sealedOrder)",
@@ -181,6 +185,19 @@ export interface LiveOrder {
   lock: bigint;
   status: "resting" | "cancelled" | "settled" | "left out" | "voided" | "reclaimed";
   copy: OwnCopy;
+}
+
+/** One of this account's perps orders, found from its own sealed copy; `call` is its call's state while unsettled. */
+export interface PerpOrder {
+  id: number;
+  slot: number;
+  close: boolean;
+  order: TicketOrder;
+  commitment: bigint;
+  market: number;
+  settled: boolean;
+  status: "resting" | "settled" | "voided" | "cancelled" | "reclaimed";
+  call: { settled: boolean; voided: boolean; pinnedAt: number; callTime: number } | null;
 }
 
 export class V2LiveAccount {
@@ -500,7 +517,7 @@ export class V2LiveAccount {
   }
 
   positions: Position[] = [];
-  perpOrders: { id: number; slot: number; close: boolean; order: TicketOrder; settled: boolean }[] = [];
+  perpOrders: PerpOrder[] = [];
 
   /**
    * Reads this account's perps from TicketDesk `desk` (call after sync): its resting orders (from its own sealed copy),
@@ -516,8 +533,10 @@ export class V2LiveAccount {
       logs.push(...(await getLogsPaced(this.rpc, { address: desk, fromBlock: from, toBlock: Math.min(head, from + chunk - 1) })));
     const at = new Map(this.queued.map((c, i) => [c, i]));
     const p = this.pool();
-    const mine = new Map<string, { id: number; slot: number; close: boolean; order: TicketOrder; change: bigint; market: number }>();
+    // keyed by commitment: a cancelled order's slot is freed and can be taken by a later order
+    const mine = new Map<bigint, { id: number; slot: number; close: boolean; order: TicketOrder; change: bigint; market: number; commitment: bigint }>();
     const results = new Map<number, string[]>();
+    const reclaimed = new Map<bigint, boolean>(); // commitment → cancelled (else taken back from a voided call)
     for (const l of logs) {
       const e = (() => { try { return TICKETS.parseLog(l); } catch { return null; } })();
       if (!e) continue;
@@ -532,9 +551,12 @@ export class V2LiveAccount {
           if (!Array.isArray(j.paid0) || j.paid0.length !== 2) continue;
           const order: TicketOrder = { owner: BigInt(j.owner), salt: BigInt(j.salt), label: BigInt(j.label), close: Boolean(j.close), long: Boolean(j.long), qty: BigInt(j.qty), limitUsd: BigInt(j.limitUsd), margin: BigInt(j.margin), entryPx: BigInt(j.entryPx), paid0: [BigInt(j.paid0[0]), BigInt(j.paid0[1])], bucket: BigInt(j.bucket), gen: BigInt(j.gen) };
           if (order.owner !== this.keys.owner || commitTicketOrder(order, BigInt(j.market)) !== BigInt(e.args.commitment)) continue;
-          mine.set(`${e.args.id}:${e.args.slot}`, { id: Number(e.args.id), slot: Number(e.args.slot), close: order.close, order, change: BigInt(j.change), market: Number(j.market) });
+          const commitment = BigInt(e.args.commitment);
+          mine.set(commitment, { id: Number(e.args.id), slot: Number(e.args.slot), close: order.close, order, change: BigInt(j.change), market: Number(j.market), commitment });
         } else if (e.name === "CallSettled") {
           results.set(Number(e.args.id), (abi.decode(["bytes[]"], e.args.notes)[0] as string[]) ?? []);
+        } else if (e.name === "OrderReclaimed") {
+          reclaimed.set(BigInt(e.args.commitment), Boolean(e.args.cancelled));
         }
       } catch {
         continue;
@@ -548,6 +570,8 @@ export class V2LiveAccount {
       if (i !== undefined) extra.push({ ...n, index: i, inTree: i < this.leaves.length });
     };
     this.perpOrders = [];
+    const desk_ = new Contract(desk, TICKETS, this.rpc);
+    const callOf = new Map<number, PerpOrder["call"]>();
     for (const m of mine.values()) {
       const o = m.order;
       if (!quotes.has(m.market)) quotes.set(m.market, await this.perpQuote(desk, m.market));
@@ -557,8 +581,27 @@ export class V2LiveAccount {
         const c = noteV2(MARGIN, quote, m.change, 0n, o.owner, blind(o.salt, 4n), o.label);
         add(c, { kind: MARGIN, asset: quote, amount: m.change, blinding: blind(o.salt, 4n), label: o.label, commitment: c });
       }
+      const base = { id: m.id, slot: m.slot, close: o.close, order: o, commitment: m.commitment, market: m.market };
+      if (reclaimed.has(m.commitment)) {
+        // taken back (TicketReclaimProof): an open's margin came back as a margin note, a close's ticket unchanged
+        const back = blind(o.salt, 3n);
+        if (o.close) {
+          const market = BigInt(m.market);
+          tickets.push({ market: m.market, long: o.long, qty: o.qty, entryPx: o.entryPx, margin: o.margin, paid0: o.paid0, bucket: o.bucket, gen: o.gen, blinding: back, label: o.label, commitment: ticketNote(market, o.long, o.qty, o.entryPx, o.margin, o.paid0, o.bucket, o.gen, o.owner, back, o.label) });
+        } else {
+          const c = noteV2(MARGIN, quote, o.margin * unit, 0n, o.owner, back, o.label);
+          add(c, { kind: MARGIN, asset: quote, amount: o.margin * unit, blinding: back, label: o.label, commitment: c });
+        }
+        this.perpOrders.push({ ...base, settled: false, status: reclaimed.get(m.commitment) ? "cancelled" : "reclaimed", call: null });
+        continue;
+      }
+      if (!results.has(m.id) && !callOf.has(m.id)) {
+        const c = await desk_.getFunction("calls")(m.id);
+        callOf.set(m.id, { settled: Boolean(c.settled), voided: Boolean(c.voided), pinnedAt: Number(c.pinnedAt), callTime: Number(c.callTime) });
+      }
+      const call = results.has(m.id) ? null : callOf.get(m.id)!;
+      this.perpOrders.push({ ...base, settled: results.has(m.id), status: results.has(m.id) ? "settled" : call?.voided ? "voided" : "resting", call });
       const sealed = results.get(m.id)?.[m.slot];
-      this.perpOrders.push({ id: m.id, slot: m.slot, close: o.close, order: o, settled: results.has(m.id) });
       if (!sealed || sealed === "0x") continue;
       const plain = await openAny(sealed, { viewPriv: this.keys.viewPriv, pqSecret: this.pq.secretKey }).catch(() => null);
       if (!plain) continue;
@@ -668,6 +711,33 @@ export class V2LiveAccount {
     });
     const placement = { root: hex(rootOf(this.leaves)), nullifier: hex(spent), change: hex(0n), commitment: hex(commitment), close: true, side: pos.long, bucket: pos.bucket, gen: pos.gen, aspRoot: hex(0n) };
     return this.d.send(desk, TICKETS.encodeFunctionData("placeOrder", [id, placement, proof, sealed]));
+  }
+
+  /**
+   * Takes perps order `o` back (TicketReclaimProof, relayed): a cancel while its call collects, or once the call was
+   * voided; a call pinned and not settled within the deadline is abandoned first. An open order's margin comes back as a
+   * margin note, a close order's ticket comes back unchanged. Only this account can: the proof needs its spending key.
+   */
+  async takeBackPerp(desk: string, o: PerpOrder) {
+    const d = new Contract(desk, TICKETS, this.rpc);
+    const c = await d.getFunction("calls")(o.id);
+    const now = (await this.rpc.getBlock("latest"))!.timestamp;
+    const how = takeBack({ settled: Boolean(c.settled), voided: Boolean(c.voided), pinnedAt: Number(c.pinnedAt), callTime: Number(c.callTime) }, now);
+    if (!how) throw new Error(c.settled ? "this call is settled: nothing to take back" : "this call is being settled: wait for its result");
+    if (how === "abandon") await this.d.send(desk, TICKETS.encodeFunctionData("abandon", [o.id]));
+    const { quote, unit } = await this.perpQuote(desk, o.market);
+    const x = o.order;
+    const market = BigInt(o.market);
+    const back = blind(x.salt, 3n);
+    const refund = x.close
+      ? ticketNote(market, x.long, x.qty, x.entryPx, x.margin, x.paid0, x.bucket, x.gen, x.owner, back, x.label)
+      : noteV2(MARGIN, BigInt(quote), x.margin * unit, 0n, x.owner, back, x.label);
+    const spent = orderNullifier(this.keys.secret, o.commitment);
+    const proof = await this.d.prove("ticket_reclaim", {
+      secret: this.keys.secret, label: x.label, long: x.long, qty: x.qty, limit_usd: x.limitUsd, margin: x.margin, entry_px: x.entryPx, paid0: x.paid0,
+      bucket: x.bucket, gen: x.gen, salt: x.salt, market, quote_token: BigInt(quote), quote_unit: unit, commitment: o.commitment, spent, refund, close: x.close,
+    });
+    return this.d.send(desk, TICKETS.encodeFunctionData("reclaim", [o.id, o.slot, hex(spent), hex(refund), proof]));
   }
 
   /** A note of exactly `amount` (of `kind`), or null: what a lane-out spends whole. */

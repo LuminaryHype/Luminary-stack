@@ -4,11 +4,16 @@
 // 0.05 BTC long ($600), B a 0.02 BTC short ($400) in one call (openPerp: ticket_order, sealed to the keeper's operator
 // key); HyperCore fills two thirds of the net, so A gets 0.04 BTC and a $120 margin refund. A's syncPerps finds exactly
 // that position and its refund next to its placement change. A then closes at $61,000 (closePerp) and its syncPerps
-// finds no position and a $520 payout ($480 margin + $40 gain); balances match.
+// finds no position and a $520 payout ($480 margin + $40 gain); balances match. Then taking orders back
+// (takeBackPerp: ticket_reclaim): A cancels an open before its call and gets its margin back; in a call that needs three
+// orders and gets two, so it is voided, A takes back an open (margin) and B a close (its short, unchanged).
 import assert from "node:assert/strict";
 import { KEY_MESSAGE, keysFromSignature } from "../src/shielded/crypto";
 import { V2LiveAccount } from "../src/shielded/v2/account";
+import { Contract, Interface, ZeroAddress } from "ethers";
 import { appendQueued } from "../src/shielded/v2/keeper";
+import { takeBack } from "../src/shielded/v2/perpsCalls";
+import { pinDue, scheduleTicketCall } from "../src/shielded/v2/ticketKeeper";
 import { NOTE_KIND } from "../src/shielded/v2/notes";
 import { ticketValue } from "../src/shielded/v2/tickets";
 import { PERP, REF, perpsLocal } from "./perps-local";
@@ -120,6 +125,64 @@ assert.equal(A.balance(USDC, MARGIN).spendable, 520_000_000n + payout, "change +
 assert.equal(A.perpOrders.length, 2);
 await L.prices(REF);
 
+// call 3: A opens and cancels before the call; its $200 margin comes back
+const before = A.balance(USDC, MARGIN).spendable;
+const t3 = (await L.now()) + 600;
+const c3 = await scheduleTicketCall(L.k, PERP, t3);
+await A.openPerp(TD, c3, { long: true, qty: 10_000n, limitUsd: 61_000_000_000n, margin: 200_000_000n });
+A = await (await openA()).syncPerps(TD);
+const o3 = A.perpOrders.find((o) => o.id === c3)!;
+assert.equal(o3.status, "resting");
+assert.equal(takeBack(o3.call!, await L.now()), "cancel");
+await A.takeBackPerp(TD, o3);
+await appendQueued(L.tree);
+A = await (await openA()).syncPerps(TD);
+assert.equal(A.perpOrders.find((o) => o.id === c3)!.status, "cancelled");
+assert.equal(A.balance(USDC, MARGIN).spendable, before, "the cancelled order's margin is back");
+await L.warp(t3 - (await L.now()));
+await pinDue(L.k); // no orders left: voided
+
+// call 4 needs three orders and gets two (A's open, B's close): voided, and both are taken back
+const REG = String(await new Contract(TD, ["function registry() view returns (address)"], L.provider).getFunction("registry")());
+const MARKET = new Interface([
+  "function setMarket(uint32,tuple(uint8 kind, uint8 refSource, address asset, address quote, address feed, uint32 coreIndex, uint88 unit, uint16 bandBps, uint32 maxAge, uint32 callInterval, uint16 maxLeverageX10, uint128 orderCap, uint128 callCap, uint128 netCap, uint8 minParticipants, bool listed))",
+]);
+const needs = (n: number) =>
+  L.send(REG, MARKET.encodeFunctionData("setMarket", [PERP, [1, 1, ZeroAddress, L.USDC, ZeroAddress, 0, 1, 100, 60, 300, 100, 0, 0, 10_000_000n, n, true]]));
+await needs(3);
+let Bx = await (await openB()).syncPerps(TD);
+const short = Bx.positions[0]!;
+const t4 = (await L.now()) + 600;
+const c4 = await scheduleTicketCall(L.k, PERP, t4);
+await A.openPerp(TD, c4, { long: false, qty: 10_000n, limitUsd: 59_000_000_000n, margin: 150_000_000n });
+await Bx.closePerp(TD, c4, short);
+await L.warp(t4 - (await L.now()));
+assert.deepEqual(await pinDue(L.k), [c4]);
+assert.ok((await L.T.getFunction("calls")(c4)).voided, "two of three orders: voided");
+await appendQueued(L.tree);
+A = await (await openA()).syncPerps(TD);
+Bx = await (await openB()).syncPerps(TD);
+assert.equal(Bx.positions.length, 0, "the short is in the close order");
+for (const X of [A, Bx]) {
+  const o = X.perpOrders.find((x) => x.id === c4)!;
+  assert.equal(o.status, "voided");
+  assert.equal(takeBack(o.call!, await L.now()), "reclaim");
+  await X.takeBackPerp(TD, o);
+}
+await appendQueued(L.tree);
+A = await (await openA()).syncPerps(TD);
+Bx = await (await openB()).syncPerps(TD);
+assert.equal(A.perpOrders.find((o) => o.id === c4)!.status, "reclaimed");
+assert.equal(A.balance(USDC, MARGIN).spendable, before, "the voided open's margin is back");
+assert.deepEqual(
+  Bx.positions.map((p) => [p.long, p.qty, p.entryPx, p.margin, p.inTree]),
+  [[short.long, short.qty, short.entryPx, short.margin, true]],
+  "the voided close's short is back, unchanged",
+);
+await assert.rejects(A.takeBackPerp(TD, A.perpOrders.find((o) => o.id === c4)!), "an order is taken back once");
+await needs(1);
+
+console.log(`perps-account.check: take-back ok (call ${c3}: cancelled; call ${c4}: voided, an open and a close taken back)`);
 console.log(
   `perps-account.check: ok (call ${r1.id}: A long ${pos.qty} at ${pos.entryPx} with ${pos.margin} margin, ${notes[0]} refunded; call ${r2.id}: closed for ${payout}; A's margin ${A.balance(USDC, MARGIN).spendable})`,
 );

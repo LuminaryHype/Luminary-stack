@@ -32,10 +32,10 @@ import { HedgeDesk } from "@/components/v2-hedge";
 import { proveIn } from "@/components/v2-app";
 import { KEY_MESSAGE, keysFromSignature } from "@/shielded/crypto";
 import { ready } from "@/shielded/protocol";
-import { type Position, V2LiveAccount } from "@/shielded/v2/account";
+import { type PerpOrder, type Position, V2LiveAccount } from "@/shielded/v2/account";
 import { HYPEREVM, getLogsPaced, rpcFor } from "@/shielded/v2/hyperevm";
 import { NOTE_KIND } from "@/shielded/v2/notes";
-import { CALL_TOPICS, type PastCall, clock, nextCallAt, pastCalls } from "@/shielded/v2/perpsCalls";
+import { CALL_TOPICS, type PastCall, clock, nextCallAt, pastCalls, takeBack } from "@/shielded/v2/perpsCalls";
 import { liqLevel } from "@/shielded/v2/tickets";
 
 const LIVE = import.meta.env.VITE_PERPS_LIVE?.trim() === "true";
@@ -375,6 +375,17 @@ function PerpsApp() {
       await refresh();
     });
 
+  // an order still in its call: cancelled before the call, or taken back once the call was voided (or not settled in time)
+  const takeBackOrder = (o: PerpOrder) =>
+    run(
+      o.status === "voided" ? "Taking the order back (proven on this device)" : "Cancelling the order (proven on this device)",
+      async () => {
+        if (!H) return;
+        await H.takeBackPerp(NET.desk, o);
+        await refresh();
+      },
+    );
+
   const moveIn = () =>
     run("Moving margin to perps over the lane (several steps)", async () => {
       if (!E || !H || !NET.laneE) throw new Error("the lane from Elysium is not open yet");
@@ -490,8 +501,9 @@ function PerpsApp() {
           <span className="tiny-label">PUBLIC</span>
         </div>
         <p className="ticket-note" style={{ padding: "0 22px 12px" }}>
-          Every order in a call fills at the same price. A call needs at least two orders; with fewer it is voided and
-          nothing fills. Only each call&apos;s net (buys minus sells) is public, hedged on HyperCore: no order&apos;s size or
+          Every order in a call fills at the same price. A call needs at least two orders; with fewer it is voided,
+          nothing fills, and you take your order back under Your order. Until two minutes before its call, an order can be
+          cancelled. Only each call&apos;s net (buys minus sells) is public, hedged on HyperCore: no order&apos;s size or
           side is shown, here or on chain.
         </p>
         {!calls ? (
@@ -659,7 +671,7 @@ function PerpsApp() {
                 <TableRow>
                   <TableCell colSpan={6} className="muted">
                     No open positions
-                    {H.perpOrders.some((o) => !o.settled)
+                    {H.perpOrders.some((o) => o.status === "resting")
                       ? ": an order is waiting for its call"
                       : ""}
                     .
@@ -697,6 +709,61 @@ function PerpsApp() {
                   );
                 })
               )}
+            </TableBody>
+          </Table>
+        )}
+        {H && H.perpOrders.some((o) => o.status === "resting" || o.status === "voided") && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Your order</TableHead>
+                <TableHead>Size</TableHead>
+                <TableHead>Call</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {H.perpOrders
+                .filter((o) => o.status === "resting" || o.status === "voided")
+                .map((o) => {
+                  const mk = markets?.find((x) => x.id === o.market);
+                  const how = o.call ? takeBack(o.call, nowSec) : null;
+                  const at = o.call?.callTime ?? 0;
+                  return (
+                    <TableRow key={String(o.commitment)}>
+                      <TableCell>
+                        <strong>
+                          {mk?.coin ?? o.market}-PERP {o.close ? "close " : ""}
+                          {o.order.long ? "long" : "short"}
+                        </strong>
+                      </TableCell>
+                      <TableCell>{(Number(o.order.qty) / 1e6).toString()}</TableCell>
+                      <TableCell>
+                        #{o.id}
+                        {at ? ` · ${new Date(at * 1000).toISOString().slice(11, 16)} UTC` : ""}
+                      </TableCell>
+                      <TableCell>
+                        {o.status === "voided"
+                          ? "Voided: nothing filled"
+                          : how === "abandon"
+                            ? "Not settled in time"
+                            : o.call?.pinnedAt
+                              ? "Being settled"
+                              : nowSec < at
+                                ? `Waiting, call in ${clock(at - nowSec)}`
+                                : "Waiting for the call"}
+                      </TableCell>
+                      <TableCell>
+                        {how && (
+                          <Button variant="outline" disabled={!!busy} onClick={() => void takeBackOrder(o)}>
+                            {how === "cancel" ? "Cancel" : "Take back"}
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
             </TableBody>
           </Table>
         )}

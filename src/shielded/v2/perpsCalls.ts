@@ -92,3 +92,20 @@ export function clock(seconds: number) {
   const two = (n: number) => String(n).padStart(2, "0");
   return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
 }
+
+/** TicketDesk.SETTLE_DEADLINE: a pinned call nobody settled within it can be abandoned (voided) by anyone. */
+export const SETTLE_DEADLINE = 7200;
+/** A cancel is refused this close to the call time: the proof and the relayed transaction must land before it. */
+export const CANCEL_LEAD = 120;
+
+/**
+ * How an order still in call `c` can be taken back at `now` (TicketDesk.reclaim): "cancel" while the call collects
+ * (not too close to its time), "reclaim" once it was voided, "abandon" (void it first, then reclaim) once it was pinned
+ * and nobody settled it within the deadline; null otherwise (settled, or waiting for its settlement).
+ */
+export function takeBack(c: { settled: boolean; voided: boolean; pinnedAt: number; callTime: number }, now: number) {
+  if (c.settled) return null;
+  if (c.voided) return "reclaim" as const;
+  if (!c.pinnedAt) return now < c.callTime - CANCEL_LEAD ? ("cancel" as const) : null;
+  return now >= c.pinnedAt + SETTLE_DEADLINE ? ("abandon" as const) : null;
+}

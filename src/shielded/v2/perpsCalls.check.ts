@@ -2,7 +2,7 @@
 // clearing calls, orders counted net of reclaims, prices and sizes out of micro-units, sign of the net from the hedge.
 import assert from "node:assert/strict";
 import type { Log } from "ethers";
-import { CALL_EVENTS, CALL_TOPICS, clock, nextCallAt, pastCalls } from "./perpsCalls";
+import { CALL_EVENTS, CALL_TOPICS, CANCEL_LEAD, SETTLE_DEADLINE, clock, nextCallAt, pastCalls, takeBack } from "./perpsCalls";
 
 let n = 0;
 const log = (name: string, args: unknown[]) => {
@@ -53,3 +53,14 @@ assert.equal(clock(245), "4:05");
 assert.equal(clock(3723), "1:02:03");
 assert.equal(clock(-3), "0:00");
 console.log("perpsCalls.check: ok (settled, voided and clearing calls from the ticket desk's events; the next-call countdown)");
+
+// taking an order back
+const call = (o: Partial<{ settled: boolean; voided: boolean; pinnedAt: number; callTime: number }>) => ({ settled: false, voided: false, pinnedAt: 0, callTime: 1800, ...o });
+assert.equal(takeBack(call({}), 1500), "cancel", "collecting: cancel");
+assert.equal(takeBack(call({}), 1800 - CANCEL_LEAD), null, "too close to the call to cancel");
+assert.equal(takeBack(call({}), 1900), null, "due but not pinned yet: wait");
+assert.equal(takeBack(call({ voided: true }), 1900), "reclaim", "voided: reclaim");
+assert.equal(takeBack(call({ pinnedAt: 1810 }), 1810 + SETTLE_DEADLINE - 1), null, "pinned: wait for the settlement");
+assert.equal(takeBack(call({ pinnedAt: 1810 }), 1810 + SETTLE_DEADLINE), "abandon", "unsettled past the deadline: abandon, then reclaim");
+assert.equal(takeBack(call({ pinnedAt: 1810, settled: true }), 99999), null, "settled: nothing to take back");
+console.log("perpsCalls.check: take-back ok");
