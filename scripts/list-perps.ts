@@ -1,7 +1,7 @@
 // bun scripts/list-perps.ts [send]: V2 private perps, stage P7 (launch), on HyperEVM mainnet. Lists the launch markets
 // in the MarketRegistry and gives each its liquidation grid in the TicketBook: BTC and ETH margin perps (kind Perp,
-// priced and hedged on HyperCore), 2x at most, about $50 an order and $250 a call, a pooled net capped under CoreDesk's
-// notional cap, 1% maintenance, calls every 15 minutes with at least two orders (a call with one order would show it).
+// priced and hedged on HyperCore), 2x at most, about $20 an order and $60 a call (lowered at launch to keep the owner's
+// float small), a pooled net capped under CoreDesk's notional cap, 1% maintenance, calls every 15 minutes with at least two orders (a call with one order would show it).
 // Caps are in asset micro-units, so they are sized from HyperCore's current mid prices. Without `send` it prints the
 // plan and sends nothing; with `send` it also needs PERPS_LIST=1 (the owner's go-ahead). Signed by the V2 deployer
 // (V2_TINY_PRIVATE_KEY in the mainnet keys file; owner of the registry and the book). Nothing secret is printed.
@@ -15,9 +15,9 @@ const LAUNCH = [
   { id: 201, coin: "BTC", stepPct: 0.005 },
   { id: 202, coin: "ETH", stepPct: 0.005 },
 ];
-const ORDER_USD = 50;
-const CALL_USD = 250;
-const NET_USD = 90; // under CoreDesk's $100 notional cap (V2_TINY)
+const ORDER_USD = 20;
+const CALL_USD = 60;
+const NET_USD = 20; // per market; both together stay under CoreDesk's $40 notional cap, which the ~$15 hedge margin on HyperCore covers at 3x
 const MM_BPS = 100;
 const MAX_LEV_X10 = 20;
 const CALL_INTERVAL = 900;

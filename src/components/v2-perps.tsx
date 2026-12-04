@@ -66,6 +66,8 @@ const NET =
         chainE: 31337,
         operator: localOp?.["viewPub"] ?? "",
         operatorPq: localOp?.["pqPub"],
+        operatorE: localOp?.["viewPub"] ?? "",
+        operatorPqE: localOp?.["pqPub"],
         fromBlock: 0,
       }
     : {
@@ -82,8 +84,10 @@ const NET =
         laneE: elysium?.["LaneDeskE"] ?? "",
         rpcE: "https://rpc.elysium.kinetiq.xyz",
         chainE: 99901,
-        operator: elysium?.["operatorViewPub"] ?? "",
-        operatorPq: elysium?.["operatorPqPub"],
+        operator: HYPEREVM.operatorViewPub, // perps orders: the perps keeper's keys, chain 999
+        operatorPq: HYPEREVM.operatorPqPub as string | undefined,
+        operatorE: elysium?.["operatorViewPub"] ?? "", // the Elysium side: the spot operator's keys
+        operatorPqE: elysium?.["operatorPqPub"],
         fromBlock: HYPEREVM.deployBlock,
       };
 
@@ -294,9 +298,10 @@ function PerpsApp() {
         return r.data.tx;
       };
       const keys = keysFromSignature(await sign(KEY_MESSAGE));
-      const base = { prove: proveIn, operatorViewPub: NET.operator, operatorPqPub: NET.operatorPq };
       const h = new V2LiveAccount(keys, wallet, {
-        ...base,
+        prove: proveIn,
+        operatorViewPub: NET.operator,
+        operatorPqPub: NET.operatorPq,
         rpcUrl: NET.rpc,
         chainId: NET.chainId,
         pool: NET.pool,
@@ -306,7 +311,9 @@ function PerpsApp() {
       setH(await (await h.sync()).syncPerps(NET.desk, NET.fromBlock));
       if (NET.poolE) {
         const e = new V2LiveAccount(keys, wallet, {
-          ...base,
+          prove: proveIn,
+          operatorViewPub: NET.operatorE,
+          operatorPqPub: NET.operatorPqE,
           rpcUrl: NET.rpcE,
           chainId: NET.chainE,
           pool: NET.poolE,
