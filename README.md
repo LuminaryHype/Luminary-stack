@@ -387,6 +387,11 @@ the pool.
   is declined. The amounts are kept in the browser's local storage only, sealed per account (AES-256-GCM, padded) under
   a key from the account's post-quantum seed, as card names are, all under one fixed storage key: it shows no card id,
   amount or account. Saving drops alerts for cards gifted away or used as burners; the server never receives them.
+- **Statements.** Any month of a card's activity downloads as CSV (UTC dates, oldest first): what each row is, the shop's
+  country, its status and currency, and the amount unsigned under Money out or Money in (none for a card check or a
+  declined payment, so the columns sum to what moved). The server reads that month from the issuer for the card's owner
+  only; the browser builds the file, every cell written so a shop's name never runs as a spreadsheet formula. Nothing
+  new is stored.
 - **Prices and limits.** A card costs $10 (online) or $20 (Apple Pay and Google Pay). Top-ups go from $5 at a time, up
   to $100 per card a day, and the issuer keeps 2.8% plus a network fee. Up to three new cards a day per account. These
   are limits on adding money, not on what a card can hold.

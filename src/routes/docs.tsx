@@ -374,6 +374,10 @@ function Docs() {
               under it, so you can top up before a payment is declined. The amount stays in your browser: Luminary never sees it.
             </li>
             <li>
+              <strong>Statements.</strong> Download any month of a card&apos;s activity as a spreadsheet (CSV): each payment with its
+              shop, country, status and currency, money out and money in. The file is built in your browser; nothing new is stored.
+            </li>
+            <li>
               <strong>Never lost, never twice.</strong> Every card and top-up is recorded by its reference. One payment backs one card or top-up;
               if the issuer refuses after you paid, it is retried until it goes through, even if you close the page. If the card account is
               short, you are told before anything is paid.
