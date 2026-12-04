@@ -13,6 +13,6 @@ export const HYPEREVM = {
   CoreDesk: "0x6824eBebbda9218cF560e9baa9796e21a7d3d177",
   MarketRegistry: "0x36712BB0b206a73531825b2389d5502d22e7E77A",
   RefReader: "0x412A6dF56cb56aB0963D3a0fc02566914E67F0a0",
-  LaneDeskH: "0x58A9BdA0F31ea394790fCd8bAC9f8C4e45731C5E",
+  LaneDeskH: "0xe47A85359F83719FbfB257d70FD7e99E70E23E5E", // replaced 4 Dec 2026 (DeployLaneH): exit-signed lanes, dedicated attester
   usdc: "0xb88339CB7199b77E23DB6E890353E22632Ba630f", // Circle USDC, 6 decimals
 } as const;
