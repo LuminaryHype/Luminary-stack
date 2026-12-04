@@ -14,7 +14,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-export const CORE_DESK = "0x6824eBebbda9218cF560e9baa9796e21a7d3d177"; // HyperEVM mainnet (999), deployed 3 Dec 2026
+import { HYPEREVM } from "@/shielded/v2/hyperevm";
+
+export const CORE_DESK = HYPEREVM.CoreDesk;
 const INFO = "https://api.hyperliquid.xyz/info";
 const DESK = [
   "function intentCount() view returns (uint256)",
@@ -26,7 +28,7 @@ const REGISTRY = [
   "function marketIds() view returns (uint32[])",
   "function market(uint32) view returns (tuple(uint8 kind, uint8 refSource, address asset, address quote, address feed, uint32 coreIndex, uint88 unit, uint16 bandBps, uint32 maxAge, uint32 callInterval, uint16 maxLeverageX10, uint128 orderCap, uint128 callCap, uint128 netCap, uint8 minParticipants, bool listed))",
 ];
-const REGISTRY_999 = "0x36712BB0b206a73531825b2389d5502d22e7E77A";
+const REGISTRY_999 = HYPEREVM.MarketRegistry;
 const STATUS = ["—", "In flight", "Filled", "Not filled"];
 const RECENT = 20;
 
