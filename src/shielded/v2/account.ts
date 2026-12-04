@@ -4,9 +4,11 @@
 // (their blinding derives from the account's blind key and the deposit's nonce), and `Transacted` memos carry each
 // output's opening sealed to its owner's viewing key, so a note sent here is found from the chain alone. Spent status is
 // the pool's `spent` map. Deposit, private transfer (to a shielded address) and withdraw build their witnesses here, are
-// proven by the injected prover and sent by the injected signer. Asset notes only at this stage (margin and the typed
-// products come with their stages).
-import { AbiCoder, Contract, Interface, JsonRpcProvider, ZeroAddress, getAddress, hexlify, keccak256, randomBytes } from "ethers";
+// proven by the injected prover and sent by the injected signer. Asset notes for spot; margin notes (the perps balance)
+// deposit, move, split and withdraw the same way, and travel between the Elysium and HyperEVM pools over the lane
+// (LaneDesk): each lane pays a fresh exit address derived from this account's keys, so its arrival is found from the
+// chain like a deposit.
+import { AbiCoder, Contract, Interface, JsonRpcProvider, ZeroAddress, dataSlice, getAddress, hexlify, keccak256, randomBytes } from "ethers";
 import { type ShieldedKeys, seal } from "../crypto";
 import { DEPOSIT_DOMAIN } from "../ledger";
 import { DEPTH, aspLeaf, blind, hex, nullifier, orderNullifier, pathOf, rootOf } from "../protocol";
@@ -17,6 +19,19 @@ import { checkPqKey, openAny, parseAnyAddress, pqAddress, pqKeys, resultKey, sea
 import { V2Account } from "./sdk";
 
 const ASSET = NOTE_KIND.Asset;
+/** A lane's arrival note: blind(blindKey, LANE_DOMAIN + j) for this account's j-th exit address. */
+const LANE_DOMAIN = 1n << 128n;
+/** How many exit addresses a sync looks at (one per lane this account has sent). */
+export const LANE_SCAN = 64;
+const LANE = new Interface([
+  "event LaneOut(uint256 indexed id, uint256 destChain, address destDesk, address destAsset, uint8 kind, uint256 amount, address exit, bytes32 lane)",
+  "function laneCount() view returns (uint256)",
+  "function laneContext(uint256,uint256,address,address,uint8,address) view returns (bytes32)",
+  "function pool() view returns (address)",
+  "function status(bytes32) view returns (uint8)",
+  "function laneOut(tuple(bytes32 root, bytes32 aspRoot, bytes32[2] nullifiers, bytes32[2] outputs, uint8 kind, address asset, uint256 amount, uint256 destChain, address destDesk, address destAsset, address exit) o, bytes proof)",
+  "function complete(tuple(uint256 srcChain, address srcDesk, address srcAsset, uint256 id, uint256 destChain, address destDesk, address destAsset, uint8 kind, uint256 amount, address exit) l, bytes32 commitment, bytes depositProof)",
+]);
 const POOL = new Interface([
   "event Committed(uint256 indexed index, bytes32 commitment)",
   "event Deposited(address indexed from, uint8 kind, address indexed asset, uint256 amount, bytes32 commitment, uint256 label)",
@@ -142,10 +157,11 @@ export class V2LiveAccount {
     for (let page = await this.d.feed(this.fed.at(-1)?.id ?? 0); page.length; page = await this.d.feed(page.at(-1)!.id)) this.fed.push(...page);
   }
 
-  private async logs(topic: string, topics: (string | null)[] = []) {
+  /** The pool's logs of `topic`, filtered by the next topics (a list matches any of its entries; null matches all). */
+  private async logs(topic: string, topics: (string | string[] | null)[] = []) {
     if (this.d.feed) {
-      const want = [topic, ...topics].map((t) => t?.toLowerCase() ?? null);
-      return this.fed.filter((l) => want.every((t, i) => t === null || l.topics[i]?.toLowerCase() === t));
+      const want = [topic, ...topics].map((t) => (t === null ? null : (Array.isArray(t) ? t : [t]).map((x) => x.toLowerCase())));
+      return this.fed.filter((l) => want.every((t, i) => t === null || t.includes(l.topics[i]?.toLowerCase() ?? "")));
     }
     const head = await this.rpc.getBlockNumber();
     const out: Awaited<ReturnType<JsonRpcProvider["getLogs"]>> = [];
@@ -187,6 +203,18 @@ export class V2LiveAccount {
       const commitment = noteV2(n.kind, n.asset, n.amount, 0n, this.keys.owner, n.blinding, n.label);
       if (commitment === BigInt(e.args.commitment)) found.set(commitment, { ...n, commitment });
     });
+    // lane arrivals: a deposit for this account's j-th exit address carries blind(blindKey, LANE_DOMAIN + j)
+    const exits = Array.from({ length: LANE_SCAN }, (_, j) => this.exitAddress(j));
+    const byExit = new Map(exits.map((a, j) => [a, j]));
+    const arrivals = await this.logs(POOL.getEvent("Deposited")!.topicHash, [exits.map((a) => abi.encode(["address"], [a]))]);
+    for (const l of arrivals) {
+      const e = POOL.parseLog(l)!;
+      const j = byExit.get(getAddress(e.args.from));
+      if (j === undefined) continue;
+      const n = { kind: BigInt(e.args.kind), asset: BigInt(e.args.asset), amount: BigInt(e.args.amount), blinding: blind(this.keys.blindKey, LANE_DOMAIN + BigInt(j)), label: BigInt(e.args.label) };
+      const commitment = noteV2(n.kind, n.asset, n.amount, 0n, this.keys.owner, n.blinding, n.label);
+      if (commitment === BigInt(e.args.commitment)) found.set(commitment, { ...n, commitment });
+    }
     // this account's orders: its own sealed copy next to the operator's; the change and any reclaimed lock are notes
     const reclaimed = new Map<bigint, boolean>(); // commitment → cancelled (else reclaimed after a void or a leave-out)
     for (const l of await this.logs(POOL.getEvent("OrderReclaimed")!.topicHash)) {
@@ -272,13 +300,13 @@ export class V2LiveAccount {
   }
 
   /** Spendable and waiting amounts of one asset (waiting: in the queue for the next tree append). */
-  balance(asset: bigint) {
-    const mine = this.notes.filter((n) => n.kind === ASSET && n.asset === asset && !n.spent);
+  balance(asset: bigint, kind: bigint = ASSET) {
+    const mine = this.notes.filter((n) => n.kind === kind && n.asset === asset && !n.spent);
     return { spendable: mine.filter((n) => n.inTree).reduce((t, n) => t + n.amount, 0n), waiting: mine.filter((n) => !n.inTree).reduce((t, n) => t + n.amount, 0n), notes: mine.length };
   }
 
-  /** Shields `amount` of `asset` from the wallet (approves first when needed). */
-  async deposit(asset: bigint, amount: bigint) {
+  /** Shields `amount` of `asset` from the wallet (approves first when needed), as an asset note or, for perps, margin. */
+  async deposit(asset: bigint, amount: bigint, kind: bigint = ASSET) {
     const p = this.pool();
     const token = getAddress("0x" + asset.toString(16).padStart(40, "0"));
     const allowance = BigInt(await this.rpc.call({ to: token, data: ERC20.encodeFunctionData("allowance", [this.wallet, this.d.pool]) }));
@@ -286,14 +314,14 @@ export class V2LiveAccount {
     const nonce = BigInt(await p.getFunction("depositNonce")(this.wallet));
     const label = BigInt(await p.getFunction("depositLabel")(this.wallet));
     const blinding = blind(this.keys.blindKey, DEPOSIT_DOMAIN + nonce);
-    const commitment = noteV2(ASSET, asset, amount, 0n, this.keys.owner, blinding, label);
-    const proof = await this.d.prove("deposit_v2", { owner: this.keys.owner, blinding, commitment, kind: ASSET, asset, amount, label });
-    return this.d.send(this.d.pool, POOL.encodeFunctionData("deposit", [ASSET, token, amount, hex(commitment), proof]));
+    const commitment = noteV2(kind, asset, amount, 0n, this.keys.owner, blinding, label);
+    const proof = await this.d.prove("deposit_v2", { owner: this.keys.owner, blinding, commitment, kind, asset, amount, label });
+    return this.d.send(this.d.pool, POOL.encodeFunctionData("deposit", [kind, token, amount, hex(commitment), proof]));
   }
 
   /** One or two unspent, appended notes of `asset` with one label covering `amount`: the smallest single, else a pair. */
-  private cover(asset: bigint, amount: bigint) {
-    const ok = this.notes.filter((n) => n.kind === ASSET && n.asset === asset && n.inTree && !n.spent).sort((a, b) => (a.amount < b.amount ? -1 : 1));
+  private cover(asset: bigint, amount: bigint, kind: bigint = ASSET) {
+    const ok = this.notes.filter((n) => n.kind === kind && n.asset === asset && n.inTree && !n.spent).sort((a, b) => (a.amount < b.amount ? -1 : 1));
     const one = ok.find((n) => n.amount >= amount);
     if (one) return [one];
     let best: [LiveNote, LiveNote] | null = null;
@@ -303,13 +331,13 @@ export class V2LiveAccount {
   }
 
   /** transact_v2 over `ins`: `outs` (owner, amount, the viewing key its opening is sealed to), `released` to `to`. */
-  private async transact(asset: bigint, ins: LiveNote[], outs: { owner: bigint; amount: bigint; viewPub: string; pqPub?: string }[], released: bigint, to: string) {
+  private async transact(asset: bigint, ins: LiveNote[], outs: { owner: bigint; amount: bigint; viewPub: string; pqPub?: string }[], released: bigint, to: string, kind: bigint = ASSET) {
     const label = ins[0]!.label;
     const dummyBlinding = randomField();
     const inputs = [...ins.map((n) => ({ amount: n.amount, blinding: n.blinding, index: n.index, commitment: n.commitment }))];
-    if (inputs.length === 1) inputs.push({ amount: 0n, blinding: dummyBlinding, index: 0, commitment: noteV2(ASSET, asset, 0n, 0n, this.keys.owner, dummyBlinding, label) });
+    if (inputs.length === 1) inputs.push({ amount: 0n, blinding: dummyBlinding, index: 0, commitment: noteV2(kind, asset, 0n, 0n, this.keys.owner, dummyBlinding, label) });
     const blindings = outs.map(() => randomField());
-    const outputs = outs.map((o, i) => noteV2(ASSET, asset, o.amount, 0n, o.owner, blindings[i]!, label));
+    const outputs = outs.map((o, i) => noteV2(kind, asset, o.amount, 0n, o.owner, blindings[i]!, label));
     const spent = inputs.map((x) => nullifier(this.keys.secret, x.commitment, BigInt(x.index)));
     const root = rootOf(this.leaves);
     const asp = released > 0n ? await this.asp(label) : undefined; // value leaving the pool proves its deposit was approved
@@ -317,19 +345,19 @@ export class V2LiveAccount {
       secret: this.keys.secret, label, in_amounts: inputs.map((x) => x.amount), in_blindings: inputs.map((x) => x.blinding), in_indexes: inputs.map((x) => BigInt(x.index)),
       in_paths: inputs.map((x) => (x.amount ? pathOf(this.leaves, x.index) : Array<bigint>(DEPTH).fill(0n))), out_owners: outs.map((o) => o.owner),
       out_amounts: outs.map((o) => o.amount), out_blindings: blindings, asp_index: asp?.index ?? 0n, asp_path: asp?.path ?? Array<bigint>(DEPTH).fill(0n), root, asp_root: asp?.root ?? 0n, spent,
-      outputs, kind: ASSET, asset, released, fee: 0n, context: transactContext(this.d.chainId, this.d.pool, to), public_label: 0n,
+      outputs, kind, asset, released, fee: 0n, context: transactContext(this.d.chainId, this.d.pool, to), public_label: 0n,
     });
     // every output's opening sealed to its owner, so each finds its note from the chain
     // post-quantum where the owner's ML-KEM key is known (this account's change, a post-quantum address), else classically
     const memo = abi.encode(["bytes[]"], [
       await Promise.all(
         outs.map((o, i) => {
-          const plain = JSON.stringify({ k: String(ASSET), a: asset.toString(), m: o.amount.toString(), b: blindings[i]!.toString(), l: label.toString() } satisfies Opening);
+          const plain = JSON.stringify({ k: String(kind), a: asset.toString(), m: o.amount.toString(), b: blindings[i]!.toString(), l: label.toString() } satisfies Opening);
           return o.pqPub ? sealPQ(o.viewPub, o.pqPub, plain) : seal(o.viewPub, plain);
         }),
       ),
     ]);
-    const t = { root: hex(root), aspRoot: hex(asp?.root ?? 0n), nullifiers: spent.map(hex), outputs: outputs.map(hex), kind: ASSET, asset: getAddress("0x" + asset.toString(16).padStart(40, "0")), released, fee: 0n, to, relayer: ZeroAddress };
+    const t = { root: hex(root), aspRoot: hex(asp?.root ?? 0n), nullifiers: spent.map(hex), outputs: outputs.map(hex), kind, asset: getAddress("0x" + asset.toString(16).padStart(40, "0")), released, fee: 0n, to, relayer: ZeroAddress };
     return this.d.send(this.d.pool, POOL.encodeFunctionData("transact", [t, proof, memo]));
   }
 
@@ -404,11 +432,86 @@ export class V2LiveAccount {
     return this.d.send(this.d.pool, POOL.encodeFunctionData("reclaim", [order.id, order.slot, hex(spent), hex(refund), proof]));
   }
 
-  /** Withdraws `amount` to a wallet address. */
-  async withdraw(asset: bigint, amount: bigint, to: string) {
-    const ins = this.cover(asset, amount);
+  /** Withdraws `amount` to a wallet address (asset notes, or margin notes for `kind` margin). */
+  async withdraw(asset: bigint, amount: bigint, to: string, kind: bigint = ASSET) {
+    const ins = this.cover(asset, amount, kind);
     const change = ins.reduce((t, n) => t + n.amount, 0n) - amount;
-    return this.transact(asset, ins, [this.self(change), this.self(0n)], amount, getAddress(to));
+    return this.transact(asset, ins, [this.self(change), this.self(0n)], amount, getAddress(to), kind);
+  }
+
+  /** A note of exactly `amount` (of `kind`), or null: what a lane-out spends whole. */
+  exact(asset: bigint, amount: bigint, kind: bigint) {
+    return this.notes.find((n) => n.kind === kind && n.asset === asset && n.amount === amount && n.inTree && !n.spent) ?? null;
+  }
+
+  /** A private transfer to this account that splits off a note of exactly `amount` (the rest stays as change). */
+  async split(asset: bigint, amount: bigint, kind: bigint = ASSET) {
+    const ins = this.cover(asset, amount, kind);
+    const change = ins.reduce((t, n) => t + n.amount, 0n) - amount;
+    return this.transact(asset, ins, [this.self(amount), this.self(change)], 0n, ZeroAddress, kind);
+  }
+
+  /** This account's `j`-th lane exit address: it labels the lane's arrival on the other pool, and nothing else. */
+  exitAddress(j: number) {
+    return getAddress(dataSlice(keccak256(abi.encode(["uint256", "string", "uint256"], [this.keys.blindKey, "luminary.lane.exit", j])), 12));
+  }
+
+  /** The first exit address this account has not used on lane desk `desk` (one LaneOut per exit). */
+  async nextExit(desk: string, fromBlock = this.d.fromBlock ?? 0) {
+    const used = new Set<string>();
+    const head = await this.rpc.getBlockNumber();
+    for (let from = fromBlock; from <= head; from += LOG_CHUNK) {
+      for (const l of await this.rpc.getLogs({ address: desk, topics: [LANE.getEvent("LaneOut")!.topicHash], fromBlock: from, toBlock: Math.min(head, from + LOG_CHUNK - 1) }))
+        used.add(getAddress(LANE.parseLog(l)!.args.exit));
+    }
+    for (let j = 0; j < LANE_SCAN; j++) if (!used.has(this.exitAddress(j))) return j;
+    throw new Error("every lane exit address of this account is used");
+  }
+
+  /**
+   * Sends `amount` of `kind` (margin for perps) over lane desk `desk` (on this account's pool) to `dest`'s desk and pool:
+   * spends one note of exactly `amount` (split first) with no change, under the lane's context, so the proof can only be
+   * used for this lane, and pays this account's exit address `j` over there. Returns the lane's id and its transaction.
+   */
+  async laneOut(desk: string, dest: { chainId: number; desk: string; asset: string }, asset: bigint, amount: bigint, kind: bigint, j: number) {
+    const note = this.exact(asset, amount, kind);
+    if (!note) throw new Error("no note of exactly this amount: split one off first");
+    const lane = new Contract(desk, LANE, this.rpc);
+    const exit = this.exitAddress(j);
+    const id = BigInt(await lane.getFunction("laneCount")());
+    const context = BigInt(await lane.getFunction("laneContext")(id, dest.chainId, dest.desk, dest.asset, kind, exit));
+    const dummyBlinding = randomField();
+    const dummy = noteV2(kind, asset, 0n, 0n, this.keys.owner, dummyBlinding, note.label);
+    const outB = [randomField(), randomField()];
+    const outputs = outB.map((b) => noteV2(kind, asset, 0n, 0n, this.keys.owner, b, note.label));
+    const spent = [nullifier(this.keys.secret, note.commitment, BigInt(note.index)), nullifier(this.keys.secret, dummy, 0n)];
+    const root = rootOf(this.leaves);
+    const asp = await this.asp(note.label); // value leaves the pool: its deposit must be approved where the pool screens
+    const proof = await this.d.prove("transact_v2", {
+      secret: this.keys.secret, label: note.label, in_amounts: [amount, 0n], in_blindings: [note.blinding, dummyBlinding], in_indexes: [BigInt(note.index), 0n],
+      in_paths: [pathOf(this.leaves, note.index), Array<bigint>(DEPTH).fill(0n)], out_owners: [this.keys.owner, this.keys.owner], out_amounts: [0n, 0n], out_blindings: outB,
+      asp_index: asp?.index ?? 0n, asp_path: asp?.path ?? Array<bigint>(DEPTH).fill(0n), root, asp_root: asp?.root ?? 0n, spent, outputs, kind, asset,
+      released: amount, fee: 0n, context, public_label: 0n,
+    });
+    const o = {
+      root: hex(root), aspRoot: hex(asp?.root ?? 0n), nullifiers: spent.map(hex), outputs: outputs.map(hex), kind, asset: getAddress("0x" + asset.toString(16).padStart(40, "0")),
+      amount, destChain: dest.chainId, destDesk: dest.desk, destAsset: dest.asset, exit,
+    };
+    const tx = await this.d.send(desk, LANE.encodeFunctionData("laneOut", [o, proof]));
+    return { id, tx, exit };
+  }
+
+  /** On the destination pool: turns attested lane `l` (to this account's exit `j`) into a note here (DepositProofV2). */
+  async completeLane(desk: string, l: { srcChain: bigint; srcDesk: string; srcAsset: string; id: bigint; destChain: bigint; destDesk: string; destAsset: string; kind: number; amount: bigint; exit: string }, j: number) {
+    if (getAddress(l.exit) !== this.exitAddress(j)) throw new Error("this lane does not pay this account's exit address");
+    const asset = BigInt(l.destAsset);
+    const kind = BigInt(l.kind);
+    const label = BigInt(await this.pool().getFunction("depositLabel")(l.exit));
+    const blinding = blind(this.keys.blindKey, LANE_DOMAIN + BigInt(j));
+    const commitment = noteV2(kind, asset, l.amount, 0n, this.keys.owner, blinding, label);
+    const proof = await this.d.prove("deposit_v2", { owner: this.keys.owner, blinding, commitment, kind, asset, amount: l.amount, label });
+    const lane = [l.srcChain, l.srcDesk, l.srcAsset, l.id, l.destChain, l.destDesk, l.destAsset, l.kind, l.amount, l.exit];
+    return this.d.send(desk, LANE.encodeFunctionData("complete", [lane, hex(commitment), proof]));
   }
 }
 
