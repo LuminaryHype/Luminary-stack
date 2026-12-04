@@ -370,6 +370,10 @@ function Docs() {
               the day&apos;s exchange rate. A card you froze yourself stays frozen.
             </li>
             <li>
+              <strong>Low-balance alerts.</strong> Pick an amount for a card and the cards page warns you once its balance drops
+              under it, so you can top up before a payment is declined. The amount stays in your browser: Luminary never sees it.
+            </li>
+            <li>
               <strong>Never lost, never twice.</strong> Every card and top-up is recorded by its reference. One payment backs one card or top-up;
               if the issuer refuses after you paid, it is retried until it goes through, even if you close the page. If the card account is
               short, you are told before anything is paid.
