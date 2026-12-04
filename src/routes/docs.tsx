@@ -202,6 +202,11 @@ function Docs() {
               so your wallet appears on chain only when you deposit. It is on by default; switch it off on your account to send from your wallet.
             </li>
             <li>
+              <strong>Payment requests.</strong> Under Share on your account, enter an amount (and a note if you like) to get a link and QR code
+              that ask for it. Whoever opens it sees V2 with your address and the amount filled in, checks them and sends privately. The amount
+              and note travel only in the link: nothing is stored, and nothing on chain shows the request.
+            </li>
+            <li>
               <strong>Hourly sealed calls.</strong> Each market (UBTC, UETH, USOL and WHYPE against USDC) has a call every full hour. Orders are
               sealed until the call; then every crossable order fills at one price within 5% of the Chainlink reference, proven on chain.
             </li>

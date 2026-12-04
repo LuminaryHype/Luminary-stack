@@ -22,6 +22,11 @@ const DESK = [
   "function expectedSzi(uint32) view returns (int64)",
   "function openIntentOf(uint32) view returns (uint256)",
 ];
+const REGISTRY = [
+  "function marketIds() view returns (uint32[])",
+  "function market(uint32) view returns (tuple(uint8 kind, uint8 refSource, address asset, address quote, address feed, uint32 coreIndex, uint88 unit, uint16 bandBps, uint32 maxAge, uint32 callInterval, uint16 maxLeverageX10, uint128 orderCap, uint128 callCap, uint128 netCap, uint8 minParticipants, bool listed))",
+];
+const REGISTRY_999 = "0x36712BB0b206a73531825b2389d5502d22e7E77A";
 const STATUS = ["—", "In flight", "Filled", "Not filled"];
 const RECENT = 20;
 
@@ -63,14 +68,12 @@ const usd = (v: number) =>
   `$${v.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 async function load(): Promise<Desk> {
-  const desk = new Contract(
-    CORE_DESK,
-    DESK,
-    new JsonRpcProvider("https://rpc.hyperliquid.xyz/evm", 999, {
-      staticNetwork: true,
-      batchMaxCount: 8,
-    }),
-  );
+  const rpc = new JsonRpcProvider("https://rpc.hyperliquid.xyz/evm", 999, {
+    staticNetwork: true,
+    batchMaxCount: 8,
+  });
+  const desk = new Contract(CORE_DESK, DESK, rpc);
+  const registry = new Contract(REGISTRY_999, REGISTRY, rpc);
   const [meta, perp, spot] = await Promise.all([
     info({ type: "meta" }),
     info({ type: "clearinghouseState", user: CORE_DESK }),
@@ -92,7 +95,9 @@ async function load(): Promise<Desk> {
       at: Number(t.openedAt),
     }),
   );
-  // every perp the desk has traded or holds: its confirmed position (raw, 10^-szDecimals) against HyperCore's
+  // what is checked, independent of the orders shown: every leveraged market's perp (from the registry), every perp in
+  // the recent orders and every perp HyperCore reports a position in. The desk's confirmed position (raw,
+  // 10^-szDecimals) against HyperCore's; a position in a coin that cannot be resolved counts as a mismatch.
   const held = new Map<string, number>(
     (perp.assetPositions ?? []).map((a: { position: { coin: string; szi: string } }) => [
       a.position.coin,
@@ -100,8 +105,15 @@ async function load(): Promise<Desk> {
     ]),
   );
   const perps = new Set<number>(orders.map((o) => o.perp));
-  for (const name of held.keys())
-    perps.add(meta.universe.findIndex((u: { name: string }) => u.name === name));
+  const ids_ = (await registry.getFunction("marketIds")()) as bigint[];
+  for (const m of await Promise.all(ids_.map((id) => registry.getFunction("market")(id))))
+    if ([1, 2, 3].includes(Number(m.kind))) perps.add(Number(m.coreIndex)); // Perp, Ticket, Square
+  const unknown: Check[] = [];
+  for (const [name, szi] of held) {
+    const i = meta.universe.findIndex((u: { name: string }) => u.name === name);
+    if (i < 0) unknown.push({ coin: name, confirmed: NaN, core: szi, inFlight: false });
+    else perps.add(i);
+  }
   const checks: Check[] = await Promise.all(
     [...perps]
       .filter((i) => i >= 0)
@@ -132,7 +144,7 @@ async function load(): Promise<Desk> {
       }),
     ),
     orders,
-    checks,
+    checks: [...checks, ...unknown],
   };
 }
 
@@ -153,8 +165,17 @@ export function HedgeDesk() {
       clearInterval(t);
     };
   }, []);
-  const matches =
-    desk?.checks.every((c) => c.inFlight || Math.abs(c.confirmed - c.core) < 1e-9) ?? false;
+  // equal (NaN, an unresolved coin, never is); a difference while that perp has an order in flight is shown as
+  // pending, not as a pass
+  const same = (c: Check) => Math.abs(c.confirmed - c.core) < 1e-9;
+  const off = desk?.checks.filter((c) => !same(c)) ?? [];
+  const state = !desk
+    ? "bad"
+    : off.length === 0
+      ? "ok"
+      : off.every((c) => c.inFlight)
+        ? "pending"
+        : "bad";
 
   return (
     <section className="panel v2-board">
@@ -192,10 +213,12 @@ export function HedgeDesk() {
             <span>
               Spot USDC <strong>{usd(desk.spot)}</strong>
             </span>
-            <span className={matches ? "" : "verify-bad"}>
-              {matches
+            <span className={state === "bad" ? "verify-bad" : ""}>
+              {state === "ok"
                 ? "✓ Every position matches what the desk confirmed"
-                : "✗ HyperCore differs from the desk's confirmed position"}
+                : state === "pending"
+                  ? "… An order is in flight: its fill is not confirmed yet"
+                  : "✗ HyperCore differs from the desk's confirmed position"}
             </span>
           </div>
           {desk.checks.length > 0 && (
@@ -203,11 +226,7 @@ export function HedgeDesk() {
               {desk.checks.map((c) => (
                 <span key={c.coin} style={{ marginRight: 22 }}>
                   {c.coin}: confirmed {c.confirmed}, HyperCore {c.core}
-                  {c.inFlight
-                    ? " (an order in flight)"
-                    : Math.abs(c.confirmed - c.core) < 1e-9
-                      ? " ✓"
-                      : " ✗"}
+                  {same(c) ? " ✓" : c.inFlight ? " (an order in flight)" : " ✗"}
                 </span>
               ))}
             </p>

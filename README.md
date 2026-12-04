@@ -297,6 +297,12 @@ None of these calls depends on who sends it, and they carry no relayer fee, so t
 relayer can only forward it: it simulates each call first, sends it once (the same call again returns its first
 transaction), and keeps to a daily budget. Users can switch it off and send from their wallet.
 
+**Payment requests** (`src/shielded/v2/paylink.ts`): a link (and QR code) that asks for an amount in USDC, with an
+optional note, to the requester's shielded address: `/v2#send=lm…&amount=25&memo=…`. Opening it shows the request;
+the payer checks the whole address and the amount before anything is filled in, then sends it privately (through the
+relayer by default). The amount and note sit in the link's fragment, so they never reach a server and never go on
+chain; a malformed amount is dropped, never guessed.
+
 **Post-quantum sealing** (`src/shielded/v2/pq.ts`): sealed orders are encrypted with an elliptic-curve exchange *and*
 ML-KEM-768, so data recorded on chain today stays sealed against a future quantum computer ("harvest now, decrypt
 later"); fills, refunds and transfer change come back under 256-bit symmetric keys. **Post-quantum addresses**: a V2

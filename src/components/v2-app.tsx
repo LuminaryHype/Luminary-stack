@@ -17,7 +17,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CHAIN_HEX, CONFIG } from "@/lib/luminary-config";
 import { injectedWallet } from "@/lib/luminary-client";
 import { KEY_MESSAGE, keysFromSignature } from "@/shielded/crypto";
-import { parseAnyAddress } from "@/shielded/v2/pq";
+import { MEMO_MAX, type PayLink, parsePayLink, payLink } from "@/shielded/v2/paylink";
 import { type Input as ProofInput, prove } from "@/shielded/prove";
 import { ready } from "@/shielded/protocol";
 import { type LiveOrder, V2LiveAccount } from "@/shielded/v2/account";
@@ -93,11 +93,11 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, setTick] = useState(0);
-  // a payment link (/v2#send=lm…) offers its address; nothing is filled in until the user confirms it, full address shown
-  const [paidTo, setPaidTo] = useState(() => {
-    const m = typeof window === "undefined" ? null : /^#send=(lm[1-9A-HJ-NP-Za-km-z]+)$/.exec(window.location.hash);
-    return m && parseAnyAddress(m[1]!) ? m[1]! : "";
-  });
+  // a payment link (/v2#send=lm…, a request adds &amount=&memo=) offers its address and amount; nothing is filled in
+  // until the user confirms it, with the full address shown
+  // read after the first render: the server renders without the hash, so reading it during render would not match
+  const [paidTo, setPaidTo] = useState<PayLink | null>(null);
+  useEffect(() => setPaidTo(parsePayLink(window.location.hash)), []);
   const [tab, setTab] = useState("deposit");
   const [sharing, setSharing] = useState(false);
   // send through the Luminary relayer (default): the wallet appears on chain only for deposits
@@ -276,7 +276,7 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
             <Button className="main-button" disabled={!!busy} onClick={unlock}>
               <Wallet size={16} /> {net === "local" ? "Unlock my V2 account" : "Connect wallet and unlock"}
             </Button>
-            {paidTo && note("You opened a payment link: after you unlock, you can check its address and choose to send to it.")}
+            {paidTo && note(paidTo.amount ? `You opened a payment request for ${paidTo.amount} USDC: after you unlock, you can check it and choose to pay it.` : "You opened a payment link: after you unlock, you can check its address and choose to send to it.")}
             {net === "elysium" && note("One signature, the same as V1's: it derives your private keys on this device. Nothing is sent anywhere.")}
             {progress}
             {error && note(error, "error")}
@@ -355,22 +355,26 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
       {paidTo && (
         <section className="panel v2-paylink">
           <div className="v2-share-text">
-            <strong>Payment link: send to this address?</strong>
-            <code>{paidTo}</code>
-            <small className="muted">Check the whole address with the person who sent you the link. Nothing is filled in until you choose it.</small>
+            <strong>{paidTo.amount ? `Payment request: ${paidTo.amount} USDC` : "Payment link: send to this address?"}</strong>
+            {paidTo.memo && <span>“{paidTo.memo}”</span>}
+            <code>{paidTo.to}</code>
+            <small className="muted">
+              Check the whole address with the person who sent you the link. Nothing is filled in until you choose it, and nothing is sent until you
+              press Send privately. The amount and note come from the link only; they are not stored anywhere.
+            </small>
             <span className="v2-share-actions">
               <button
                 type="button"
                 className="small-link"
                 onClick={() => {
-                  setForm((f) => ({ ...f, to: paidTo }));
+                  setForm((f) => ({ ...f, to: paidTo.to, ...(paidTo.amount && usdc ? { sendAmt: paidTo.amount, sendToken: usdc.address } : {}) }));
                   setTab("send");
-                  setPaidTo("");
+                  setPaidTo(null);
                 }}
               >
-                <Send size={12} /> Use this address
+                <Send size={12} /> {paidTo.amount ? "Fill in this payment" : "Use this address"}
               </button>
-              <button type="button" className="small-link" onClick={() => setPaidTo("")}>
+              <button type="button" className="small-link" onClick={() => setPaidTo(null)}>
                 Dismiss
               </button>
             </span>
@@ -615,12 +619,16 @@ function Pick({ value, onChange, options, label }: { value: string; onChange: (v
 function ShareAddress({ address }: { address: string }) {
   const [svg, setSvg] = useState("");
   const [copied, setCopied] = useState("");
-  const link = `${typeof window === "undefined" ? "https://useluminaries.com" : window.location.origin}/v2#send=${address}`;
+  const [ask, setAsk] = useState({ amount: "", memo: "" });
+  const link = payLink(typeof window === "undefined" ? "https://useluminaries.com" : window.location.origin, address, ask.amount.trim(), ask.memo);
+  const asking = link.includes("amount=");
+  // the QR holds the address, or the request link once an amount is set (a phone camera opens it straight in V2)
+  const qrText = asking ? link : address;
   useEffect(() => {
     void import("qrcode").then((QR) =>
-      QR.toString(address, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#07090b", light: "#e8f1f5" } }).then(setSvg),
+      QR.toString(qrText, { type: "svg", margin: 2, errorCorrectionLevel: asking ? "L" : "M", color: { dark: "#07090b", light: "#e8f1f5" } }).then(setSvg),
     );
-  }, [address]);
+  }, [qrText, asking]);
   const copy = (what: string, text: string) => {
     void navigator.clipboard?.writeText(text);
     setCopied(what);
@@ -629,7 +637,7 @@ function ShareAddress({ address }: { address: string }) {
   return (
     <section className="panel v2-share">
       {/* the SVG is the qrcode library's own output for this address */}
-      <div className="v2-qr" aria-label="QR code of your shielded address" dangerouslySetInnerHTML={{ __html: svg }} />
+      <div className="v2-qr" aria-label={asking ? "QR code of your payment request" : "QR code of your shielded address"} dangerouslySetInnerHTML={{ __html: svg }} />
       <div className="v2-share-text">
         <strong>Receive privately</strong>
         <code>{address}</code>
@@ -638,14 +646,23 @@ function ShareAddress({ address }: { address: string }) {
             <Copy size={12} /> {copied === "address" ? "copied" : "copy address"}
           </button>
           <button type="button" className="small-link" onClick={() => copy("link", link)}>
-            <Copy size={12} /> {copied === "link" ? "copied" : "copy payment link"}
+            <Copy size={12} /> {copied === "link" ? "copied" : asking ? "copy request link" : "copy payment link"}
           </button>
           {typeof navigator !== "undefined" && "share" in navigator && (
-            <button type="button" className="small-link" onClick={() => void navigator.share({ title: "Send to me on Luminary", url: link }).catch(() => {})}>
+            <button type="button" className="small-link" onClick={() => void navigator.share({ title: asking ? `Pay me ${ask.amount.trim()} USDC on Luminary` : "Send to me on Luminary", url: link }).catch(() => {})}>
               <Share2 size={12} /> share
             </button>
           )}
         </span>
+        <span className="v2-request">
+          <Input value={ask.amount} onChange={(e) => setAsk((a) => ({ ...a, amount: e.target.value }))} inputMode="decimal" placeholder="Request an amount (USDC)" aria-label="Requested amount in USDC" />
+          <Input value={ask.memo} maxLength={MEMO_MAX} onChange={(e) => setAsk((a) => ({ ...a, memo: e.target.value }))} placeholder="Note (optional)" aria-label="Note for the request" />
+        </span>
+        {asking && (
+          <small className="muted">
+            A payment request: the link and QR open V2 with your address and {ask.amount.trim()} USDC filled in, for the payer to check and send privately. The amount and note travel only in the link.
+          </small>
+        )}
         <small className="muted">
           Anyone can send to this address from their own V2 account; only you can open what arrives, and payments to it are sealed
           post-quantum (ML-KEM-768). Sharing it reveals nothing about your balance or your trades. The payment link opens V2 and offers
