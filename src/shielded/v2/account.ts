@@ -8,13 +8,14 @@
 // deposit, move, split and withdraw the same way, and travel between the Elysium and HyperEVM pools over the lane
 // (LaneDesk): each lane pays a fresh exit address derived from this account's keys, so its arrival is found from the
 // chain like a deposit.
-import { AbiCoder, Contract, Interface, JsonRpcProvider, ZeroAddress, dataSlice, getAddress, hexlify, keccak256, randomBytes } from "ethers";
+import { AbiCoder, Contract, Interface, JsonRpcProvider, Wallet, ZeroAddress, getAddress, getBytes, hexlify, keccak256, randomBytes } from "ethers";
 import { type ShieldedKeys, seal } from "../crypto";
 import { DEPOSIT_DOMAIN } from "../ledger";
 import { DEPTH, aspLeaf, blind, hex, nullifier, orderNullifier, pathOf, rootOf } from "../protocol";
 import { transactContext } from "./claim";
 import type { SealedOrder } from "./keeper";
 import { NOTE_KIND, noteV2, orderV2 } from "./notes";
+import { laneHash } from "./lane";
 import { closeOrder, commitTicketOrder, ticketNote, type TicketOrder } from "./ticketNotes";
 import { checkPqKey, openAny, parseAnyAddress, pqAddress, pqKeys, resultKey, sealPQ } from "./pq";
 import { V2Account } from "./sdk";
@@ -31,7 +32,8 @@ const LANE = new Interface([
   "function pool() view returns (address)",
   "function status(bytes32) view returns (uint8)",
   "function laneOut(tuple(bytes32 root, bytes32 aspRoot, bytes32[2] nullifiers, bytes32[2] outputs, uint8 kind, address asset, uint256 amount, uint256 destChain, address destDesk, address destAsset, address exit) o, bytes proof)",
-  "function complete(tuple(uint256 srcChain, address srcDesk, address srcAsset, uint256 id, uint256 destChain, address destDesk, address destAsset, uint8 kind, uint256 amount, address exit) l, bytes32 commitment, bytes depositProof)",
+  "function complete(tuple(uint256 srcChain, address srcDesk, address srcAsset, uint256 id, uint256 destChain, address destDesk, address destAsset, uint8 kind, uint256 amount, address exit) l, bytes32 commitment, bytes depositProof, bytes exitSig)",
+  "function exitDigest(bytes32 lane, bytes32 commitment) view returns (bytes32)",
 ]);
 const POOL = new Interface([
   "event Committed(uint256 indexed index, bytes32 commitment)",
@@ -515,16 +517,23 @@ export class V2LiveAccount {
     for (const l of logs) {
       const e = (() => { try { return TICKETS.parseLog(l); } catch { return null; } })();
       if (!e) continue;
-      if (e.name === "OrderResting") {
-        const [, own] = abi.decode(["bytes[]"], e.args.sealedOrder)[0] as string[];
-        const plain = own ? await openAny(own, { viewPriv: this.keys.viewPriv, pqSecret: this.pq.secretKey }).catch(() => null) : null;
-        if (!plain) continue;
-        const j = JSON.parse(plain) as PerpOrderJson & { id: string; change: string; market: string };
-        const order: TicketOrder = { owner: BigInt(j.owner), salt: BigInt(j.salt), label: BigInt(j.label), close: j.close, long: j.long, qty: BigInt(j.qty), limitUsd: BigInt(j.limitUsd), margin: BigInt(j.margin), entryPx: BigInt(j.entryPx), paid0: [BigInt(j.paid0[0]), BigInt(j.paid0[1])], bucket: BigInt(j.bucket), gen: BigInt(j.gen) };
-        if (order.owner !== this.keys.owner || commitTicketOrder(order, BigInt(j.market)) !== BigInt(e.args.commitment)) continue;
-        mine.set(`${e.args.id}:${e.args.slot}`, { id: Number(e.args.id), slot: Number(e.args.slot), close: order.close, order, change: BigInt(j.change), market: Number(j.market) });
-      } else if (e.name === "CallSettled") {
-        results.set(Number(e.args.id), (abi.decode(["bytes[]"], e.args.notes)[0] as string[]) ?? []);
+      // anyone can place an order with any bytes, and a settlement's notes come from the keeper: anything that does not
+      // decode, open and check out is skipped, never allowed to stop the sync
+      try {
+        if (e.name === "OrderResting") {
+          const [, own] = abi.decode(["bytes[]"], e.args.sealedOrder)[0] as string[];
+          const plain = own ? await openAny(own, { viewPriv: this.keys.viewPriv, pqSecret: this.pq.secretKey }).catch(() => null) : null;
+          if (!plain) continue;
+          const j = JSON.parse(plain) as PerpOrderJson & { id: string; change: string; market: string };
+          if (!Array.isArray(j.paid0) || j.paid0.length !== 2) continue;
+          const order: TicketOrder = { owner: BigInt(j.owner), salt: BigInt(j.salt), label: BigInt(j.label), close: Boolean(j.close), long: Boolean(j.long), qty: BigInt(j.qty), limitUsd: BigInt(j.limitUsd), margin: BigInt(j.margin), entryPx: BigInt(j.entryPx), paid0: [BigInt(j.paid0[0]), BigInt(j.paid0[1])], bucket: BigInt(j.bucket), gen: BigInt(j.gen) };
+          if (order.owner !== this.keys.owner || commitTicketOrder(order, BigInt(j.market)) !== BigInt(e.args.commitment)) continue;
+          mine.set(`${e.args.id}:${e.args.slot}`, { id: Number(e.args.id), slot: Number(e.args.slot), close: order.close, order, change: BigInt(j.change), market: Number(j.market) });
+        } else if (e.name === "CallSettled") {
+          results.set(Number(e.args.id), (abi.decode(["bytes[]"], e.args.notes)[0] as string[]) ?? []);
+        }
+      } catch {
+        continue;
       }
     }
     const quotes = new Map<number, { quote: string; unit: bigint }>();
@@ -549,9 +558,15 @@ export class V2LiveAccount {
       if (!sealed || sealed === "0x") continue;
       const plain = await openAny(sealed, { viewPriv: this.keys.viewPriv, pqSecret: this.pq.secretKey }).catch(() => null);
       if (!plain) continue;
-      const r = JSON.parse(plain) as PerpResult;
-      const [q, px, bucket, gen, payout] = [BigInt(r.q), BigInt(r.p), BigInt(r.bucket), BigInt(r.gen), BigInt(r.payout)];
-      const paid: [bigint, bigint] = [BigInt(r.paid[0]), BigInt(r.paid[1])];
+      let q: bigint, px: bigint, bucket: bigint, gen: bigint, payout: bigint, paid: [bigint, bigint];
+      try {
+        const r = JSON.parse(plain) as PerpResult;
+        if (!Array.isArray(r.paid) || r.paid.length !== 2) continue;
+        [q, px, bucket, gen, payout] = [BigInt(r.q), BigInt(r.p), BigInt(r.bucket), BigInt(r.gen), BigInt(r.payout)];
+        paid = [BigInt(r.paid[0]), BigInt(r.paid[1])];
+      } catch {
+        continue; // a result that does not parse is ignored (the outputs it would describe are never trusted anyway)
+      }
       const mq = o.qty === 0n ? 0n : (o.margin * q) / o.qty;
       const market = BigInt(m.market);
       if (o.close) {
@@ -658,9 +673,15 @@ export class V2LiveAccount {
     return this.transact(asset, ins, [this.self(amount), this.self(change)], 0n, ZeroAddress, kind);
   }
 
-  /** This account's `j`-th lane exit address: it labels the lane's arrival on the other pool, and nothing else. */
+  /** This account's `j`-th lane exit key: its address labels the lane's arrival on the other pool, and it signs which
+   *  note the lane becomes (LaneDesk.exitDigest), so nobody else can complete the lane into a note of their own. */
+  exitKey(j: number) {
+    return new Wallet(keccak256(abi.encode(["uint256", "string", "uint256"], [this.keys.blindKey, "luminary.lane.exit", j])));
+  }
+
+  /** This account's `j`-th lane exit address. */
   exitAddress(j: number) {
-    return getAddress(dataSlice(keccak256(abi.encode(["uint256", "string", "uint256"], [this.keys.blindKey, "luminary.lane.exit", j])), 12));
+    return this.exitKey(j).address;
   }
 
   /** The first exit address this account has not used on any of `desks` (every lane desk, both directions: an exit is
@@ -722,7 +743,9 @@ export class V2LiveAccount {
     const commitment = noteV2(kind, asset, l.amount, 0n, this.keys.owner, blinding, label);
     const proof = await this.d.prove("deposit_v2", { owner: this.keys.owner, blinding, commitment, kind, asset, amount: l.amount, label });
     const lane = [l.srcChain, l.srcDesk, l.srcAsset, l.id, l.destChain, l.destDesk, l.destAsset, l.kind, l.amount, l.exit];
-    return this.d.send(desk, LANE.encodeFunctionData("complete", [lane, hex(commitment), proof]));
+    const digest = String(await new Contract(desk, LANE, this.rpc).getFunction("exitDigest")(laneHash(l), hex(commitment)));
+    const exitSig = this.exitKey(j).signMessageSync(getBytes(digest)); // the exit address chooses this note
+    return this.d.send(desk, LANE.encodeFunctionData("complete", [lane, hex(commitment), proof, exitSig]));
   }
 }
 

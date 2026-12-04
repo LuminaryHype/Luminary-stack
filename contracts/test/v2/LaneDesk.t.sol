@@ -2,6 +2,7 @@
 pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
+import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {IPrintRegistry} from "../../src/Interfaces.sol";
 import {PrintRegistry} from "../../src/PrintRegistry.sol";
 import {LaneDesk} from "../../src/v2/LaneDesk.sol";
@@ -21,7 +22,8 @@ contract LaneDeskTest is Test {
     Token usdcE;
     Token usdcH;
     address owner = makeAddr("timelock");
-    address exit = makeAddr("exit");
+    address exit;
+    uint256 exitKey;
     uint256[3] keys = [uint256(0xA11CE), 0xB0B, 0xC0FFEE];
     address[3] attesters;
 
@@ -31,6 +33,7 @@ contract LaneDeskTest is Test {
     }
 
     function setUp() public {
+        (exit, exitKey) = makeAddrAndKey("exit");
         transactE = new Recorder();
         depositH = new Recorder();
         poolE = _pool(new Recorder(), transactE);
@@ -74,6 +77,12 @@ contract LaneDeskTest is Test {
         return LaneDesk.Lane(block.chainid, address(deskE), address(usdcE), id, block.chainid, address(deskH), address(usdcH), 1, amount, exit);
     }
 
+    /// The exit address's signature (EIP-191) for paying lane `lane` into note `commitment` on `desk`'s pool.
+    function _exitSig(LaneDesk desk, bytes32 lane, bytes32 commitment) internal view returns (bytes memory) {
+        (uint8 v, bytes32 r, bytes32 s_) = vm.sign(exitKey, MessageHashUtils.toEthSignedMessageHash(desk.exitDigest(lane, commitment)));
+        return abi.encodePacked(r, s_, v);
+    }
+
     /// Signatures of attesters `a` and `b` (sorted by address, as the desk requires) over `digest`.
     function _sigs(bytes32 digest, uint256 a, uint256 b) internal view returns (bytes[] memory sigs) {
         (uint256 x, uint256 y) = attesters[a] < attesters[b] ? (a, b) : (b, a);
@@ -113,11 +122,34 @@ contract LaneDeskTest is Test {
 
         vm.expectEmit(address(poolH));
         emit PoolV2.Deposited(exit, 1, address(usdcH), 40e6, bytes32(uint256(77)), poolH.labelOf(exit, 0));
-        deskH.complete(l, bytes32(uint256(77)), "");
+        deskH.complete(l, bytes32(uint256(77)), "", _exitSig(deskH, h, bytes32(uint256(77))));
         assertEq(usdcH.balanceOf(address(poolH)), 40e6, "paid from the desk's inventory");
         assertEq(depositH.input(4), bytes32(poolH.labelOf(exit, 0)), "labelled for the exit address");
+        bytes memory sig78 = _exitSig(deskH, h, bytes32(uint256(78)));
         vm.expectRevert(LaneDesk.NotAttested.selector);
-        deskH.complete(l, bytes32(uint256(78)), "");
+        deskH.complete(l, bytes32(uint256(78)), "", sig78);
+    }
+
+    /// A deposit proof can name any owner: only the exit address's signature decides whose note an attested lane becomes.
+    function test_only_the_exit_address_chooses_the_note() public {
+        deskE.laneOut(_out(40e6), "");
+        LaneDesk.Lane memory l = _lane(0, 40e6);
+        bytes32 h = deskH.laneHash(l);
+        deskH.attest(l, _sigs(h, 0, 2));
+        bytes memory forMine = _exitSig(deskH, h, bytes32(uint256(77)));
+        vm.expectRevert(LaneDesk.BadSignatures.selector); // a front-runner's own note, with the exit's signature for another
+        deskH.complete(l, bytes32(uint256(66)), "", forMine);
+        (, uint256 thief) = makeAddrAndKey("thief");
+        bytes32 d = MessageHashUtils.toEthSignedMessageHash(deskH.exitDigest(h, bytes32(uint256(66))));
+        (uint8 v, bytes32 r, bytes32 s_) = vm.sign(thief, d);
+        vm.expectRevert(LaneDesk.BadSignatures.selector); // signed by anyone but the exit address
+        deskH.complete(l, bytes32(uint256(66)), "", abi.encodePacked(r, s_, v));
+        bytes32 other = MessageHashUtils.toEthSignedMessageHash(deskE.exitDigest(h, bytes32(uint256(77))));
+        (v, r, s_) = vm.sign(exitKey, other);
+        vm.expectRevert(LaneDesk.BadSignatures.selector); // the exit's signature for another desk
+        deskH.complete(l, bytes32(uint256(77)), "", abi.encodePacked(r, s_, v));
+        deskH.complete(l, bytes32(uint256(77)), "", forMine);
+        assertEq(deskH.status(h), 2);
     }
 
     function test_attestations_need_two_distinct_attesters_in_order() public {
@@ -187,13 +219,17 @@ contract LaneDeskTest is Test {
         bytes32 cancel = keccak256(abi.encode(keccak256("luminary.lane.cancel"), deskE.laneHash(l)));
         bytes[] memory notCancel = _sigs(deskE.laneHash(l), 0, 1);
         bytes[] memory sc = _sigs(cancel, 0, 1);
+        bytes memory sig88 = _exitSig(deskE, deskE.laneHash(l), bytes32(uint256(88)));
+        bytes memory sig89 = _exitSig(deskE, deskE.laneHash(l), bytes32(uint256(89)));
         vm.expectRevert(LaneDesk.BadSignatures.selector); // the lane's own signature is not a cancel
-        deskE.refund(l, bytes32(uint256(88)), "", notCancel);
+        deskE.refund(l, bytes32(uint256(88)), "", notCancel, sig88);
+        vm.expectRevert(LaneDesk.BadSignatures.selector); // the exit address chooses the refund note too
+        deskE.refund(l, bytes32(uint256(87)), "", sc, sig88);
         uint256 before = usdcE.balanceOf(address(poolE));
-        deskE.refund(l, bytes32(uint256(88)), "", sc);
+        deskE.refund(l, bytes32(uint256(88)), "", sc, sig88);
         assertEq(usdcE.balanceOf(address(poolE)), before + 40e6, "back into the pool as the exit address's note");
         vm.expectRevert(LaneDesk.BadLane.selector);
-        deskE.refund(l, bytes32(uint256(89)), "", sc);
+        deskE.refund(l, bytes32(uint256(89)), "", sc, sig89);
     }
 
     function test_screening_applies_to_the_exit_address() public {
@@ -203,8 +239,9 @@ contract LaneDeskTest is Test {
         gate.set(exit, true, false, bytes32(0));
         LaneDesk.Lane memory l = _lane(0, 40e6);
         deskH.attest(l, _sigs(deskH.laneHash(l), 0, 1));
+        bytes memory sig = _exitSig(deskH, deskH.laneHash(l), bytes32(uint256(77)));
         vm.expectRevert(PoolV2.Blocked.selector);
-        deskH.complete(l, bytes32(uint256(77)), "");
+        deskH.complete(l, bytes32(uint256(77)), "", sig);
     }
 
     function test_only_tokens_and_only_the_owner_moves_inventory() public {

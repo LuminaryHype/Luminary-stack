@@ -9,5 +9,7 @@ const CHECKS = [
   "../src/shielded/buylock.check.ts",
   "../src/shielded/rfq-settle.check.ts",
   "../src/shielded/committee.check.ts",
+  "../src/shielded/v2/ticketNotes.check.ts",
+  "../src/shielded/v2/paylink.check.ts",
 ];
 for (const c of CHECKS) test(c, () => import(c), 120_000);

@@ -36,4 +36,8 @@ assert.equal(
   N.ticketNote(3n, true, 1n, 2n, 3n, [4n, 5n], 6n, 7n, 8n, 9n, 10n),
   C.ticketNote(3n, true, 1n, 2n, 3n, [4n, 5n], 6n, 7n, 8n, 9n, 10n),
 );
+// the market and the limit are bound: another market or limit gives another commitment
+assert.notEqual(N.commitTicketOrder(open, 3n), N.commitTicketOrder(open, 4n));
+assert.notEqual(N.commitTicketOrder(open, 3n), N.commitTicketOrder({ ...open, limitUsd: open.limitUsd + 1n }, 3n));
+assert.notEqual(N.closeOrder(close, 3n), N.closeOrder(close, 4n));
 console.log("ticketNotes.check: ok");

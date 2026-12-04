@@ -2,6 +2,7 @@
 pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
+import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {IProofVerifier} from "../../src/Interfaces.sol";
 import {PrintRegistry} from "../../src/PrintRegistry.sol";
 import {LaneDesk} from "../../src/v2/LaneDesk.sol";
@@ -24,7 +25,8 @@ contract LaneFlowTest is Test {
     address constant USDC_E = address(0xc0001);
     address constant USDC_H = address(0xc0002);
     address constant DEPOSITOR = address(0xd0d0);
-    address constant EXIT = address(0xe71);
+    uint256 constant EXIT_KEY = 0xe71; // the exit address signs its arrival note (LaneDesk.exitDigest)
+    address constant EXIT = 0x602D0849864c5bA5B4C2F4267976c9A705c27e72; // vm.addr(EXIT_KEY)
     uint256 constant ATTESTER_KEY = 0xA77E57;
     uint8 constant MARGIN = 1;
 
@@ -101,12 +103,14 @@ contract LaneFlowTest is Test {
 
         LaneDesk.Lane memory l = LaneDesk.Lane(block.chainid, DESK_E, USDC_E, 0, block.chainid, DESK_H, USDC_H, MARGIN, 40e6, EXIT);
         // the attester service's hash of this lane (src/shielded/v2/lane.check.ts)
-        assertEq(deskH.laneHash(l), 0xbcfb11a66afc4cf051b2f573f33c7c829d27ad87d9ef5deda65f167b5958394d);
+        assertEq(deskH.laneHash(l), 0xd61d2ed2a7100c730dd27c600fee54044cb20a6a04c77c94098b5ee5e03df126);
         bytes[] memory sigs = new bytes[](1);
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(ATTESTER_KEY, keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", deskH.laneHash(l))));
         sigs[0] = abi.encodePacked(r, s, v);
         deskH.attest(l, sigs);
-        deskH.complete(l, _b32(".landed"), _proof("lane_in"));
+        assertEq(vm.addr(EXIT_KEY), EXIT);
+        (uint8 ev, bytes32 er, bytes32 es) = vm.sign(EXIT_KEY, MessageHashUtils.toEthSignedMessageHash(deskH.exitDigest(deskH.laneHash(l), _b32(".landed"))));
+        deskH.complete(l, _b32(".landed"), _proof("lane_in"), abi.encodePacked(er, es, ev));
         assertEq(Token(USDC_H).balanceOf(POOL_H), 40e6, "landed on H as the exit address's note");
         assertEq(Token(USDC_H).balanceOf(DESK_H), 460e6);
         assertEq(poolH.depositNonce(EXIT), 1, "labelled for the exit address");

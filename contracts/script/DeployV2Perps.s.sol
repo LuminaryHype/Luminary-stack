@@ -21,7 +21,10 @@ import {HonkVerifier as TicketReclaimHonkH} from "../src/v2/verifiers-h/TicketRe
 /// (circuits_v2/hyper-verifiers.py: inversions batched; a perps clearing shard verifies in 8.7M gas on HyperEVM instead of
 /// 27.2M, so a settlement fits a 30M big block). The pool, the market registry, the reference reader and CoreDesk (with
 /// its HyperCore account) stay: the new desks become the pool's modules and CoreDesk's product, the old ones are removed.
-/// Reads and rewrites deployments/<chain>-v2.json (the old addresses are printed, and recorded in docs/v2-perps-plan.md).
+/// Reads deployments/<chain>-v2.json for the pool, registry, RefReader and CoreDesk; the old desks come from OLD_TICKETS
+/// and OLD_POSITIONS (never from the manifest: forge runs a script more than once, so a script that rewrote the manifest
+/// it read would treat its own earlier pass's addresses as the old desks, as the first run of this one did). It prints
+/// the new addresses; the manifest is updated by hand. Run on 4 Dec 2026 (docs/v2-perps-plan.md).
 ///   PRIVATE_KEY: the V2 deployer (owner of the pool, the registry and CoreDesk).
 contract DeployV2Perps is Script {
     struct Old {
@@ -35,7 +38,8 @@ contract DeployV2Perps is Script {
         string memory d = vm.readFile(path);
         PoolV2 pool = PoolV2(vm.parseJsonAddress(d, ".PoolV2H"));
         CoreDesk core = CoreDesk(vm.parseJsonAddress(d, ".CoreDesk"));
-        Old memory old = Old(vm.parseJsonAddress(d, ".TicketDesk"), vm.parseJsonAddress(d, ".PositionDesk"), vm.parseJsonAddress(d, ".TicketBook"));
+        Old memory old = Old(vm.envAddress("OLD_TICKETS"), vm.envAddress("OLD_POSITIONS"), address(0));
+        require(pool.isModule(old.tickets) && pool.isModule(old.positions), "OLD_TICKETS and OLD_POSITIONS must be the pool's current desks");
         uint256 pk = vm.envUint("PRIVATE_KEY");
         require(pool.owner() == vm.addr(pk) && core.owner() == vm.addr(pk), "the deployer must own the pool and CoreDesk");
 
@@ -48,11 +52,8 @@ contract DeployV2Perps is Script {
         core.setPool(old.tickets, false);
         vm.stopBroadcast();
 
-        vm.writeJson(vm.toString(address(tickets)), path, ".TicketDesk");
-        vm.writeJson(vm.toString(address(book)), path, ".TicketBook");
-        vm.writeJson(vm.toString(address(positions)), path, ".PositionDesk");
         console.log("TicketDesk", address(tickets), "replaces", old.tickets);
-        console.log("TicketBook", address(book), "replaces", old.book);
+        console.log("TicketBook", address(book));
         console.log("PositionDesk", address(positions), "replaces", old.positions);
     }
 

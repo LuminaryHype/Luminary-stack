@@ -13,11 +13,13 @@ import {PoolV2} from "./PoolV2.sol";
 ///              used in the pool. The released value joins this desk's inventory; the change stays a note.
 ///   attest   — on the destination side: `threshold` attesters sign the lane; the asset's inflow this epoch must stay
 ///              within its cap (it bounds what a compromised key set can mint). Each lane once.
-///   complete — on the destination side, anyone: a DepositProofV2 for the exit address turns the attested lane into a note
-///              paid from this desk's inventory (PoolV2.depositFor), labelled for the exit address: screening applies to
-///              it there and a ragequit pays it.
+///   complete — on the destination side, anyone (a relayer): a DepositProofV2 for the exit address turns the attested
+///              lane into a note paid from this desk's inventory (PoolV2.depositFor), labelled for the exit address:
+///              screening applies to it there and a ragequit pays it. The exit address signs the note's commitment for
+///              this lane (`exitDigest`): a deposit proof can name any owner, so without that signature anyone who saw
+///              the attested lane could complete it into a note of their own.
 ///   refund   — on the source side: for a lane the attesters cancelled (never attested), the exit address gets it back
-///              as a note here, the same way.
+///              as a note here, the same way, with the same signature.
 /// Amounts, assets and exit addresses are public (they size the caps); the notes spent and created are not.
 contract LaneDesk {
     struct Out {
@@ -52,6 +54,7 @@ contract LaneDesk {
     uint256 public constant EPOCH = 1 days;
     bytes32 internal constant LANE = keccak256("luminary.lane");
     bytes32 internal constant CANCEL = keccak256("luminary.lane.cancel");
+    bytes32 internal constant COMPLETE = keccak256("luminary.lane.complete");
 
     PoolV2 public immutable pool;
     IProofVerifier public immutable transactVerifier;
@@ -149,9 +152,12 @@ contract LaneDesk {
 
     /// @notice A lane the attesters cancelled (it will never be attested over there) comes back to its exit address as a
     /// note here (DepositProofV2 for `exit`), paid from this desk's inventory.
-    function refund(Lane calldata l, bytes32 commitment, bytes calldata depositProof, bytes[] calldata sigs) external {
+    function refund(Lane calldata l, bytes32 commitment, bytes calldata depositProof, bytes[] calldata sigs, bytes calldata exitSig)
+        external
+    {
         if (l.srcChain != block.chainid || l.srcDesk != address(this) || outs[l.id] != laneHash(l)) revert BadLane();
         _checkSignatures(keccak256(abi.encode(CANCEL, laneHash(l))), sigs);
+        _checkExit(l.exit, laneHash(l), commitment, exitSig);
         outs[l.id] = 0;
         status[laneHash(l)] = 3;
         _depositFor(l.exit, l.kind, l.srcAsset, l.amount, commitment, depositProof);
@@ -179,9 +185,10 @@ contract LaneDesk {
     }
 
     /// @notice Anyone: turn attested lane `l` into the exit address's note `commitment` (DepositProofV2 for `exit`).
-    function complete(Lane calldata l, bytes32 commitment, bytes calldata depositProof) external {
+    function complete(Lane calldata l, bytes32 commitment, bytes calldata depositProof, bytes calldata exitSig) external {
         bytes32 h = laneHash(l);
         if (status[h] != 1) revert NotAttested();
+        _checkExit(l.exit, h, commitment, exitSig);
         status[h] = 2;
         _depositFor(l.exit, l.kind, l.destAsset, l.amount, commitment, depositProof);
         emit LaneCompleted(h, commitment);
@@ -237,6 +244,16 @@ contract LaneDesk {
             if (a <= last || !isAttester[a]) revert BadSignatures();
             last = a;
         }
+    }
+
+    /// What the exit address signs (EIP-191) to have lane `lane` paid into note `commitment` on this desk's pool.
+    function exitDigest(bytes32 lane, bytes32 commitment) public view returns (bytes32) {
+        return keccak256(abi.encode(COMPLETE, block.chainid, address(this), lane, commitment));
+    }
+
+    function _checkExit(address exit, bytes32 lane, bytes32 commitment, bytes calldata sig) private view {
+        bytes32 signed = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", exitDigest(lane, commitment)));
+        if (_recover(signed, sig) != exit) revert BadSignatures();
     }
 
     function _recover(bytes32 digest, bytes calldata sig) private pure returns (address a) {
