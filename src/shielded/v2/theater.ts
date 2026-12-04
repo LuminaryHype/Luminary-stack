@@ -27,6 +27,7 @@ export const CLAIMS: Record<string, string[]> = {
     "You own the margin note you spend, and it covers the ticket's margin.",
     "Direction, size, limit and margin are bound into the sealed order.",
     "The margin meets the market's minimum; the change comes back to you.",
+    "The proof is bound to the sealed copies it is placed with: nobody can resend it with others.",
   ],
   tier_claim: [
     "Your tier key is in this epoch's staking root with at least the tier you claim.",

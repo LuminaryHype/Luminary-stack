@@ -5,7 +5,9 @@
 //                           generation are public, so the pool can refuse a ticket whose bucket was liquidated.
 // Labels carry over (order, change and, later, every output keep the spent note's label); with `asp_root` != 0 the label
 // is proven in the association set. Leverage and the liquidation distance are checked at clearing, against the pinned
-// reference (ticket_clear_v2). Bounds keep every product in ticket_clear_v2 inside u128.
+// reference (ticket_clear_v2). Bounds keep every product in ticket_clear_v2 inside u128. `context` binds the placement
+// (TicketDesk.placementContext: chain, desk, call and the hash of the sealed copies), so a proof seen in the mempool
+// cannot be replayed with other sealed bytes, which would leave the operator an order it cannot open.
 use luminary::{DEPTH, asp_leaf, nullifier, owner_pub, root_from_path};
 use luminary_v2::{KIND_MARGIN, KIND_TICKET, note2, order2};
 use luminary_v2::tickets::{close_order, ticket_note};
@@ -46,7 +48,9 @@ fn main(
     gen: pub u32, // close: the ticket's generation; open: 0
     asp_root: pub Field,
     min_margin: pub u128,
+    context: pub Field,
 ) {
+    let _ = context;
     let owner = owner_pub(secret);
     assert((qty >= MIN_QTY) & (qty < MAX_QTY));
     assert((margin >= min_margin) & (margin > 0) & (margin < MAX_MARGIN));
@@ -96,7 +100,7 @@ fn open(long: bool, note_amount: u128, margin: u128, order_label: Field) {
     let c = order2(KIND_TICKET, owner, MKT, long, 500000, true, 61000000000, false, 0, margin, 99, order_label);
     main(
         42, L, 77, 0, path, note_amount, 5, long, 500000, 61000000000, margin, 0, [0, 0], 99, 0, [0; DEPTH], root,
-        nullifier(42, input, 0), change, c, MKT, USDC, 1, false, false, 0, 0, 0, 1000000,
+        nullifier(42, input, 0), change, c, MKT, USDC, 1, false, false, 0, 0, 0, 1000000, 123,
     );
 }
 
@@ -107,7 +111,7 @@ fn close_with(side: bool, bucket: u128, gen: u32) {
     let c = close_order(owner, MKT, true, 500000, E, 3000000000, [7, 9], 180, 2, 99, L);
     main(
         42, L, 77, 0, path, 0, 0, true, 500000, 0, 3000000000, E, [7, 9], 99, 0, [0; DEPTH], root, nullifier(42, ticket, 0),
-        0, c, MKT, USDC, 1, true, side, bucket, gen, 0, 1000000,
+        0, c, MKT, USDC, 1, true, side, bucket, gen, 0, 1000000, 123,
     );
 }
 
@@ -165,6 +169,6 @@ fn a_margin_note_cannot_pass_as_a_ticket() {
     let c = close_order(owner, MKT, true, 500000, E, 3000000000, [7, 9], 180, 2, 99, L);
     main(
         42, L, 77, 0, path, 0, 0, true, 500000, 0, 3000000000, E, [7, 9], 99, 0, [0; DEPTH], root, nullifier(42, fake, 0), 0,
-        c, MKT, USDC, 1, true, true, 180, 2, 0, 1000000,
+        c, MKT, USDC, 1, true, true, 180, 2, 0, 1000000, 123,
     );
 }

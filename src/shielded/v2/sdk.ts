@@ -169,7 +169,8 @@ export class V2Account {
   }
 
   /** A Capped Ticket open from a margin note (ticket_order, open). */
-  ticketOpen(o: { market: bigint; long: boolean; qty: bigint; limitUsd: bigint; margin: bigint; salt: bigint; quoteToken: bigint; quoteUnit: bigint; minMargin: bigint }): Built {
+  /** `context` is TicketDesk.placementContext(call, keccak256(sealed copies)): the proof binds the bytes it is placed with. */
+  ticketOpen(o: { market: bigint; long: boolean; qty: bigint; limitUsd: bigint; margin: bigint; salt: bigint; quoteToken: bigint; quoteUnit: bigint; minMargin: bigint; context?: bigint }): Built {
     const n = this.pick("Margin", o.quoteToken, o.margin * o.quoteUnit);
     const s = this.spend(n);
     const change = noteV2(NOTE_KIND.Margin, o.quoteToken, n.amount - o.margin * o.quoteUnit, 0n, this.owner, blind(o.salt, 4n), n.label);
@@ -184,7 +185,7 @@ export class V2Account {
         change_blinding: blind(o.salt, 4n), long: o.long, qty: o.qty, limit_usd: o.limitUsd, margin: o.margin, entry_px: 0n,
         paid0: [0n, 0n], salt: o.salt, asp_index: 0n, asp_path: zeroPath(), root: s.root, spent: s.spent, change, commitment,
         market: o.market, quote_token: o.quoteToken, quote_unit: o.quoteUnit, close: false, side: false, bucket: 0n, gen: 0n,
-        asp_root: 0n, min_margin: o.minMargin,
+        asp_root: 0n, min_margin: o.minMargin, context: o.context ?? 0n,
       },
     };
   }

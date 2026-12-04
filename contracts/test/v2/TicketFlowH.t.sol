@@ -420,6 +420,24 @@ contract TicketFlowHTest is HyperCoreSim {
         tickets.setPositions(address(this));
     }
 
+    /// A ticket_order proof binds the sealed copies it was placed with (placementContext), so a proof seen in the mempool
+    /// cannot be replayed with other sealed bytes.
+    function test_an_order_proof_binds_its_sealed_copies() public {
+        _wire(clearRecorder);
+        uint256 id = tickets.schedule(TICKET, uint64(block.timestamp + 600));
+        TicketDesk.Placement memory p;
+        p.root = pool.EMPTY_ROOT();
+        p.nullifier = bytes32(uint256(1));
+        p.commitment = bytes32(uint256(7));
+        p.change = bytes32(uint256(8));
+        tickets.placeOrder(id, p, "", "sealed-a");
+        Recorder r = Recorder(address(tickets.orderVerifier()));
+        assertEq(r.count(), 14);
+        assertEq(r.input(13), tickets.placementContext(id, keccak256("sealed-a")));
+        assertTrue(r.input(13) != tickets.placementContext(id, keccak256("sealed-b")), "other sealed bytes, another context");
+        assertTrue(r.input(13) != tickets.placementContext(id + 1, keccak256("sealed-a")), "another call, another context");
+    }
+
     function test_only_the_module_touches_the_pool() public {
         vm.expectRevert(PoolV2.NotModule.selector);
         pool.spendFor(bytes32(uint256(1)));

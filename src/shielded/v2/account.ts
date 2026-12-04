@@ -8,7 +8,7 @@
 // deposit, move, split and withdraw the same way, and travel between the Elysium and HyperEVM pools over the lane
 // (LaneDesk): each lane pays a fresh exit address derived from this account's keys, so its arrival is found from the
 // chain like a deposit.
-import { AbiCoder, Contract, Interface, JsonRpcProvider, Wallet, ZeroAddress, getAddress, getBytes, hexlify, keccak256, randomBytes } from "ethers";
+import { AbiCoder, Contract, Interface, JsonRpcProvider, Wallet, ZeroAddress, getAddress, getBytes, hexlify, keccak256, randomBytes, toUtf8Bytes } from "ethers";
 import { type ShieldedKeys, seal } from "../crypto";
 import { DEPOSIT_DOMAIN } from "../ledger";
 import { DEPTH, aspLeaf, blind, hex, nullifier, orderNullifier, pathOf, rootOf } from "../protocol";
@@ -66,6 +66,7 @@ const TICKETS = new Interface([
   "function minMargin() view returns (uint128)",
   "function registry() view returns (address)",
   "function placeOrder(uint256 id, tuple(bytes32 root, bytes32 nullifier, bytes32 change, bytes32 commitment, bool close, bool side, uint128 bucket, uint32 gen, bytes32 aspRoot) p, bytes proof, bytes sealedOrder)",
+  "function placementContext(uint256 id, bytes32 sealedHash) view returns (bytes32)",
 ]);
 const MARGIN = NOTE_KIND.Margin;
 
@@ -632,14 +633,17 @@ export class V2LiveAccount {
     const change = noteV2(MARGIN, BigInt(quote), changeAmount, 0n, this.keys.owner, blind(salt, 4n), note.label);
     const spent = nullifier(this.keys.secret, note.commitment, BigInt(note.index));
     const asp = await this.asp(note.label);
+    // the proof binds the sealed copies and the call (TicketDesk.placementContext): replayed with other bytes, it fails
+    const sealed = await this.sealPerp(order, { id, change: changeAmount, market });
+    const context = BigInt(await d.getFunction("placementContext")(id, keccak256(sealed)));
     const proof = await this.d.prove("ticket_order", {
       secret: this.keys.secret, label: note.label, blinding: note.blinding, leaf_index: BigInt(note.index), path: pathOf(this.leaves, note.index), note_amount: note.amount,
       change_blinding: blind(salt, 4n), long: o.long, qty: o.qty, limit_usd: o.limitUsd, margin: o.margin, entry_px: 0n, paid0: [0n, 0n], salt,
       asp_index: asp?.index ?? 0n, asp_path: asp?.path ?? Array<bigint>(DEPTH).fill(0n), root: rootOf(this.leaves), spent, change, commitment, market: BigInt(market),
-      quote_token: BigInt(quote), quote_unit: unit, close: false, side: false, bucket: 0n, gen: 0n, asp_root: asp?.root ?? 0n, min_margin: BigInt(await d.getFunction("minMargin")()),
+      quote_token: BigInt(quote), quote_unit: unit, close: false, side: false, bucket: 0n, gen: 0n, asp_root: asp?.root ?? 0n, min_margin: BigInt(await d.getFunction("minMargin")()), context,
     });
     const placement = { root: hex(rootOf(this.leaves)), nullifier: hex(spent), change: hex(change), commitment: hex(commitment), close: false, side: false, bucket: 0n, gen: 0n, aspRoot: hex(asp?.root ?? 0n) };
-    return this.d.send(desk, TICKETS.encodeFunctionData("placeOrder", [id, placement, proof, await this.sealPerp(order, { id, change: changeAmount, market })]));
+    return this.d.send(desk, TICKETS.encodeFunctionData("placeOrder", [id, placement, proof, sealed]));
   }
 
   /** Closes position `pos` whole in collecting call `id`: a close order carrying the ticket (its side, bucket and
@@ -651,14 +655,16 @@ export class V2LiveAccount {
     const order: TicketOrder = { owner: this.keys.owner, salt, label: pos.label, close: true, long: pos.long, qty: pos.qty, limitUsd: 0n, margin: pos.margin, entryPx: pos.entryPx, paid0: pos.paid0, bucket: pos.bucket, gen: pos.gen };
     const commitment = closeOrder(order, BigInt(pos.market));
     const spent = nullifier(this.keys.secret, pos.commitment, BigInt(pos.index));
+    const sealed = await this.sealPerp(order, { id, change: 0n, market: pos.market });
+    const context = BigInt(await d.getFunction("placementContext")(id, keccak256(sealed)));
     const proof = await this.d.prove("ticket_order", {
       secret: this.keys.secret, label: pos.label, blinding: pos.blinding, leaf_index: BigInt(pos.index), path: pathOf(this.leaves, pos.index), note_amount: 0n,
       change_blinding: 0n, long: pos.long, qty: pos.qty, limit_usd: 0n, margin: pos.margin, entry_px: pos.entryPx, paid0: pos.paid0, salt,
       asp_index: 0n, asp_path: Array<bigint>(DEPTH).fill(0n), root: rootOf(this.leaves), spent, change: 0n, commitment, market: BigInt(pos.market),
-      quote_token: BigInt(quote), quote_unit: unit, close: true, side: pos.long, bucket: pos.bucket, gen: pos.gen, asp_root: 0n, min_margin: BigInt(await d.getFunction("minMargin")()),
+      quote_token: BigInt(quote), quote_unit: unit, close: true, side: pos.long, bucket: pos.bucket, gen: pos.gen, asp_root: 0n, min_margin: BigInt(await d.getFunction("minMargin")()), context,
     });
     const placement = { root: hex(rootOf(this.leaves)), nullifier: hex(spent), change: hex(0n), commitment: hex(commitment), close: true, side: pos.long, bucket: pos.bucket, gen: pos.gen, aspRoot: hex(0n) };
-    return this.d.send(desk, TICKETS.encodeFunctionData("placeOrder", [id, placement, proof, await this.sealPerp(order, { id, change: 0n, market: pos.market })]));
+    return this.d.send(desk, TICKETS.encodeFunctionData("placeOrder", [id, placement, proof, sealed]));
   }
 
   /** A note of exactly `amount` (of `kind`), or null: what a lane-out spends whole. */
@@ -674,9 +680,10 @@ export class V2LiveAccount {
   }
 
   /** This account's `j`-th lane exit key: its address labels the lane's arrival on the other pool, and it signs which
-   *  note the lane becomes (LaneDesk.exitDigest), so nobody else can complete the lane into a note of their own. */
+   *  note the lane becomes (LaneDesk.exitDigest), so nobody else can complete the lane into a note of their own. From the
+   *  spending secret (never the blinding key, which a view-only grant may share): it moves value. */
   exitKey(j: number) {
-    return new Wallet(keccak256(abi.encode(["uint256", "string", "uint256"], [this.keys.blindKey, "luminary.lane.exit", j])));
+    return new Wallet(keccak256(abi.encode(["uint256", "string", "uint256"], [this.keys.secret, "luminary.lane.exit", j])));
   }
 
   /** This account's `j`-th lane exit address. */
@@ -743,7 +750,8 @@ export class V2LiveAccount {
     const commitment = noteV2(kind, asset, l.amount, 0n, this.keys.owner, blinding, label);
     const proof = await this.d.prove("deposit_v2", { owner: this.keys.owner, blinding, commitment, kind, asset, amount: l.amount, label });
     const lane = [l.srcChain, l.srcDesk, l.srcAsset, l.id, l.destChain, l.destDesk, l.destAsset, l.kind, l.amount, l.exit];
-    const digest = String(await new Contract(desk, LANE, this.rpc).getFunction("exitDigest")(laneHash(l), hex(commitment)));
+    // LaneDesk.exitDigest, computed here (never signed as a remote node returns it): this chain, this desk, lane, note
+    const digest = keccak256(abi.encode(["bytes32", "uint256", "address", "bytes32", "bytes32"], [keccak256(toUtf8Bytes("luminary.lane.complete")), this.d.chainId, getAddress(desk), laneHash(l), hex(commitment)]));
     const exitSig = this.exitKey(j).signMessageSync(getBytes(digest)); // the exit address chooses this note
     return this.d.send(desk, LANE.encodeFunctionData("complete", [lane, hex(commitment), proof, exitSig]));
   }

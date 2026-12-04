@@ -213,7 +213,7 @@ contract TicketDesk {
         if (!pool.knownRoot(p.root)) revert UnknownRoot();
         if (p.commitment == 0) revert BadCount();
 
-        bytes32[] memory inputs = new bytes32[](13);
+        bytes32[] memory inputs = new bytes32[](14);
         inputs[0] = p.root;
         inputs[1] = p.nullifier;
         inputs[2] = p.change;
@@ -225,6 +225,7 @@ contract TicketDesk {
         inputs[10] = bytes32(uint256(p.gen));
         inputs[11] = p.aspRoot;
         inputs[12] = bytes32(uint256(minMargin));
+        inputs[13] = placementContext(id, keccak256(sealedOrder)); // the sealed copies are bound: no replay with others
         _verify(orderVerifier, proof, inputs);
 
         pool.spendFor(p.nullifier);
@@ -232,6 +233,11 @@ contract TicketDesk {
         uint256 slot = _rest(id, c, p.commitment);
         _closes[id][slot] = CloseInfo(p.close, p.side, p.bucket, p.gen);
         emit OrderResting(id, slot, p.commitment, p.close, sealedOrder);
+    }
+
+    /// The placement context a ticket_order proof binds: this chain, this desk, call `id` and the sealed copies' hash.
+    function placementContext(uint256 id, bytes32 sealedHash) public view returns (bytes32) {
+        return bytes32(uint256(keccak256(abi.encode(block.chainid, address(this), id, sealedHash))) % FIELD);
     }
 
     /// @notice At the call time, pin the reference (RefReader), or void the call: no price, too few orders, or halted.
