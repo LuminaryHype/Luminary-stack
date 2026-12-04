@@ -344,6 +344,10 @@ the pool.
 - **Freeze and cash out.** A card can be frozen and unfrozen in one click (its balance stays). Cash out returns a card's
   unused balance to the card account (no fee), then the card treasury pays it privately to the owner's V2 address,
   sent by the relayer; each payout records the notes it spends before it is sent, so it is never paid twice.
+- **Gift a card by link.** A card can be given away as a link: its secret lives only in the link's fragment and the
+  server keeps only its hash. Whoever opens it sees the card's details and balance, can freeze it and spend it, and is
+  never told who sent it; the sender can take an unopened gift back, and once it is opened the sender is no longer
+  recorded against the card.
 - **Prices and limits.** A card costs $10 (online) or $20 (Apple Pay and Google Pay). Top-ups go from $5 at a time, up
   to $100 per card a day, and the issuer keeps 2.8% plus a network fee. Up to three new cards a day per account. These
   are limits on adding money, not on what a card can hold.

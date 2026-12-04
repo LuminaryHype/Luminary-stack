@@ -44,8 +44,8 @@ export const TARGETS: Record<RelayNet, Record<string, Interface>> = {
   elysium: {
     [getAddress(D.PoolV2)]: RELAYABLE,
     // the Elysium side of the lane, once deployed (contracts/script/DeployLaneE.s.sol)
-    ...((D as Record<string, string>)["LaneDeskE"]
-      ? { [getAddress((D as Record<string, string>)["LaneDeskE"]!)]: LANE }
+    ...((D as unknown as Record<string, string>)["LaneDeskE"]
+      ? { [getAddress((D as unknown as Record<string, string>)["LaneDeskE"]!)]: LANE }
       : {}),
   },
   hyperevm: {

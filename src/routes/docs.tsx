@@ -331,6 +331,11 @@ function Docs() {
               with no fee, then the card treasury pays it to you privately, usually within a few minutes.
             </li>
             <li>
+              <strong>Gift a card by link.</strong> Turn a card into a link and send it to anyone: they open it, see the card and spend it, and
+              are never told who sent it. Until it is opened you can take it back; once it is opened, Luminary no longer records who gave it.
+              The link is the card, so send it privately.
+            </li>
+            <li>
               <strong>Never lost, never twice.</strong> Every card and top-up is recorded by its reference. One payment backs one card or top-up;
               if the issuer refuses after you paid, it is retried until it goes through, even if you close the page. If the card account is
               short, you are told before anything is paid.
