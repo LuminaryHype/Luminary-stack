@@ -366,7 +366,8 @@ The card service is built privately for now and runs on the same server as the V
 | HyperCore checks on HyperEVM mainnet (a tiny test deployment) | Units confirmed live (margin and HyperEVM transfers), one USDC bridging bug found and fixed; HyperEVM's 2M-gas normal blocks cannot take a user's V2 proof (~3.9M gas), so V2 spot moved to Elysium |
 | V2 spot on Elysium: pool, verifiers, screening gate, four markets, server index and association set, keeper, the app page | **Live** (very low caps); first mainnet test passed end to end |
 | V2 cards: prepaid Visa and Mastercard cards bought and topped up privately from the shielded balance, card details shown once behind a fresh signature | **Live** |
-| Leveraged and HyperCore products (tickets, perps, Square, outcomes) | Next |
+| Private perps on HyperEVM: sealed BTC and ETH perps hedged on HyperCore, every user transaction sent by a big-block relayer | In progress: big blocks checked live (a 3.9M-gas transaction in 34 s); a fresh HyperEVM deployment with the fixed USDC bridge; the hedging desk's first real orders on HyperCore, a $12 BTC long opened and closed through CoreDesk, each fill accepted only after the desk read its own position back |
+| Square and outcome markets on mainnet | Later |
 
 Every V2 milestone ships with Noir circuit tests and Foundry tests; the commits of this repository name each step.
 
