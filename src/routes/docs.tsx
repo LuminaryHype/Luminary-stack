@@ -336,6 +336,11 @@ function Docs() {
               The link is the card, so send it privately.
             </li>
             <li>
+              <strong>Post-quantum card details.</strong> When you show a card's number, expiry and CVV, or a verification code, they are
+              sealed with ML-KEM-768 (and a classical key) to keys your browser makes for that one request, and opened only in that tab.
+              Someone recording the traffic today could not read them even with a future quantum computer.
+            </li>
+            <li>
               <strong>Never lost, never twice.</strong> Every card and top-up is recorded by its reference. One payment backs one card or top-up;
               if the issuer refuses after you paid, it is retried until it goes through, even if you close the page. If the card account is
               short, you are told before anything is paid.
