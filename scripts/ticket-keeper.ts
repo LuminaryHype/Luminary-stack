@@ -4,7 +4,7 @@
 // with bb natively in WSL), abandon calls past TicketDesk's deadline; and keep one call of every listed perps market
 // collecting, at the market's next call interval. Refuses to start without PERPS_LIVE=1: it sends real transactions and
 // real HyperCore orders.
-//   Signer: PERPS_KEEPER_KEY, else V2_TINY_PRIVATE_KEY (the V2 deployer), from the env or the mainnet keys file. It must be
+//   Signer: PERPS_KEEPER_KEY (a dedicated key, never the owner's), from the env or the mainnet keys file. It must be
 //   TicketDesk's scheduler and funding keeper and CoreDesk's keeper; the roles are checked at start. Settlements need
 //   HyperEVM big blocks (one shard verifies in ~8.7M gas): the signer's account must use big blocks
 //   (scripts/hypercore-big-blocks.ts), and then all its transactions wait for one (about a minute each).
@@ -63,8 +63,8 @@ const pick = (n: string) =>
     .find((l) => l.startsWith(n + "="))
     ?.slice(n.length + 1)
     .trim();
-const key = pick("PERPS_KEEPER_KEY") ?? pick("V2_TINY_PRIVATE_KEY");
-if (!key) throw new Error("no keeper key (PERPS_KEEPER_KEY or V2_TINY_PRIVATE_KEY)");
+const key = pick("PERPS_KEEPER_KEY");
+if (!key) throw new Error("PERPS_KEEPER_KEY required: a dedicated keeper key, never the owner's");
 const signer = new Wallet(key, provider);
 const me = await signer.getAddress();
 const operator = keysFromSignature(
@@ -93,7 +93,24 @@ const missing = [
   (await T.getFunction("fundingKeeper")()) !== me && "TicketDesk funding keeper",
   (await desk.getFunction("keeper")()) !== me && "CoreDesk keeper",
 ].filter(Boolean);
-if (missing.length) console.warn(`  ${me} is not: ${missing.join(", ")} (those jobs will fail)`);
+if (missing.length)
+  throw new Error(`${me} is not: ${missing.join(", ")}: grant those roles to the keeper first`);
+const owners = [
+  await new Contract(
+    HYPEREVM.TicketDesk,
+    ["function owner() view returns (address)"],
+    provider,
+  ).getFunction("owner")(),
+  await new Contract(
+    HYPEREVM.CoreDesk,
+    ["function owner() view returns (address)"],
+    provider,
+  ).getFunction("owner")(),
+];
+if (owners.includes(me))
+  throw new Error(
+    "the keeper must not be the owner of TicketDesk or CoreDesk: use a dedicated key",
+  );
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the Hyperliquid info API's JSON
 const info = async (body: object): Promise<any> => {
