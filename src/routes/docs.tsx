@@ -202,6 +202,11 @@ function Docs() {
               so your wallet appears on chain only when you deposit. It is on by default; switch it off on your account to send from your wallet.
             </li>
             <li>
+              <strong>Encrypted backup.</strong> Under backup on your account, download your notes and orders as one file sealed with
+              ML-KEM-768 and a classical key to your own account keys: keep it anywhere. Open it with the same wallet on any device to see
+              your balances, each note checked against the chain without Luminary&apos;s server.
+            </li>
+            <li>
               <strong>Payment requests.</strong> Under Share on your account, enter an amount (and a note if you like) to get a link and QR code
               that ask for it. Whoever opens it sees V2 with your address and the amount filled in, checks them and sends privately. The amount
               and note travel only in the link: nothing is stored, and nothing on chain shows the request.

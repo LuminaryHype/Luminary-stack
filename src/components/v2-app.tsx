@@ -7,7 +7,7 @@
 //   net "local": the local anvil deployment with anvil's dev accounts (dev server only).
 import type { CompiledCircuit } from "@noir-lang/noir_js";
 import { BrowserProvider, Contract, HDNodeWallet, Interface, JsonRpcProvider, Mnemonic, formatUnits, parseUnits } from "ethers";
-import { AlertTriangle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Copy, Info, KeyRound, ListOrdered, Loader2, LockKeyhole, QrCode, RefreshCw, Send, Share2, ShieldCheck, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Copy, Download, Info, KeyRound, ListOrdered, Loader2, LockKeyhole, QrCode, RefreshCw, Send, Share2, ShieldCheck, Upload, Wallet } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,8 @@ import { injectedWallet } from "@/lib/luminary-client";
 import { KEY_MESSAGE, keysFromSignature } from "@/shielded/crypto";
 import { MEMO_MAX, type PayLink, parsePayLink, payLink } from "@/shielded/v2/paylink";
 import { type Input as ProofInput, prove } from "@/shielded/prove";
-import { ready } from "@/shielded/protocol";
+import { hex, nullifier, ready } from "@/shielded/protocol";
+import { type Backup, checkBackup, makeBackup, openBackup } from "@/shielded/v2/backup";
 import { type LiveOrder, V2LiveAccount } from "@/shielded/v2/account";
 import { proverThreads } from "@/shielded/v2/theater";
 
@@ -100,6 +101,7 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
   useEffect(() => setPaidTo(parsePayLink(window.location.hash)), []);
   const [tab, setTab] = useState("deposit");
   const [sharing, setSharing] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
   // send through the Luminary relayer (default): the wallet appears on chain only for deposits
   const [relay, setRelay] = useState(true);
   const relayOn = useRef(true);
@@ -338,6 +340,9 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
             </button>{" "}
             <button type="button" className="small-link" onClick={() => setSharing((x) => !x)}>
               <QrCode size={11} /> {sharing ? "hide" : "share"}
+            </button>{" "}
+            <button type="button" className="small-link" onClick={() => setBackingUp((x) => !x)}>
+              <Download size={11} /> {backingUp ? "hide" : "backup"}
             </button>
           </small>
           {net === "elysium" && (
@@ -352,6 +357,15 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
         <span className={`v2-pill ${open ? "open" : "closed"}`}>{open ? "MARKETS OPEN" : "NOT OPEN YET"}</span>
       </section>
       {sharing && <ShareAddress address={acct.address} />}
+      {backingUp && (
+        <BackupPanel
+          acct={acct}
+          chainId={N.chainId}
+          pool={N.pool}
+          rpc={N.rpc}
+          label={(asset) => tokens.find((t) => t.id === asset) ?? usdc}
+        />
+      )}
       {paidTo && (
         <section className="panel v2-paylink">
           <div className="v2-share-text">
@@ -611,6 +625,86 @@ function Pick({ value, onChange, options, label }: { value: string; onChange: (v
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+/** Post-quantum encrypted backup (shielded/v2/backup.ts): download this account's notes and orders sealed with ML-KEM-768
+ * and a classical key to its own keys, or open a backup and check every note against the chain. */
+function BackupPanel({ acct, chainId, pool, rpc, label }: { acct: V2LiveAccount; chainId: number; pool: string; rpc: string; label: (asset: bigint) => { symbol: string; decimals: number } }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [opened, setOpened] = useState<{ b: Backup; r: ReturnType<typeof checkBackup> } | null>(null);
+  const download = async () => {
+    setError(null);
+    const text = await makeBackup(acct, chainId, pool);
+    const url = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `luminary-v2-backup-${new Date().toISOString().slice(0, 10)}.lmb`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const open = async (file: File) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const b = await openBackup(acct, await file.text());
+      if (b.chainId !== chainId || b.pool.toLowerCase() !== pool.toLowerCase()) throw new Error("this backup is of another V2 pool");
+      await acct.sync();
+      // spent or not, straight from the pool: each note's nullifier
+      const p = new Contract(pool, ["function spent(bytes32) view returns (bool)"], new JsonRpcProvider(rpc, undefined, { staticNetwork: true }));
+      const spentSet = new Set<string>();
+      for (const n of b.notes) if (await p.getFunction("spent")(hex(nullifier(acct.keys.secret, BigInt(n.commitment), BigInt(n.index))))) spentSet.add(n.commitment);
+      setOpened({ b, r: checkBackup(b, acct.leaves, (n) => spentSet.has(n.commitment)) });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  };
+  return (
+    <section className="panel v2-share">
+      <div className="v2-share-text">
+        <strong>Encrypted backup</strong>
+        <span className="v2-share-actions">
+          <button type="button" className="small-link" onClick={() => void download()}>
+            <Download size={12} /> download a backup
+          </button>
+          <label className="small-link" style={{ cursor: "pointer" }}>
+            <Upload size={12} /> open a backup
+            <input type="file" accept=".lmb,text/plain" hidden onChange={(e) => e.target.files?.[0] && void open(e.target.files[0])} />
+          </label>
+        </span>
+        {busy && (
+          <small className="muted">
+            <Loader2 size={12} className="spin" /> Opening it and checking every note against the chain…
+          </small>
+        )}
+        {error && <small className="verify-bad">{error}</small>}
+        {opened && (
+          <small className="muted">
+            Backup of {new Date(opened.b.at).toLocaleString()}: {opened.b.notes.length} notes. On the chain now: {opened.r.found} found
+            {opened.r.spentSince ? `, ${opened.r.spentSince} spent since` : ""}
+            {opened.r.missing.length ? `, ${opened.r.missing.length} not in this pool` : ""}. Still unspent:{" "}
+            {Object.entries(opened.r.unspent).length
+              ? Object.entries(opened.r.unspent)
+                  .map(([k, v]) => {
+                    const [kind, asset] = k.split(":");
+                    const t = label(BigInt(asset!));
+                    return `${show(v, t.decimals)} ${t.symbol}${kind === "1" ? " (margin)" : ""}`;
+                  })
+                  .join(", ")
+              : "nothing"}
+            .
+          </small>
+        )}
+        <small className="muted">
+          Your notes and orders in one file, sealed with ML-KEM-768 and a classical key to this account's own keys: safe to keep anywhere (a cloud
+          drive, an email to yourself). Only this wallet's signature opens it, on any device, and every note in it is checked against the chain
+          with no Luminary server involved. Your balance can always be rebuilt from the chain with your wallet; the backup is your own sealed
+          copy of it.
+        </small>
+      </div>
+    </section>
   );
 }
 

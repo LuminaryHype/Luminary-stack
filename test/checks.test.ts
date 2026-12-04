@@ -11,5 +11,6 @@ const CHECKS = [
   "../src/shielded/committee.check.ts",
   "../src/shielded/v2/ticketNotes.check.ts",
   "../src/shielded/v2/paylink.check.ts",
+  "../src/shielded/v2/backup.check.ts",
 ];
 for (const c of CHECKS) test(c, () => import(c), 120_000);

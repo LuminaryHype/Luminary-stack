@@ -297,6 +297,12 @@ None of these calls depends on who sends it, and they carry no relayer fee, so t
 relayer can only forward it: it simulates each call first, sends it once (the same call again returns its first
 transaction), and keeps to a daily budget. Users can switch it off and send from their wallet.
 
+**Post-quantum encrypted backup** (`src/shielded/v2/backup.ts`): a V2 account's notes and orders in one file, sealed
+with V2's hybrid post-quantum seal (ECIES and ML-KEM-768) to the account's own keys, which come back from the same wallet
+signature. Safe to keep anywhere; only that account opens it, on any device, and every note in it is checked against the
+chain (in the pool? spent since?) with no Luminary server involved. Checked on a local chain with real proofs
+(`scripts/backup.check.ts`).
+
 **Payment requests** (`src/shielded/v2/paylink.ts`): a link (and QR code) that asks for an amount in USDC, with an
 optional note, to the requester's shielded address: `/v2#send=lm…&amount=25&memo=…`. Opening it shows the request;
 the payer checks the whole address and the amount before anything is filled in, then sends it privately (through the
