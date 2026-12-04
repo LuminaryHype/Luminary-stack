@@ -356,6 +356,10 @@ function Docs() {
               only that one if it leaks. The name is encrypted in your browser before it is saved: Luminary stores it but cannot read it.
             </li>
             <li>
+              <strong>Readable activity.</strong> Each card's activity shows amounts in the currency you paid in (HK$, CA$, €), the shop's
+              name and country, and the $0 checks shops and phone wallets run on a card as "Card check", with declined payments greyed out.
+            </li>
+            <li>
               <strong>Burner cards.</strong> Turn on burner mode for a card and it freezes itself after its next purchase, within about a
               minute: good for a one-off shop or a free trial that would renew. A $0 card check does not count. Whatever is left on the
               card stays yours and can be cashed out.

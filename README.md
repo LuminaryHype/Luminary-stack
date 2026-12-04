@@ -367,6 +367,10 @@ the pool.
   can freeze just that one if it leaks. The name is sealed in the browser (AES-256-GCM, padded so its length does not
   show) under a key from the account's spending secret; the server keeps only the sealed bytes and cannot read it.
   Gifting a card clears its name.
+- **Readable activity.** A card's activity shows each amount in the currency it was paid in (HK$, CA$, €, not all as $),
+  the $0 authorisations shops and phone wallets run on a card as "Card check" (Passed, no amount), and the shop's name
+  cleaned of the network's country codes and capitals with its country beside it; declined payments are greyed out.
+  Display only, worked out from the issuer's activity list: nothing new is stored or sent.
 - **Burner cards.** Any card can be put in burner mode: it freezes itself after its next purchase (the payments already
   on it are recorded when the mode is turned on; only a new, non-zero, successful or authorised payment counts, never a
   $0 card check). A background job checks every minute; what is left on the card can still be cashed out.
