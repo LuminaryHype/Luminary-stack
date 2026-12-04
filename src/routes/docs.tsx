@@ -348,7 +348,8 @@ function Docs() {
             <li>
               <strong>Post-quantum signed requests.</strong> Every card action (issuing, topping up, showing details, freezing, gifting,
               cashing out) is signed by two keys from your wallet signature: the usual one and an ML-DSA-65 post-quantum key. Luminary checks
-              both, and remembers your post-quantum key from your first request, so a future quantum computer could not forge your card actions.
+              both, and remembers your post-quantum key from your first request. The post-quantum key does not come from the usual one, so
+              breaking that key with a future quantum computer is not enough to forge your card actions.
             </li>
             <li>
               <strong>Burner cards.</strong> Turn on burner mode for a card and it freezes itself after its next purchase, within about a
