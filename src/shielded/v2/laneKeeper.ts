@@ -3,7 +3,9 @@
 // lane-out transaction itself, checks it hashes to the event's lane hash, signs it with the attester key and calls
 // `attest` on the destination, once (the destination's status says whether it is already done). It never completes a
 // lane: the owner of the exit address proves its note (DepositProofV2) and completes it, through the relayer.
-// Attesting is bounded on chain by each destination desk's per-epoch cap.
+// Attesting is bounded on chain by each destination desk's per-epoch cap. It signs only: an allowed asset pair (the
+// source asset must map to exactly the destination asset, same decimals), a lane the source desk still records (not
+// refunded), and only once the lane-out is `confirmations` blocks deep.
 import { Contract, Interface, JsonRpcProvider, Wallet, getAddress } from "ethers";
 import { type Lane, laneHash, signAll } from "./lane";
 
@@ -11,6 +13,7 @@ const LANE = new Interface([
   "event LaneOut(uint256 indexed id, uint256 destChain, address destDesk, address destAsset, uint8 kind, uint256 amount, address exit, bytes32 lane)",
   "function laneOut(tuple(bytes32 root, bytes32 aspRoot, bytes32[2] nullifiers, bytes32[2] outputs, uint8 kind, address asset, uint256 amount, uint256 destChain, address destDesk, address destAsset, address exit) o, bytes proof)",
   "function status(bytes32) view returns (uint8)",
+  "function outs(uint256) view returns (bytes32)",
   "function attest(tuple(uint256 srcChain, address srcDesk, address srcAsset, uint256 id, uint256 destChain, address destDesk, address destAsset, uint8 kind, uint256 amount, address exit) l, bytes[] sigs)",
 ]);
 const CHUNK = 5_000;
@@ -21,8 +24,18 @@ export interface Side {
   desk: string;
 }
 
+/** Asset pairs the attester signs for: "<srcChain>:<srcAsset>" -> "<destChain>:<destAsset>" (addresses checksummed). */
+export type Pairs = Record<string, string>;
+export const pairKey = (chain: bigint, asset: string) => `${chain}:${getAddress(asset)}`;
+
 /** The lanes sent from `src` to `dest` in blocks [from, to], each rebuilt from its lane-out transaction. */
-export async function lanesOut(src: Side, dest: Side, from: number, to: number): Promise<Lane[]> {
+export async function lanesOut(
+  src: Side,
+  dest: Side,
+  from: number,
+  to: number,
+  pairs?: Pairs,
+): Promise<Lane[]> {
   const out: Lane[] = [];
   for (let a = from; a <= to; a += CHUNK) {
     const logs = await src.rpc.getLogs({
@@ -59,6 +72,8 @@ export async function lanesOut(src: Side, dest: Side, from: number, to: number):
         exit: getAddress(e.args.exit),
       };
       if (laneHash(l) !== e.args.lane) continue; // never sign a record that is not the one the source desk recorded
+      if (pairs && pairs[pairKey(l.srcChain, l.srcAsset)] !== pairKey(l.destChain, l.destAsset))
+        continue; // not an allowed pair
       out.push(l);
     }
   }
@@ -72,12 +87,17 @@ export async function attestPass(
   attester: Wallet,
   send: (to: string, data: string) => Promise<string>,
   from: number,
+  pairs: Pairs,
+  confirmations = 3,
 ) {
-  const head = Number(await src.rpc.send("eth_blockNumber", [])); // uncached: a shared provider caches getBlockNumber
+  // uncached (a shared provider caches getBlockNumber), and only lane-outs `confirmations` deep
+  const head = Number(await src.rpc.send("eth_blockNumber", [])) - confirmations;
   const desk = new Contract(dest.desk, LANE, dest.rpc);
+  const source = new Contract(src.desk, LANE, src.rpc);
   const done: { lane: Lane; tx: string }[] = [];
-  for (const l of await lanesOut(src, dest, from, head)) {
+  for (const l of await lanesOut(src, dest, from, head, pairs)) {
     if (Number(await desk.getFunction("status")(laneHash(l))) !== 0) continue;
+    if ((await source.getFunction("outs")(l.id)) !== laneHash(l)) continue; // refunded (or never this lane) at the source
     const tuple = [
       l.srcChain,
       l.srcDesk,

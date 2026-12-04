@@ -8,7 +8,7 @@ import {PoolV2} from "../src/v2/PoolV2.sol";
 /// @title DeployLaneE (Elysium mainnet, V2 private perps stage P4)
 /// @notice The Elysium side of the lane: a LaneDesk on the live V2 pool (deployments/99901-v2.json), so margin moves
 /// privately between V2 on Elysium and the perps pool on HyperEVM. It becomes a module of the live pool (it spends the
-/// lane-out's notes and pays completed lanes from its own inventory), with one attester (the V2 operator key) and a $20
+/// lane-out's notes and pays completed lanes from its own inventory), with one dedicated attester (LANE_ATTESTER) and a $20
 /// per-epoch inflow cap, as LaneDeskH on HyperEVM. NOT RUN until the owner approves: it changes the live pool.
 ///   PRIVATE_KEY: the V2 deployer (owner of the live pool).
 contract DeployLaneE is Script {
@@ -26,7 +26,7 @@ contract DeployLaneE is Script {
         vm.startBroadcast(pk);
         LaneDesk lane = new LaneDesk(me, pool);
         pool.setModule(address(lane), true);
-        lane.setAttester(me, true, 1);
+        lane.setAttester(vm.envAddress("LANE_ATTESTER"), true, 1); // a dedicated attester, never the owner
         lane.setEpochCap(usdc, LANE_CAP);
         vm.stopBroadcast();
         vm.serializeJson("m", d);

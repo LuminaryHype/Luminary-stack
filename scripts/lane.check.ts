@@ -24,7 +24,7 @@ import { KEY_MESSAGE, keysFromSignature } from "../src/shielded/crypto";
 import { ready } from "../src/shielded/protocol";
 import { V2LiveAccount } from "../src/shielded/v2/account";
 import { appendQueued } from "../src/shielded/v2/keeper";
-import { attestPass } from "../src/shielded/v2/laneKeeper";
+import { attestPass, pairKey } from "../src/shielded/v2/laneKeeper";
 import { NOTE_KIND } from "../src/shielded/v2/notes";
 
 await ready();
@@ -104,6 +104,11 @@ const open = (pool: string) =>
     operatorViewPub: keys.viewPub,
   }).sync();
 const side = (desk: string) => ({ rpc: provider, chainId: 31337n, desk });
+const PAIRS = { [pairKey(31337n, USDC)]: pairKey(31337n, USDC) }; // one chain locally: USDC to USDC
+const DESKS = [LANE_E, LANE_H].map((desk) => ({ desk, rpcUrl: RPC, fromBlock: start }));
+const mine = async () => {
+  for (let i = 0; i < 4; i++) await provider.send("evm_mine", []); // the attester waits 3 confirmations
+};
 
 // 1. pool E: 30 USDC of margin from the wallet
 let E = await open(POOL_E);
@@ -118,7 +123,7 @@ const walletNonce = await provider.getTransactionCount(user.address);
 await E.split(BigInt(USDC), 20_000_000n, MARGIN);
 await appendQueued(keeperE);
 E = await open(POOL_E);
-const j0 = await E.nextExit(LANE_E, start);
+const j0 = await E.nextExit(DESKS);
 assert.equal(j0, 0);
 const out1 = await E.laneOut(
   LANE_E,
@@ -130,14 +135,29 @@ const out1 = await E.laneOut(
 );
 
 // 3. the attester attests it on H, once
-const pass = await attestPass(side(LANE_E), side(LANE_H), hd(0), fromWallet(deployer), start);
+await mine();
+const pass = await attestPass(
+  side(LANE_E),
+  side(LANE_H),
+  hd(0),
+  fromWallet(deployer),
+  start,
+  PAIRS,
+);
 assert.equal(pass.done.length, 1);
 assert.equal(pass.done[0]!.lane.amount, 20_000_000n);
 assert.equal(pass.done[0]!.lane.exit, out1.exit);
 assert.equal(
-  (await attestPass(side(LANE_E), side(LANE_H), hd(0), fromWallet(deployer), start)).done.length,
+  (await attestPass(side(LANE_E), side(LANE_H), hd(0), fromWallet(deployer), start, PAIRS)).done
+    .length,
   0,
   "attested once",
+);
+// a pair the attester does not allow is never signed
+assert.equal(
+  (await attestPass(side(LANE_E), side(LANE_H), hd(0), fromWallet(deployer), start, {})).done
+    .length,
+  0,
 );
 
 // 4. the account completes it on H: a 20 USDC margin note there
@@ -157,7 +177,8 @@ assert.equal(E.balance(BigInt(USDC), MARGIN).spendable, 10_000_000n, "10 of chan
 await H.split(BigInt(USDC), 5_000_000n, MARGIN);
 await appendQueued(keeperH);
 H = await open(POOL_H);
-const j1 = await H.nextExit(LANE_H, start);
+const j1 = await H.nextExit(DESKS);
+assert.equal(j1, 1, "a new exit address for the second lane, never exit 0 again");
 await H.laneOut(
   LANE_H,
   { chainId: 31337, desk: LANE_E, asset: USDC },
@@ -166,7 +187,15 @@ await H.laneOut(
   MARGIN,
   j1,
 );
-const back = await attestPass(side(LANE_H), side(LANE_E), hd(0), fromWallet(deployer), start);
+await mine();
+const back = await attestPass(
+  side(LANE_H),
+  side(LANE_E),
+  hd(0),
+  fromWallet(deployer),
+  start,
+  PAIRS,
+);
 assert.equal(back.done.length, 1);
 E = await open(POOL_E);
 await E.completeLane(LANE_E, back.done[0]!.lane, j1);

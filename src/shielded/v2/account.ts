@@ -15,6 +15,7 @@ import { DEPTH, aspLeaf, blind, hex, nullifier, orderNullifier, pathOf, rootOf }
 import { transactContext } from "./claim";
 import type { SealedOrder } from "./keeper";
 import { NOTE_KIND, noteV2, orderV2 } from "./notes";
+import { closeOrder, commitTicketOrder, ticketNote, type TicketOrder } from "./ticketNotes";
 import { checkPqKey, openAny, parseAnyAddress, pqAddress, pqKeys, resultKey, sealPQ } from "./pq";
 import { V2Account } from "./sdk";
 
@@ -56,6 +57,60 @@ const POOL = new Interface([
 ]);
 const REGISTRY = new Interface(["function market(uint32) view returns (tuple(uint8 kind, uint8 refSource, address asset, address quote, address feed, uint32 coreIndex, uint88 unit, uint16 bandBps, uint32 maxAge, uint32 callInterval, uint16 maxLeverageX10, uint128 orderCap, uint128 callCap, uint128 netCap, uint8 minParticipants, bool listed))"]);
 const ERC20 = new Interface(["function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)", "function balanceOf(address) view returns (uint256)"]);
+const TICKETS = new Interface([
+  "event OrderResting(uint256 indexed id, uint256 slot, bytes32 commitment, bool close, bytes sealedOrder)",
+  "event CallSettled(uint256 indexed id, uint256 refPx, uint256 netAbs, uint256 filledAbs, uint256 avgPx, uint256 payouts, uint256 released, bytes notes)",
+  "function calls(uint256) view returns (tuple(uint32 market, uint64 callTime, uint64 pinnedAt, uint64 refPx, uint16 live, bool settled, bool voided, bool hedged, bool netBuy, uint128 netAbs, uint256 intent))",
+  "function minMargin() view returns (uint128)",
+  "function registry() view returns (address)",
+  "function placeOrder(uint256 id, tuple(bytes32 root, bytes32 nullifier, bytes32 change, bytes32 commitment, bool close, bool side, uint128 bucket, uint32 gen, bytes32 aspRoot) p, bytes proof, bytes sealedOrder)",
+]);
+const MARGIN = NOTE_KIND.Margin;
+
+/** A perps order as sealed to the operator (and, with `id` and `change`, to this account): TicketOrder's fields. */
+interface PerpOrderJson {
+  owner: string;
+  salt: string;
+  label: string;
+  close: boolean;
+  long: boolean;
+  qty: string;
+  limitUsd: string;
+  margin: string;
+  entryPx: string;
+  paid0: [string, string];
+  bucket: string;
+  gen: string;
+  viewPub: string;
+}
+/** What the perps keeper seals back to an order's owner at settlement, per slot. */
+interface PerpResult {
+  slot: string;
+  q: string;
+  p: string;
+  bucket: string;
+  gen: string;
+  payout: string;
+  paid: [string, string];
+}
+
+/** An open perps position (a Ticket note of the HyperEVM pool): market, side, size, entry, margin, bucket. */
+export interface Position {
+  market: number;
+  long: boolean;
+  qty: bigint;
+  entryPx: bigint;
+  margin: bigint;
+  paid0: [bigint, bigint];
+  bucket: bigint;
+  gen: bigint;
+  blinding: bigint;
+  label: bigint;
+  commitment: bigint;
+  index: number;
+  inTree: boolean;
+}
+
 const abi = AbiCoder.defaultAbiCoder();
 const LOG_CHUNK = 10_000;
 const randomField = () => BigInt(hexlify(randomBytes(31)));
@@ -439,6 +494,158 @@ export class V2LiveAccount {
     return this.transact(asset, ins, [this.self(change), this.self(0n)], amount, getAddress(to), kind);
   }
 
+  positions: Position[] = [];
+  perpOrders: { id: number; slot: number; close: boolean; order: TicketOrder; settled: boolean }[] = [];
+
+  /**
+   * Reads this account's perps from TicketDesk `desk` (call after sync): its resting orders (from its own sealed copy),
+   * and, for every settled call, what the keeper sealed back to it, each output rebuilt here and kept only if that exact
+   * commitment is in the pool (so a wrong result from the keeper is ignored, never trusted): new positions, margin
+   * refunds and close payouts (margin notes). Spent positions and notes are dropped.
+   */
+  async syncPerps(desk: string, fromBlock = this.d.fromBlock ?? 0) {
+    const head = await this.rpc.getBlockNumber();
+    const logs: Awaited<ReturnType<JsonRpcProvider["getLogs"]>> = [];
+    for (let from = fromBlock; from <= head; from += LOG_CHUNK)
+      logs.push(...(await this.rpc.getLogs({ address: desk, fromBlock: from, toBlock: Math.min(head, from + LOG_CHUNK - 1) })));
+    const at = new Map(this.queued.map((c, i) => [c, i]));
+    const p = this.pool();
+    const mine = new Map<string, { id: number; slot: number; close: boolean; order: TicketOrder; change: bigint; market: number }>();
+    const results = new Map<number, string[]>();
+    for (const l of logs) {
+      const e = (() => { try { return TICKETS.parseLog(l); } catch { return null; } })();
+      if (!e) continue;
+      if (e.name === "OrderResting") {
+        const [, own] = abi.decode(["bytes[]"], e.args.sealedOrder)[0] as string[];
+        const plain = own ? await openAny(own, { viewPriv: this.keys.viewPriv, pqSecret: this.pq.secretKey }).catch(() => null) : null;
+        if (!plain) continue;
+        const j = JSON.parse(plain) as PerpOrderJson & { id: string; change: string; market: string };
+        const order: TicketOrder = { owner: BigInt(j.owner), salt: BigInt(j.salt), label: BigInt(j.label), close: j.close, long: j.long, qty: BigInt(j.qty), limitUsd: BigInt(j.limitUsd), margin: BigInt(j.margin), entryPx: BigInt(j.entryPx), paid0: [BigInt(j.paid0[0]), BigInt(j.paid0[1])], bucket: BigInt(j.bucket), gen: BigInt(j.gen) };
+        if (order.owner !== this.keys.owner || commitTicketOrder(order, BigInt(j.market)) !== BigInt(e.args.commitment)) continue;
+        mine.set(`${e.args.id}:${e.args.slot}`, { id: Number(e.args.id), slot: Number(e.args.slot), close: order.close, order, change: BigInt(j.change), market: Number(j.market) });
+      } else if (e.name === "CallSettled") {
+        results.set(Number(e.args.id), (abi.decode(["bytes[]"], e.args.notes)[0] as string[]) ?? []);
+      }
+    }
+    const quotes = new Map<number, { quote: string; unit: bigint }>();
+    const extra: Omit<LiveNote, "spent">[] = [];
+    const tickets: Omit<Position, "inTree" | "index">[] = [];
+    const add = (c: bigint, n: Omit<LiveNote, "spent" | "inTree" | "index">) => {
+      const i = at.get(c);
+      if (i !== undefined) extra.push({ ...n, index: i, inTree: i < this.leaves.length });
+    };
+    this.perpOrders = [];
+    for (const m of mine.values()) {
+      const o = m.order;
+      if (!quotes.has(m.market)) quotes.set(m.market, await this.perpQuote(desk, m.market));
+      const quote = BigInt(quotes.get(m.market)!.quote);
+      const unit = quotes.get(m.market)!.unit;
+      if (!o.close && m.change > 0n) {
+        const c = noteV2(MARGIN, quote, m.change, 0n, o.owner, blind(o.salt, 4n), o.label);
+        add(c, { kind: MARGIN, asset: quote, amount: m.change, blinding: blind(o.salt, 4n), label: o.label, commitment: c });
+      }
+      const sealed = results.get(m.id)?.[m.slot];
+      this.perpOrders.push({ id: m.id, slot: m.slot, close: o.close, order: o, settled: results.has(m.id) });
+      if (!sealed || sealed === "0x") continue;
+      const plain = await openAny(sealed, { viewPriv: this.keys.viewPriv, pqSecret: this.pq.secretKey }).catch(() => null);
+      if (!plain) continue;
+      const r = JSON.parse(plain) as PerpResult;
+      const [q, px, bucket, gen, payout] = [BigInt(r.q), BigInt(r.p), BigInt(r.bucket), BigInt(r.gen), BigInt(r.payout)];
+      const paid: [bigint, bigint] = [BigInt(r.paid[0]), BigInt(r.paid[1])];
+      const mq = o.qty === 0n ? 0n : (o.margin * q) / o.qty;
+      const market = BigInt(m.market);
+      if (o.close) {
+        const fill = noteV2(MARGIN, quote, payout * unit, 0n, o.owner, blind(o.salt, 0n), o.label);
+        add(fill, { kind: MARGIN, asset: quote, amount: payout * unit, blinding: blind(o.salt, 0n), label: o.label, commitment: fill });
+        const left = q < o.qty ? (q === 0n ? { qty: o.qty, margin: o.margin } : { qty: o.qty - q, margin: o.margin - mq }) : null;
+        if (left) tickets.push({ market: m.market, long: o.long, qty: left.qty, entryPx: o.entryPx, margin: left.margin, paid0: o.paid0, bucket: o.bucket, gen: o.gen, blinding: blind(o.salt, 1n), label: o.label, commitment: ticketNote(market, o.long, left.qty, o.entryPx, left.margin, o.paid0, o.bucket, o.gen, o.owner, blind(o.salt, 1n), o.label) });
+        continue;
+      }
+      const refund = noteV2(MARGIN, quote, (o.margin - mq) * unit, 0n, o.owner, blind(o.salt, 1n), o.label);
+      add(refund, { kind: MARGIN, asset: quote, amount: (o.margin - mq) * unit, blinding: blind(o.salt, 1n), label: o.label, commitment: refund });
+      if (q > 0n)
+        tickets.push({ market: m.market, long: o.long, qty: q, entryPx: px, margin: mq, paid0: paid, bucket, gen, blinding: blind(o.salt, 0n), label: o.label, commitment: ticketNote(market, o.long, q, px, mq, paid, bucket, gen, o.owner, blind(o.salt, 0n), o.label) });
+    }
+    const spent = async (c: bigint, i: number) => Boolean(await p.getFunction("spent")(hex(nullifier(this.keys.secret, c, BigInt(i)))));
+    for (const n of extra) if (n.amount > 0n && !this.notes.some((x) => x.commitment === n.commitment) && !(await spent(n.commitment, n.index))) this.notes.push({ ...n, spent: false });
+    this.positions = [];
+    for (const t of tickets) {
+      const i = at.get(t.commitment);
+      if (i === undefined || (await spent(t.commitment, i))) continue;
+      this.positions.push({ ...t, index: i, inTree: i < this.leaves.length });
+    }
+    return this;
+  }
+
+  /** A perps market's quote token (its registry entry) and the pool's unit for it. */
+  private async perpQuote(desk: string, market: number) {
+    const reg = new Contract(await new Contract(desk, TICKETS, this.rpc).getFunction("registry")(), REGISTRY, this.rpc);
+    const quote = String((await reg.getFunction("market")(market)).quote);
+    return { quote, unit: BigInt((await this.pool().getFunction("quotes")(quote)).unit) };
+  }
+
+  /** Seals a perps order to the operator (who clears it) and to this account (which finds it again from the chain). */
+  private async sealPerp(o: TicketOrder, extra: { id: number; change: bigint; market: number }) {
+    const j: PerpOrderJson = {
+      owner: o.owner.toString(), salt: o.salt.toString(), label: o.label.toString(), close: o.close, long: o.long, qty: o.qty.toString(), limitUsd: o.limitUsd.toString(),
+      margin: o.margin.toString(), entryPx: o.entryPx.toString(), paid0: [o.paid0[0].toString(), o.paid0[1].toString()], bucket: o.bucket.toString(), gen: o.gen.toString(), viewPub: this.keys.viewPub,
+    };
+    const own = JSON.stringify({ ...j, id: String(extra.id), change: extra.change.toString(), market: String(extra.market) });
+    return abi.encode(["bytes[]"], [
+      this.d.operatorPqPub
+        ? [await sealPQ(this.d.operatorViewPub, this.d.operatorPqPub, JSON.stringify(j)), await sealPQ(this.keys.viewPub, this.pq.publicKey, own)]
+        : [await seal(this.d.operatorViewPub, JSON.stringify(j)), await seal(this.keys.viewPub, own)],
+    ]);
+  }
+
+  /**
+   * Opens a perps position in collecting call `id` of TicketDesk `desk`: long or short `qty` (asset micro-units) at no
+   * worse than `limitUsd` (micro-USD), locking `margin` (quote micro-units) from one margin note; the rest is change. The
+   * side stays private (ticket_order). Leverage and the liquidation distance are checked at clearing.
+   */
+  async openPerp(desk: string, id: number, o: { long: boolean; qty: bigint; limitUsd: bigint; margin: bigint }) {
+    const d = new Contract(desk, TICKETS, this.rpc);
+    const market = Number((await d.getFunction("calls")(id)).market);
+    const { quote, unit } = await this.perpQuote(desk, market);
+    const locked = o.margin * unit;
+    const note = this.notes.filter((n) => n.kind === MARGIN && n.asset === BigInt(quote) && n.inTree && !n.spent && n.amount >= locked).sort((a, b) => (a.amount < b.amount ? -1 : 1))[0];
+    if (!note) throw new Error("not enough margin in one note: move margin in first, or wait for the next tree append");
+    const salt = randomField();
+    const order: TicketOrder = { owner: this.keys.owner, salt, label: note.label, close: false, long: o.long, qty: o.qty, limitUsd: o.limitUsd, margin: o.margin, entryPx: 0n, paid0: [0n, 0n], bucket: 0n, gen: 0n };
+    const commitment = commitTicketOrder(order, BigInt(market));
+    const changeAmount = note.amount - locked;
+    const change = noteV2(MARGIN, BigInt(quote), changeAmount, 0n, this.keys.owner, blind(salt, 4n), note.label);
+    const spent = nullifier(this.keys.secret, note.commitment, BigInt(note.index));
+    const asp = await this.asp(note.label);
+    const proof = await this.d.prove("ticket_order", {
+      secret: this.keys.secret, label: note.label, blinding: note.blinding, leaf_index: BigInt(note.index), path: pathOf(this.leaves, note.index), note_amount: note.amount,
+      change_blinding: blind(salt, 4n), long: o.long, qty: o.qty, limit_usd: o.limitUsd, margin: o.margin, entry_px: 0n, paid0: [0n, 0n], salt,
+      asp_index: asp?.index ?? 0n, asp_path: asp?.path ?? Array<bigint>(DEPTH).fill(0n), root: rootOf(this.leaves), spent, change, commitment, market: BigInt(market),
+      quote_token: BigInt(quote), quote_unit: unit, close: false, side: false, bucket: 0n, gen: 0n, asp_root: asp?.root ?? 0n, min_margin: BigInt(await d.getFunction("minMargin")()),
+    });
+    const placement = { root: hex(rootOf(this.leaves)), nullifier: hex(spent), change: hex(change), commitment: hex(commitment), close: false, side: false, bucket: 0n, gen: 0n, aspRoot: hex(asp?.root ?? 0n) };
+    return this.d.send(desk, TICKETS.encodeFunctionData("placeOrder", [id, placement, proof, await this.sealPerp(order, { id, change: changeAmount, market })]));
+  }
+
+  /** Closes position `pos` whole in collecting call `id`: a close order carrying the ticket (its side, bucket and
+   *  generation are public, so a liquidated one is refused). The payout comes back as margin at settlement. */
+  async closePerp(desk: string, id: number, pos: Position) {
+    const d = new Contract(desk, TICKETS, this.rpc);
+    const { quote, unit } = await this.perpQuote(desk, pos.market);
+    const salt = randomField();
+    const order: TicketOrder = { owner: this.keys.owner, salt, label: pos.label, close: true, long: pos.long, qty: pos.qty, limitUsd: 0n, margin: pos.margin, entryPx: pos.entryPx, paid0: pos.paid0, bucket: pos.bucket, gen: pos.gen };
+    const commitment = closeOrder(order, BigInt(pos.market));
+    const spent = nullifier(this.keys.secret, pos.commitment, BigInt(pos.index));
+    const proof = await this.d.prove("ticket_order", {
+      secret: this.keys.secret, label: pos.label, blinding: pos.blinding, leaf_index: BigInt(pos.index), path: pathOf(this.leaves, pos.index), note_amount: 0n,
+      change_blinding: 0n, long: pos.long, qty: pos.qty, limit_usd: 0n, margin: pos.margin, entry_px: pos.entryPx, paid0: pos.paid0, salt,
+      asp_index: 0n, asp_path: Array<bigint>(DEPTH).fill(0n), root: rootOf(this.leaves), spent, change: 0n, commitment, market: BigInt(pos.market),
+      quote_token: BigInt(quote), quote_unit: unit, close: true, side: pos.long, bucket: pos.bucket, gen: pos.gen, asp_root: 0n, min_margin: BigInt(await d.getFunction("minMargin")()),
+    });
+    const placement = { root: hex(rootOf(this.leaves)), nullifier: hex(spent), change: hex(0n), commitment: hex(commitment), close: true, side: pos.long, bucket: pos.bucket, gen: pos.gen, aspRoot: hex(0n) };
+    return this.d.send(desk, TICKETS.encodeFunctionData("placeOrder", [id, placement, proof, await this.sealPerp(order, { id, change: 0n, market: pos.market })]));
+  }
+
   /** A note of exactly `amount` (of `kind`), or null: what a lane-out spends whole. */
   exact(asset: bigint, amount: bigint, kind: bigint) {
     return this.notes.find((n) => n.kind === kind && n.asset === asset && n.amount === amount && n.inTree && !n.spent) ?? null;
@@ -456,13 +663,17 @@ export class V2LiveAccount {
     return getAddress(dataSlice(keccak256(abi.encode(["uint256", "string", "uint256"], [this.keys.blindKey, "luminary.lane.exit", j])), 12));
   }
 
-  /** The first exit address this account has not used on lane desk `desk` (one LaneOut per exit). */
-  async nextExit(desk: string, fromBlock = this.d.fromBlock ?? 0) {
+  /** The first exit address this account has not used on any of `desks` (every lane desk, both directions: an exit is
+   *  never reused, so two lanes are never linked by it). Each desk is read on its own chain (`rpcUrl`). */
+  async nextExit(desks: { desk: string; rpcUrl: string; fromBlock?: number }[]) {
     const used = new Set<string>();
-    const head = await this.rpc.getBlockNumber();
-    for (let from = fromBlock; from <= head; from += LOG_CHUNK) {
-      for (const l of await this.rpc.getLogs({ address: desk, topics: [LANE.getEvent("LaneOut")!.topicHash], fromBlock: from, toBlock: Math.min(head, from + LOG_CHUNK - 1) }))
-        used.add(getAddress(LANE.parseLog(l)!.args.exit));
+    for (const d of desks) {
+      const rpc = new JsonRpcProvider(d.rpcUrl, undefined, { staticNetwork: true });
+      const head = await rpc.getBlockNumber();
+      for (let from = d.fromBlock ?? 0; from <= head; from += LOG_CHUNK) {
+        for (const l of await rpc.getLogs({ address: d.desk, topics: [LANE.getEvent("LaneOut")!.topicHash], fromBlock: from, toBlock: Math.min(head, from + LOG_CHUNK - 1) }))
+          used.add(getAddress(LANE.parseLog(l)!.args.exit));
+      }
     }
     for (let j = 0; j < LANE_SCAN; j++) if (!used.has(this.exitAddress(j))) return j;
     throw new Error("every lane exit address of this account is used");
