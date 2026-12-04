@@ -1,8 +1,8 @@
-// bun src/shielded/v2/perpsCalls.check.ts: the perps call history from the ticket desk's events: settled, rolled over and
+// bun src/shielded/v2/perpsCalls.check.ts: the perps call history from the ticket desk's events: settled, voided and
 // clearing calls, orders counted net of reclaims, prices and sizes out of micro-units, sign of the net from the hedge.
 import assert from "node:assert/strict";
 import type { Log } from "ethers";
-import { CALL_EVENTS, CALL_TOPICS, pastCalls } from "./perpsCalls";
+import { CALL_EVENTS, CALL_TOPICS, clock, nextCallAt, pastCalls } from "./perpsCalls";
 
 let n = 0;
 const log = (name: string, args: unknown[]) => {
@@ -30,7 +30,7 @@ assert.deepEqual(
   calls.map((c) => [c.id, c.status]),
   [
     [3, "settling"],
-    [2, "rolled"],
+    [2, "voided"],
     [1, "settled"],
   ],
   "due calls only, newest first (same time: the later id first)",
@@ -41,6 +41,15 @@ assert.equal(s.refPx, 93_250.5);
 assert.equal(s.net, -0.00041, "a net sell, its sign from the hedge");
 assert.equal(s.hedged, 0.0004);
 assert.equal(s.hedgePx, 93_240);
-assert.equal(calls.find((c) => c.id === 2)!.orders, null, "a rolled call shows no count");
+assert.equal(calls.find((c) => c.id === 2)!.orders, null, "a voided call shows no count");
 assert.equal(pastCalls(logs, 2000, 1).length, 1, "limit");
-console.log("perpsCalls.check: ok (settled, rolled over and clearing calls from the ticket desk's events)");
+
+// the countdown
+assert.deepEqual(nextCallAt(1800, 900, 1500), { at: 1800, scheduled: true });
+assert.deepEqual(nextCallAt(null, 900, 1500), { at: 1800, scheduled: false }, "not scheduled yet: the next quarter hour");
+assert.deepEqual(nextCallAt(900, 900, 1500), { at: 1800, scheduled: false }, "a past call is not the next one");
+assert.deepEqual(nextCallAt(null, 900, 1800), { at: 2700, scheduled: false }, "on the boundary: the one after");
+assert.equal(clock(245), "4:05");
+assert.equal(clock(3723), "1:02:03");
+assert.equal(clock(-3), "0:00");
+console.log("perpsCalls.check: ok (settled, voided and clearing calls from the ticket desk's events; the next-call countdown)");

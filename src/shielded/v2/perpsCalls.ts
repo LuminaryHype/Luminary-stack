@@ -1,7 +1,8 @@
 // The perps page's call history: past calls of the ticket desk (TicketDesk.sol), read from its events alone, so one log
 // query (served by our HyperEVM log index) gives the whole table. All of it is public on chain already: a call's
 // reference price, its net (buys minus sells, which Luminary hedges on HyperCore in public) and the hedge's fill. No
-// order's size or side is in it, and a listed market needs at least two orders in a call, or the call rolls over.
+// order's size or side is in it, and a listed market needs at least two orders in a call, or the call is voided (nothing
+// fills; each order can be taken back). Also the countdown to a market's next call.
 import { Interface, type Log } from "ethers";
 
 export const CALL_EVENTS = new Interface([
@@ -19,7 +20,7 @@ export interface PastCall {
   id: number;
   market: number;
   callTime: number; // unix seconds
-  status: "settled" | "rolled" | "settling";
+  status: "settled" | "voided" | "settling";
   orders: number | null; // orders it filled (settled calls only)
   refPx: number | null; // USD, the price every order in it filled at
   net: number | null; // asset units, buys minus sells (> 0: net buy)
@@ -64,7 +65,7 @@ export function pastCalls(logs: Log[], now: number, limit = 20): PastCall[] {
         c.hedgePx = Number(e.args.avgPx) ? Number(e.args.avgPx) / MICRO : null;
         break;
       case "CallVoided":
-        c.status = "rolled";
+        c.status = "voided";
         break;
     }
   }
@@ -73,4 +74,21 @@ export function pastCalls(logs: Log[], now: number, limit = 20): PastCall[] {
     .map((c) => (c.status === "settled" ? c : { ...c, orders: null }))
     .sort((a, b) => b.callTime - a.callTime || b.id - a.id)
     .slice(0, limit);
+}
+
+/**
+ * When a market's next call is: the scheduled one's time, or (between one call and the keeper scheduling the next) the
+ * next multiple of the market's interval, the time the keeper schedules calls at.
+ */
+export function nextCallAt(scheduled: number | null, interval: number, now: number) {
+  if (scheduled && scheduled > now) return { at: scheduled, scheduled: true };
+  return { at: (Math.floor(now / interval) + 1) * interval, scheduled: false };
+}
+
+/** "4:05", or "1:02:03" past an hour; "0:00" once due. */
+export function clock(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds));
+  const [h, m, r] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60];
+  const two = (n: number) => String(n).padStart(2, "0");
+  return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
 }

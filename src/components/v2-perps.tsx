@@ -35,7 +35,7 @@ import { ready } from "@/shielded/protocol";
 import { type Position, V2LiveAccount } from "@/shielded/v2/account";
 import { HYPEREVM, getLogsPaced, rpcFor } from "@/shielded/v2/hyperevm";
 import { NOTE_KIND } from "@/shielded/v2/notes";
-import { CALL_TOPICS, type PastCall, pastCalls } from "@/shielded/v2/perpsCalls";
+import { CALL_TOPICS, type PastCall, clock, nextCallAt, pastCalls } from "@/shielded/v2/perpsCalls";
 import { liqLevel } from "@/shielded/v2/tickets";
 
 const LIVE = import.meta.env.VITE_PERPS_LIVE?.trim() === "true";
@@ -114,6 +114,8 @@ interface Market {
   listed: boolean;
   mark: number | null;
   next: { id: number; callTime: number; live: number } | null;
+  interval: number; // seconds between calls
+  minOrders: number; // orders a call needs to fill
 }
 
 const usd = (v: number) =>
@@ -168,6 +170,8 @@ async function loadMarkets(): Promise<{ markets: Market[]; calls: PastCall[] }> 
       listed: Boolean(m.listed),
       mark: mids ? Number(mids[coin]) : null,
       next,
+      interval: Number(m.callInterval),
+      minOrders: Math.max(1, Number(m.minParticipants)),
     });
   }
   // listed markets only, as above
@@ -213,6 +217,12 @@ function PerpsApp() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ market: "", long: true, sizeUsd: "20", lev: "2", move: "10" });
   const [, setTick] = useState(0);
+  // the countdown's clock, a second at a time
+  const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    const i = setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(i);
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -435,7 +445,7 @@ function PerpsApp() {
                 <TableHead>Mark (HyperCore)</TableHead>
                 <TableHead>Leverage</TableHead>
                 <TableHead>Next call</TableHead>
-                <TableHead>Sealed orders</TableHead>
+                <TableHead>Sealed orders in it</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -447,11 +457,23 @@ function PerpsApp() {
                   <TableCell>{x.mark ? usd(x.mark) : "—"}</TableCell>
                   <TableCell>up to {(x.maxLevX10 / 10).toFixed(0)}x</TableCell>
                   <TableCell>
-                    {x.next
-                      ? `#${x.next.id} · ${new Date(x.next.callTime * 1000).toISOString().slice(11, 16)} UTC`
-                      : "none scheduled"}
+                    {(() => {
+                      const n = nextCallAt(x.next?.callTime ?? null, x.interval, nowSec);
+                      return (
+                        <>
+                          {x.next && n.scheduled ? `#${x.next.id} · ` : ""}
+                          {new Date(n.at * 1000).toISOString().slice(11, 16)} UTC ·{" "}
+                          <strong className="perps-countdown">in {clock(n.at - nowSec)}</strong>
+                          {!n.scheduled && <span className="muted"> (being scheduled)</span>}
+                        </>
+                      );
+                    })()}
                   </TableCell>
-                  <TableCell>{x.next ? x.next.live : "—"}</TableCell>
+                  <TableCell>
+                    {x.next && nextCallAt(x.next.callTime, x.interval, nowSec).scheduled
+                      ? `${x.next.live} of ${x.minOrders} needed`
+                      : `0 of ${x.minOrders} needed`}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -468,9 +490,9 @@ function PerpsApp() {
           <span className="tiny-label">PUBLIC</span>
         </div>
         <p className="ticket-note" style={{ padding: "0 22px 12px" }}>
-          Every order in a call fills at the same price. A call needs at least two orders; with fewer it rolls over and
-          its orders wait for the next one. Only each call&apos;s net (buys minus sells) is public, hedged on HyperCore: no
-          order&apos;s size or side is shown, here or on chain.
+          Every order in a call fills at the same price. A call needs at least two orders; with fewer it is voided and
+          nothing fills. Only each call&apos;s net (buys minus sells) is public, hedged on HyperCore: no order&apos;s size or
+          side is shown, here or on chain.
         </p>
         {!calls ? (
           <p className="ticket-note" style={{ padding: "0 22px 18px" }}>
@@ -505,7 +527,7 @@ function PerpsApp() {
                       <strong>{coin}-PERP</strong>
                     </TableCell>
                     <TableCell>
-                      {c.status === "settled" ? `Filled at ${usd(c.refPx!)}` : c.status === "rolled" ? "Rolled over" : "Clearing"}
+                      {c.status === "settled" ? `Filled at ${usd(c.refPx!)}` : c.status === "voided" ? "Voided, nothing filled" : "Clearing"}
                     </TableCell>
                     <TableCell>{c.orders ?? "—"}</TableCell>
                     <TableCell>
