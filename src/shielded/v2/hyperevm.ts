@@ -1,7 +1,54 @@
+import { type Filter, type JsonRpcPayload, JsonRpcProvider, type JsonRpcResult, type Log } from "ethers";
+
 // Luminary V2 on HyperEVM mainnet (chain 999): the private perps deployment of 3 Dec 2026 (block 52,936,762), with the
 // perps desks replaced on 4 Dec 2026 by ones using the HyperEVM verifier builds and order proofs bound to their sealed
 // copies (DeployV2Perps.s.sol). Only the contracts
 // the app, the relayer and the keepers use; all of them are public on chain.
+/** Blocks per eth_getLogs query on `url`: HyperEVM's public RPC serves at most 1,000 (it refuses wider ranges);
+ *  other chains (Elysium, a local anvil) keep `wide`. */
+export const logRange = (url: string, wide: number) => (url.includes("rpc.hyperliquid.xyz") ? 1_000 : wide);
+
+const limited = (m: string) => /rate limit|-32005|429|too many/i.test(m);
+const pause = (i: number) => new Promise((r) => setTimeout(r, 1_000 * 2 ** i));
+
+/** A provider that waits and retries any request the RPC rate-limits (HyperEVM's public RPC allows about 100 requests a
+ *  minute per address): up to 6 retries, 1 s doubling to 32 s. Other errors pass through unchanged. */
+export class PacedProvider extends JsonRpcProvider {
+  override async _send(payload: JsonRpcPayload | JsonRpcPayload[]): Promise<JsonRpcResult[]> {
+    for (let i = 0; ; i++) {
+      try {
+        const r = await super._send(payload);
+        const hit = r.some((x) => {
+          const e = (x as { error?: { code?: number; message?: string } }).error;
+          return !!e && (e.code === -32005 || limited(e.message ?? ""));
+        });
+        if (!hit || i >= 6) return r;
+      } catch (e) {
+        if (i >= 6 || !limited(String((e as Error).message))) throw e;
+      }
+      await pause(i);
+    }
+  }
+}
+
+/** The provider for `url`: paced on HyperEVM's public RPC, a plain one elsewhere. */
+export const rpcFor = (url: string, chainId?: number) =>
+  url.includes("rpc.hyperliquid.xyz")
+    ? new PacedProvider(url, chainId, { staticNetwork: true })
+    : new JsonRpcProvider(url, chainId, { staticNetwork: true });
+
+/** eth_getLogs, paced like PacedProvider even on a plain provider (a paced one already retries by itself). */
+export async function getLogsPaced(rpc: JsonRpcProvider, filter: Filter): Promise<Log[]> {
+  for (let i = 0; ; i++) {
+    try {
+      return await rpc.getLogs(filter);
+    } catch (e) {
+      if (rpc instanceof PacedProvider || i >= 6 || !limited(String((e as Error).message))) throw e;
+      await pause(i);
+    }
+  }
+}
+
 export const HYPEREVM = {
   chainId: 999,
   rpcUrl: "https://rpc.hyperliquid.xyz/evm",

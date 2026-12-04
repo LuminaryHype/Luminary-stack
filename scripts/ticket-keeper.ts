@@ -21,7 +21,7 @@ import { proveTicketShards } from "../circuits_v2/prove-shards";
 import { keysFromSignature } from "../src/shielded/crypto";
 import { prove } from "../src/shielded/prove";
 import { ready } from "../src/shielded/protocol";
-import { HYPEREVM } from "../src/shielded/v2/hyperevm";
+import { HYPEREVM, rpcFor } from "../src/shielded/v2/hyperevm";
 import { logsOf, resetLogs } from "../src/shielded/v2/keeper";
 import { pqKeys } from "../src/shielded/v2/pq";
 import {
@@ -40,10 +40,8 @@ if (process.env.PERPS_LIVE !== "1") {
 }
 await ready();
 const RPC = process.argv.find((a) => a.startsWith("http")) ?? HYPEREVM.rpcUrl;
-const provider = new JsonRpcProvider(RPC, undefined, {
-  pollingInterval: 1_000,
-  staticNetwork: true,
-});
+const provider = rpcFor(RPC); // paced: HyperEVM's public RPC rate-limits
+provider.pollingInterval = 1_000;
 if (Number((await provider.getNetwork()).chainId) !== HYPEREVM.chainId)
   throw new Error("HyperEVM mainnet (999) only");
 

@@ -16,6 +16,7 @@ import { type ShieldedKeys, seal } from "../crypto";
 import { blind, hex } from "../protocol";
 import { NOTE_KIND, noteV2 } from "./notes";
 import { type KeeperDeps, appendQueued, logsOf } from "./keeper";
+import { rpcFor } from "./hyperevm";
 import { openAny, pqKeys } from "./pq";
 import {
   type TicketCall,
@@ -203,7 +204,7 @@ export function ticketOutputs(
   };
 }
 
-const rpcOf = (url: string) => new JsonRpcProvider(url, undefined, { staticNetwork: true });
+const rpcOf = (url: string) => rpcFor(url);
 type Ctx = Awaited<ReturnType<typeof ctxOf>>;
 const linked = new Map<string, Promise<string[]>>(); // TicketDesk → the contracts it is wired to (immutable)
 const LINKS = ["pool", "ref", "book", "desk", "registry", "positions"] as const;

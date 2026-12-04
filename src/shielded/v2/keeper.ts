@@ -11,6 +11,7 @@ import { type ShieldedKeys, seal } from "../crypto";
 import { openAny, pqKeys, sealSym } from "./pq";
 import { BATCH, blind, hex, rootOf, treeUpdateInputs } from "../protocol";
 import { type CallV2, type OrderV2, commitOrder, shardCall } from "./clearing";
+import { getLogsPaced, logRange, rpcFor } from "./hyperevm";
 
 const POOL = new Interface([
   "event Committed(uint256 indexed index, bytes32 commitment)",
@@ -59,7 +60,7 @@ export interface SealedOrder {
   k?: string; // the order's result key: its fill and refund are sealed with it (post-quantum orders)
 }
 
-const rpcOf = (url: string) => new JsonRpcProvider(url, undefined, { staticNetwork: true });
+const rpcOf = (url: string) => rpcFor(url);
 type Log = Awaited<ReturnType<JsonRpcProvider["getLogs"]>>[number];
 /** Every log of a pool read so far, per RPC and pool: a long-running keeper reads only the blocks it has not seen. */
 const seen = new Map<string, { next: number; logs: Log[] }>();
@@ -73,13 +74,13 @@ export async function logsOf(rpc: JsonRpcProvider, address: string, topics: (str
   seen.set(key, c);
   const head = await rpc.getBlockNumber();
   while (c.next <= head) {
-    let to = Math.min(head, c.next + LOG_CHUNK - 1);
-    let page = await rpc.getLogs({ address, fromBlock: c.next, toBlock: to });
+    let to = Math.min(head, c.next + logRange(rpc._getConnection().url, LOG_CHUNK) - 1);
+    let page = await getLogsPaced(rpc, { address, fromBlock: c.next, toBlock: to });
     // a provider may cut a large answer short: a page this full is read again over half the range
     while (page.length >= MAX_PAGE) {
       if (to === c.next) throw new Error(`block ${to}: a full log page in one block; refusing to read past it`);
       to = c.next + Math.floor((to - c.next) / 2);
-      page = await rpc.getLogs({ address, fromBlock: c.next, toBlock: to });
+      page = await getLogsPaced(rpc, { address, fromBlock: c.next, toBlock: to });
     }
     c.logs.push(...page);
     c.next = to + 1; // exactly past what was read: the next pass starts at the first unread block

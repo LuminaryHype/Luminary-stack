@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { JsonRpcProvider, NonceManager, Wallet } from "ethers";
-import { HYPEREVM } from "../src/shielded/v2/hyperevm";
+import { HYPEREVM, rpcFor } from "../src/shielded/v2/hyperevm";
 import { attestPass, pairKey, type Side } from "../src/shielded/v2/laneKeeper";
 
 const E = JSON.parse(readFileSync("contracts/deployments/99901-v2.json", "utf8")) as Record<
@@ -42,9 +42,7 @@ const rpcE = new JsonRpcProvider(
   99901,
   { staticNetwork: true },
 );
-const rpcH = new JsonRpcProvider(process.env["HYPEREVM_RPC"] ?? HYPEREVM.rpcUrl, 999, {
-  staticNetwork: true,
-});
+const rpcH = rpcFor(process.env["HYPEREVM_RPC"] ?? HYPEREVM.rpcUrl, 999); // paced: HyperEVM's public RPC rate-limits
 const attester = new Wallet(key);
 const senderOn = (rpc: JsonRpcProvider) => {
   const w = new NonceManager(attester.connect(rpc));
@@ -63,7 +61,7 @@ const PAIRS = {
 const sendE = senderOn(rpcE);
 const sendH = senderOn(rpcH);
 let fromE = Number(process.env["LANE_FROM_E"] ?? (await rpcE.getBlockNumber()) - 50_000);
-let fromH = Number(process.env["LANE_FROM_H"] ?? HYPEREVM.deployBlock);
+let fromH = Number(process.env["LANE_FROM_H"] ?? 53_022_410); // the HyperEVM lane desk's deploy block (4 Dec 2026)
 console.log(`lane attester ${attester.address}: Elysium ${e.desk} <-> HyperEVM ${h.desk}`);
 for (;;) {
   try {

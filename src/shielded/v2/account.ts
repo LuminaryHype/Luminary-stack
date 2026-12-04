@@ -19,6 +19,7 @@ import { laneHash } from "./lane";
 import { closeOrder, commitTicketOrder, ticketNote, type TicketOrder } from "./ticketNotes";
 import { checkPqKey, openAny, parseAnyAddress, pqAddress, pqKeys, resultKey, sealPQ } from "./pq";
 import { V2Account } from "./sdk";
+import { getLogsPaced, logRange, rpcFor } from "./hyperevm";
 
 const ASSET = NOTE_KIND.Asset;
 /** A lane's arrival note: blind(blindKey, LANE_DOMAIN + j) for this account's j-th exit address. */
@@ -194,7 +195,7 @@ export class V2LiveAccount {
     readonly wallet: string,
     readonly d: Deps,
   ) {
-    this.rpc = new JsonRpcProvider(d.rpcUrl, undefined, { staticNetwork: true });
+    this.rpc = rpcFor(d.rpcUrl);
   }
 
   private pool = () => new Contract(this.d.pool, POOL, this.rpc);
@@ -223,8 +224,9 @@ export class V2LiveAccount {
     }
     const head = await this.rpc.getBlockNumber();
     const out: Awaited<ReturnType<JsonRpcProvider["getLogs"]>> = [];
-    for (let from = this.d.fromBlock ?? 0; from <= head; from += LOG_CHUNK) {
-      out.push(...(await this.rpc.getLogs({ address: this.d.pool, topics: [topic, ...topics], fromBlock: from, toBlock: Math.min(head, from + LOG_CHUNK - 1) })));
+    const chunk = logRange(this.d.rpcUrl, LOG_CHUNK);
+    for (let from = this.d.fromBlock ?? 0; from <= head; from += chunk) {
+      out.push(...(await getLogsPaced(this.rpc, { address: this.d.pool, topics: [topic, ...topics], fromBlock: from, toBlock: Math.min(head, from + chunk - 1) })));
     }
     return out;
   }
@@ -509,8 +511,9 @@ export class V2LiveAccount {
   async syncPerps(desk: string, fromBlock = this.d.fromBlock ?? 0) {
     const head = await this.rpc.getBlockNumber();
     const logs: Awaited<ReturnType<JsonRpcProvider["getLogs"]>> = [];
-    for (let from = fromBlock; from <= head; from += LOG_CHUNK)
-      logs.push(...(await this.rpc.getLogs({ address: desk, fromBlock: from, toBlock: Math.min(head, from + LOG_CHUNK - 1) })));
+    const chunk = logRange(this.d.rpcUrl, LOG_CHUNK);
+    for (let from = fromBlock; from <= head; from += chunk)
+      logs.push(...(await getLogsPaced(this.rpc, { address: desk, fromBlock: from, toBlock: Math.min(head, from + chunk - 1) })));
     const at = new Map(this.queued.map((c, i) => [c, i]));
     const p = this.pool();
     const mine = new Map<string, { id: number; slot: number; close: boolean; order: TicketOrder; change: bigint; market: number }>();
@@ -696,10 +699,11 @@ export class V2LiveAccount {
   async nextExit(desks: { desk: string; rpcUrl: string; fromBlock?: number }[]) {
     const used = new Set<string>();
     for (const d of desks) {
-      const rpc = new JsonRpcProvider(d.rpcUrl, undefined, { staticNetwork: true });
+      const rpc = rpcFor(d.rpcUrl);
       const head = await rpc.getBlockNumber();
-      for (let from = d.fromBlock ?? 0; from <= head; from += LOG_CHUNK) {
-        for (const l of await rpc.getLogs({ address: d.desk, topics: [LANE.getEvent("LaneOut")!.topicHash], fromBlock: from, toBlock: Math.min(head, from + LOG_CHUNK - 1) }))
+      const chunk = logRange(d.rpcUrl, LOG_CHUNK);
+      for (let from = d.fromBlock ?? 0; from <= head; from += chunk) {
+        for (const l of await getLogsPaced(rpc, { address: d.desk, topics: [LANE.getEvent("LaneOut")!.topicHash], fromBlock: from, toBlock: Math.min(head, from + chunk - 1) }))
           used.add(getAddress(LANE.parseLog(l)!.args.exit));
       }
     }
