@@ -352,6 +352,9 @@ the pool.
   browser makes for that one request, a secp256k1 key and an ML-KEM-768 key combined as in V2's post-quantum orders: only
   that tab can open them, so a recording of the traffic stays unreadable even to a future quantum computer. A reveal
   without those keys is refused.
+- **Burner cards.** Any card can be put in burner mode: it freezes itself after its next purchase (the payments already
+  on it are recorded when the mode is turned on; only a new, non-zero, successful or authorised payment counts, never a
+  $0 card check). A background job checks every minute; what is left on the card can still be cashed out.
 - **Prices and limits.** A card costs $10 (online) or $20 (Apple Pay and Google Pay). Top-ups go from $5 at a time, up
   to $100 per card a day, and the issuer keeps 2.8% plus a network fee. Up to three new cards a day per account. These
   are limits on adding money, not on what a card can hold.

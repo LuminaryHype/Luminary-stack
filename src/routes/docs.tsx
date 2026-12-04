@@ -341,6 +341,11 @@ function Docs() {
               Someone recording the traffic today could not read them even with a future quantum computer.
             </li>
             <li>
+              <strong>Burner cards.</strong> Turn on burner mode for a card and it freezes itself after its next purchase, within about a
+              minute: good for a one-off shop or a free trial that would renew. A $0 card check does not count. Whatever is left on the
+              card stays yours and can be cashed out.
+            </li>
+            <li>
               <strong>Never lost, never twice.</strong> Every card and top-up is recorded by its reference. One payment backs one card or top-up;
               if the issuer refuses after you paid, it is retried until it goes through, even if you close the page. If the card account is
               short, you are told before anything is paid.
