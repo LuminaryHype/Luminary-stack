@@ -19,7 +19,8 @@ contract DeployLaneH is Script {
         string memory path = string.concat(vm.projectRoot(), "/deployments/999-v2.json");
         string memory d = vm.readFile(path);
         PoolV2 pool = PoolV2(vm.parseJsonAddress(d, ".PoolV2H"));
-        address old = vm.parseJsonAddress(d, ".LaneDeskH");
+        address old = vm.envAddress("OLD_LANE"); // from env, not the manifest this script rewrites (forge may run it twice)
+        require(pool.isModule(old), "OLD_LANE is not a module of the pool");
         address usdc = vm.parseJsonAddress(d, ".usdc");
         uint256 pk = vm.envUint("PRIVATE_KEY");
         require(pool.owner() == vm.addr(pk), "the deployer must own the pool");
