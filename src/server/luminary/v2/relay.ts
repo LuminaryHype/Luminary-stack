@@ -39,9 +39,15 @@ const LANE = new Interface([
 
 export type RelayNet = "elysium" | "hyperevm";
 
-/** What the relayer sends on each chain: contract → the calls it accepts there. The Elysium lane desk joins in P4. */
+/** What the relayer sends on each chain: contract → the calls it accepts there. */
 export const TARGETS: Record<RelayNet, Record<string, Interface>> = {
-  elysium: { [getAddress(D.PoolV2)]: RELAYABLE },
+  elysium: {
+    [getAddress(D.PoolV2)]: RELAYABLE,
+    // the Elysium side of the lane, once deployed (contracts/script/DeployLaneE.s.sol)
+    ...((D as Record<string, string>)["LaneDeskE"]
+      ? { [getAddress((D as Record<string, string>)["LaneDeskE"]!)]: LANE }
+      : {}),
+  },
   hyperevm: {
     [HYPEREVM.PoolV2H]: RELAYABLE,
     [HYPEREVM.TicketDesk]: TICKET,
@@ -77,27 +83,27 @@ function relayerKey(): string | undefined {
   }
 }
 
-/** The HyperEVM relayer's key: V2_HYPEREVM_RELAYER_KEY (an address with big blocks on), else, on this machine only, the
- *  keys file's V2_HYPEREVM_RELAYER_KEY or the V2 deployer's (big blocks on since 3 Dec 2026). */
+/** The HyperEVM relayer's key: V2_HYPEREVM_RELAYER_KEY (a dedicated, unprivileged address with big blocks on), else, on
+ *  this machine only, the keys file's entry of that name. Never an owner, keeper or deployer key. */
 function hyperKey(): string | undefined {
   const env = process.env["V2_HYPEREVM_RELAYER_KEY"]?.trim();
   if (env || process.env["VERCEL"]) return env || undefined;
   try {
-    const lines = readFileSync(
+    const name = "V2_HYPEREVM_RELAYER_KEY=";
+    const file = readFileSync(
       process.env["LUMINARY_KEYS"] ?? join(homedir(), ".luminary-mainnet", "keys.env"),
       "utf8",
-    ).split(/\r?\n/);
-    for (const name of ["V2_HYPEREVM_RELAYER_KEY=", "V2_TINY_PRIVATE_KEY="]) {
-      const v = lines
+    );
+    return (
+      file
+        .split(/\r?\n/)
         .find((l) => l.startsWith(name))
         ?.slice(name.length)
-        .trim();
-      if (v) return v;
-    }
+        .trim() || undefined
+    );
   } catch {
-    // no keys file here
+    return undefined;
   }
-  return undefined;
 }
 
 /** The relayer for `net` (Elysium by default), or null when no key is configured for it. */

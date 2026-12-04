@@ -6,6 +6,8 @@
 // Then a perps call that is not allowed (TicketDesk's owner-only schedule) and an unknown target are refused unsent.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import type { CompiledCircuit, InputMap } from "@noir-lang/noir_js";
 import { Noir } from "@noir-lang/noir_js";
 import { Barretenberg, UltraHonkBackend } from "@aztec/bb.js";
@@ -23,6 +25,19 @@ import {
 } from "../src/server/luminary/v2/relay";
 
 await ready();
+// the relayer's own key when there is one; for this test only, the V2 deployer's (big blocks on) when there is not
+if (!process.env["V2_HYPEREVM_RELAYER_KEY"]) {
+  const keys = readFileSync(join(homedir(), ".luminary-mainnet", "keys.env"), "utf8").split(
+    /\r?\n/,
+  );
+  const pick = (n: string) =>
+    keys
+      .find((l) => l.startsWith(n + "="))
+      ?.slice(n.length + 1)
+      .trim();
+  process.env["V2_HYPEREVM_RELAYER_KEY"] =
+    pick("V2_HYPEREVM_RELAYER_KEY") ?? pick("V2_TINY_PRIVATE_KEY");
+}
 const d = relayFromEnv("hyperevm");
 if (!d) throw new Error("no HyperEVM relayer key");
 const big = (await d.rpc.send("eth_usingBigBlocks", [d.relayer.address])) as boolean;
