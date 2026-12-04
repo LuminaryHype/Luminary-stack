@@ -18,6 +18,7 @@ contract DeployLaneE is Script {
         require(block.chainid == 99901, "Elysium mainnet only");
         string memory path = string.concat(vm.projectRoot(), "/deployments/99901-v2.json");
         string memory d = vm.readFile(path);
+        require(!vm.keyExistsJson(d, ".LaneDeskE"), "LaneDeskE already deployed: not deploying a second one");
         PoolV2 pool = PoolV2(vm.parseJsonAddress(d, ".PoolV2"));
         address usdc = vm.parseJsonAddress(d, ".usdc");
         uint256 pk = vm.envUint("PRIVATE_KEY");
