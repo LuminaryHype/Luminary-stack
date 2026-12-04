@@ -375,6 +375,11 @@ the pool.
 - **Burner cards.** Any card can be put in burner mode: it freezes itself after its next purchase (the payments already
   on it are recorded when the mode is turned on; only a new, non-zero, successful or authorised payment counts, never a
   $0 card check). A background job checks every minute; what is left on the card can still be cashed out.
+- **Spending caps.** Any card can carry a monthly cap in USD. Once its purchases this calendar month (UTC) reach the cap
+  it freezes itself, and it unfreezes on the 1st; the same background job checks every minute, so the payment that
+  crosses the cap goes through and the card freezes right after it. Payments in other currencies count at the ECB's
+  reference rate of the day. The cap records when it froze a card, so it never unfreezes one its owner froze by hand,
+  nor a burner that has been used.
 - **Prices and limits.** A card costs $10 (online) or $20 (Apple Pay and Google Pay). Top-ups go from $5 at a time, up
   to $100 per card a day, and the issuer keeps 2.8% plus a network fee. Up to three new cards a day per account. These
   are limits on adding money, not on what a card can hold.
