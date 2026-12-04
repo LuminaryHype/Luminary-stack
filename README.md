@@ -384,7 +384,9 @@ the pool.
   new month it unfreezes only a card under its cap. Each capped card is checked in turn, every one within a few minutes.
 - **Low-balance alerts.** A card can carry a low-balance alert: once its balance, with any top-up already on its way, is
   under the chosen amount, the cards page marks it and says so above the cards, so it can be topped up before a payment
-  is declined. The amount is kept in the browser's local storage only; the server never receives it.
+  is declined. The amount is kept in the browser's local storage only, per account and under hashes (no card id or
+  account address is written there), and dropped once the card is gifted away or used as a burner; the server never
+  receives it.
 - **Prices and limits.** A card costs $10 (online) or $20 (Apple Pay and Google Pay). Top-ups go from $5 at a time, up
   to $100 per card a day, and the issuer keeps 2.8% plus a network fee. Up to three new cards a day per account. These
   are limits on adding money, not on what a card can hold.
