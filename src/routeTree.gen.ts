@@ -33,6 +33,7 @@ import { Route as LegalRisksRouteImport } from './routes/legal/risks'
 import { Route as LegalTermsRouteImport } from './routes/legal/terms'
 import { Route as V2PerpsRouteImport } from './routes/v2_.perps'
 import { Route as ApiCronCalendarRouteImport } from './routes/api/cron/calendar'
+import { Route as ApiCronHevmIndexRouteImport } from './routes/api/cron/hevm-index'
 import { Route as ApiCronNavRouteImport } from './routes/api/cron/nav'
 import { Route as ApiCronTickRouteImport } from './routes/api/cron/tick'
 import { Route as ApiCronV2RouteImport } from './routes/api/cron/v2'
@@ -42,6 +43,7 @@ import { Route as ApiPoolLeavesRouteImport } from './routes/api/pool_.leaves'
 import { Route as ApiPoolPartialsRouteImport } from './routes/api/pool_.partials'
 import { Route as ApiPoolRelayRouteImport } from './routes/api/pool_.relay'
 import { Route as ApiV2AssociationRouteImport } from './routes/api/v2.association'
+import { Route as ApiV2HevmLogsRouteImport } from './routes/api/v2.hevm-logs'
 import { Route as ApiV2LogsRouteImport } from './routes/api/v2.logs'
 import { Route as ApiV2PqkeyRouteImport } from './routes/api/v2.pqkey'
 import { Route as ApiV2RelayRouteImport } from './routes/api/v2.relay'
@@ -166,6 +168,11 @@ const ApiCronCalendarRoute = ApiCronCalendarRouteImport.update({
   path: '/api/cron/calendar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronHevmIndexRoute = ApiCronHevmIndexRouteImport.update({
+  id: '/api/cron/hevm-index',
+  path: '/api/cron/hevm-index',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronNavRoute = ApiCronNavRouteImport.update({
   id: '/api/cron/nav',
   path: '/api/cron/nav',
@@ -211,6 +218,11 @@ const ApiV2AssociationRoute = ApiV2AssociationRouteImport.update({
   path: '/api/v2/association',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV2HevmLogsRoute = ApiV2HevmLogsRouteImport.update({
+  id: '/api/v2/hevm-logs',
+  path: '/api/v2/hevm-logs',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV2LogsRoute = ApiV2LogsRouteImport.update({
   id: '/api/v2/logs',
   path: '/api/v2/logs',
@@ -252,6 +264,7 @@ export interface FileRoutesByFullPath {
   '/legal/terms': typeof LegalTermsRoute
   '/v2/perps': typeof V2PerpsRoute
   '/api/cron/calendar': typeof ApiCronCalendarRoute
+  '/api/cron/hevm-index': typeof ApiCronHevmIndexRoute
   '/api/cron/nav': typeof ApiCronNavRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/cron/v2': typeof ApiCronV2Route
@@ -261,6 +274,7 @@ export interface FileRoutesByFullPath {
   '/api/pool/partials': typeof ApiPoolPartialsRoute
   '/api/pool/relay': typeof ApiPoolRelayRoute
   '/api/v2/association': typeof ApiV2AssociationRoute
+  '/api/v2/hevm-logs': typeof ApiV2HevmLogsRoute
   '/api/v2/logs': typeof ApiV2LogsRoute
   '/api/v2/pqkey': typeof ApiV2PqkeyRoute
   '/api/v2/relay': typeof ApiV2RelayRoute
@@ -290,6 +304,7 @@ export interface FileRoutesByTo {
   '/legal/terms': typeof LegalTermsRoute
   '/v2/perps': typeof V2PerpsRoute
   '/api/cron/calendar': typeof ApiCronCalendarRoute
+  '/api/cron/hevm-index': typeof ApiCronHevmIndexRoute
   '/api/cron/nav': typeof ApiCronNavRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/cron/v2': typeof ApiCronV2Route
@@ -299,6 +314,7 @@ export interface FileRoutesByTo {
   '/api/pool/partials': typeof ApiPoolPartialsRoute
   '/api/pool/relay': typeof ApiPoolRelayRoute
   '/api/v2/association': typeof ApiV2AssociationRoute
+  '/api/v2/hevm-logs': typeof ApiV2HevmLogsRoute
   '/api/v2/logs': typeof ApiV2LogsRoute
   '/api/v2/pqkey': typeof ApiV2PqkeyRoute
   '/api/v2/relay': typeof ApiV2RelayRoute
@@ -329,6 +345,7 @@ export interface FileRoutesById {
   '/legal/terms': typeof LegalTermsRoute
   '/v2_/perps': typeof V2PerpsRoute
   '/api/cron/calendar': typeof ApiCronCalendarRoute
+  '/api/cron/hevm-index': typeof ApiCronHevmIndexRoute
   '/api/cron/nav': typeof ApiCronNavRoute
   '/api/cron/tick': typeof ApiCronTickRoute
   '/api/cron/v2': typeof ApiCronV2Route
@@ -338,6 +355,7 @@ export interface FileRoutesById {
   '/api/pool_/partials': typeof ApiPoolPartialsRoute
   '/api/pool_/relay': typeof ApiPoolRelayRoute
   '/api/v2/association': typeof ApiV2AssociationRoute
+  '/api/v2/hevm-logs': typeof ApiV2HevmLogsRoute
   '/api/v2/logs': typeof ApiV2LogsRoute
   '/api/v2/pqkey': typeof ApiV2PqkeyRoute
   '/api/v2/relay': typeof ApiV2RelayRoute
@@ -369,6 +387,7 @@ export interface FileRouteTypes {
     | '/legal/terms'
     | '/v2/perps'
     | '/api/cron/calendar'
+    | '/api/cron/hevm-index'
     | '/api/cron/nav'
     | '/api/cron/tick'
     | '/api/cron/v2'
@@ -378,6 +397,7 @@ export interface FileRouteTypes {
     | '/api/pool/partials'
     | '/api/pool/relay'
     | '/api/v2/association'
+    | '/api/v2/hevm-logs'
     | '/api/v2/logs'
     | '/api/v2/pqkey'
     | '/api/v2/relay'
@@ -407,6 +427,7 @@ export interface FileRouteTypes {
     | '/legal/terms'
     | '/v2/perps'
     | '/api/cron/calendar'
+    | '/api/cron/hevm-index'
     | '/api/cron/nav'
     | '/api/cron/tick'
     | '/api/cron/v2'
@@ -416,6 +437,7 @@ export interface FileRouteTypes {
     | '/api/pool/partials'
     | '/api/pool/relay'
     | '/api/v2/association'
+    | '/api/v2/hevm-logs'
     | '/api/v2/logs'
     | '/api/v2/pqkey'
     | '/api/v2/relay'
@@ -445,6 +467,7 @@ export interface FileRouteTypes {
     | '/legal/terms'
     | '/v2_/perps'
     | '/api/cron/calendar'
+    | '/api/cron/hevm-index'
     | '/api/cron/nav'
     | '/api/cron/tick'
     | '/api/cron/v2'
@@ -454,6 +477,7 @@ export interface FileRouteTypes {
     | '/api/pool_/partials'
     | '/api/pool_/relay'
     | '/api/v2/association'
+    | '/api/v2/hevm-logs'
     | '/api/v2/logs'
     | '/api/v2/pqkey'
     | '/api/v2/relay'
@@ -484,6 +508,7 @@ export interface RootRouteChildren {
   LegalTermsRoute: typeof LegalTermsRoute
   V2PerpsRoute: typeof V2PerpsRoute
   ApiCronCalendarRoute: typeof ApiCronCalendarRoute
+  ApiCronHevmIndexRoute: typeof ApiCronHevmIndexRoute
   ApiCronNavRoute: typeof ApiCronNavRoute
   ApiCronTickRoute: typeof ApiCronTickRoute
   ApiCronV2Route: typeof ApiCronV2Route
@@ -493,6 +518,7 @@ export interface RootRouteChildren {
   ApiPoolPartialsRoute: typeof ApiPoolPartialsRoute
   ApiPoolRelayRoute: typeof ApiPoolRelayRoute
   ApiV2AssociationRoute: typeof ApiV2AssociationRoute
+  ApiV2HevmLogsRoute: typeof ApiV2HevmLogsRoute
   ApiV2LogsRoute: typeof ApiV2LogsRoute
   ApiV2PqkeyRoute: typeof ApiV2PqkeyRoute
   ApiV2RelayRoute: typeof ApiV2RelayRoute
@@ -668,6 +694,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronCalendarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/hevm-index': {
+      id: '/api/cron/hevm-index'
+      path: '/api/cron/hevm-index'
+      fullPath: '/api/cron/hevm-index'
+      preLoaderRoute: typeof ApiCronHevmIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/nav': {
       id: '/api/cron/nav'
       path: '/api/cron/nav'
@@ -731,6 +764,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV2AssociationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v2/hevm-logs': {
+      id: '/api/v2/hevm-logs'
+      path: '/api/v2/hevm-logs'
+      fullPath: '/api/v2/hevm-logs'
+      preLoaderRoute: typeof ApiV2HevmLogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v2/logs': {
       id: '/api/v2/logs'
       path: '/api/v2/logs'
@@ -780,6 +820,7 @@ const rootRouteChildren: RootRouteChildren = {
   LegalTermsRoute: LegalTermsRoute,
   V2PerpsRoute: V2PerpsRoute,
   ApiCronCalendarRoute: ApiCronCalendarRoute,
+  ApiCronHevmIndexRoute: ApiCronHevmIndexRoute,
   ApiCronNavRoute: ApiCronNavRoute,
   ApiCronTickRoute: ApiCronTickRoute,
   ApiCronV2Route: ApiCronV2Route,
@@ -789,6 +830,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPoolPartialsRoute: ApiPoolPartialsRoute,
   ApiPoolRelayRoute: ApiPoolRelayRoute,
   ApiV2AssociationRoute: ApiV2AssociationRoute,
+  ApiV2HevmLogsRoute: ApiV2HevmLogsRoute,
   ApiV2LogsRoute: ApiV2LogsRoute,
   ApiV2PqkeyRoute: ApiV2PqkeyRoute,
   ApiV2RelayRoute: ApiV2RelayRoute,

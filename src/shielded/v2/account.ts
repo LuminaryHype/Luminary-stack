@@ -19,7 +19,7 @@ import { laneHash } from "./lane";
 import { closeOrder, commitTicketOrder, ticketNote, type TicketOrder } from "./ticketNotes";
 import { checkPqKey, openAny, parseAnyAddress, pqAddress, pqKeys, resultKey, sealPQ } from "./pq";
 import { V2Account } from "./sdk";
-import { getLogsPaced, logRange, rpcFor } from "./hyperevm";
+import { getLogsPaced, rpcFor } from "./hyperevm";
 
 const ASSET = NOTE_KIND.Asset;
 /** A lane's arrival note: blind(blindKey, LANE_DOMAIN + j) for this account's j-th exit address. */
@@ -224,7 +224,7 @@ export class V2LiveAccount {
     }
     const head = await this.rpc.getBlockNumber();
     const out: Awaited<ReturnType<JsonRpcProvider["getLogs"]>> = [];
-    const chunk = logRange(this.d.rpcUrl, LOG_CHUNK);
+    const chunk = LOG_CHUNK;
     for (let from = this.d.fromBlock ?? 0; from <= head; from += chunk) {
       out.push(...(await getLogsPaced(this.rpc, { address: this.d.pool, topics: [topic, ...topics], fromBlock: from, toBlock: Math.min(head, from + chunk - 1) })));
     }
@@ -511,7 +511,7 @@ export class V2LiveAccount {
   async syncPerps(desk: string, fromBlock = this.d.fromBlock ?? 0) {
     const head = await this.rpc.getBlockNumber();
     const logs: Awaited<ReturnType<JsonRpcProvider["getLogs"]>> = [];
-    const chunk = logRange(this.d.rpcUrl, LOG_CHUNK);
+    const chunk = LOG_CHUNK;
     for (let from = fromBlock; from <= head; from += chunk)
       logs.push(...(await getLogsPaced(this.rpc, { address: desk, fromBlock: from, toBlock: Math.min(head, from + chunk - 1) })));
     const at = new Map(this.queued.map((c, i) => [c, i]));
@@ -701,7 +701,7 @@ export class V2LiveAccount {
     for (const d of desks) {
       const rpc = rpcFor(d.rpcUrl);
       const head = await rpc.getBlockNumber();
-      const chunk = logRange(d.rpcUrl, LOG_CHUNK);
+      const chunk = LOG_CHUNK;
       for (let from = d.fromBlock ?? 0; from <= head; from += chunk) {
         for (const l of await getLogsPaced(rpc, { address: d.desk, topics: [LANE.getEvent("LaneOut")!.topicHash], fromBlock: from, toBlock: Math.min(head, from + chunk - 1) }))
           used.add(getAddress(LANE.parseLog(l)!.args.exit));

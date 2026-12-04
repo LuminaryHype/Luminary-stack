@@ -22,7 +22,11 @@ assert.deepEqual(
   { to, amount: "", memo: "" },
   "the plain address link still works",
 );
-assert.equal(parsePayLink(`#send=${to.slice(0, -1)}x`), null, "a broken address");
+assert.equal(
+  parsePayLink(`#send=${to.slice(0, -1)}${to.endsWith("x") ? "y" : "x"}`),
+  null,
+  "a broken address",
+);
 assert.equal(parsePayLink("#send=0x1234"), null);
 assert.equal(parsePayLink(""), null);
 for (const bad of ["-5", "0", "1e3", "12345678", "1.1234567", "abc", "1,5"])

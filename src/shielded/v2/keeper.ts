@@ -11,7 +11,7 @@ import { type ShieldedKeys, seal } from "../crypto";
 import { openAny, pqKeys, sealSym } from "./pq";
 import { BATCH, blind, hex, rootOf, treeUpdateInputs } from "../protocol";
 import { type CallV2, type OrderV2, commitOrder, shardCall } from "./clearing";
-import { getLogsPaced, logRange, rpcFor } from "./hyperevm";
+import { getLogsPaced, rpcFor } from "./hyperevm";
 
 const POOL = new Interface([
   "event Committed(uint256 indexed index, bytes32 commitment)",
@@ -74,7 +74,7 @@ export async function logsOf(rpc: JsonRpcProvider, address: string, topics: (str
   seen.set(key, c);
   const head = await rpc.getBlockNumber();
   while (c.next <= head) {
-    let to = Math.min(head, c.next + logRange(rpc._getConnection().url, LOG_CHUNK) - 1);
+    let to = Math.min(head, c.next + LOG_CHUNK - 1);
     let page = await getLogsPaced(rpc, { address, fromBlock: c.next, toBlock: to });
     // a provider may cut a large answer short: a page this full is read again over half the range
     while (page.length >= MAX_PAGE) {

@@ -8,7 +8,7 @@
 // refunded), and only once the lane-out is `confirmations` blocks deep.
 import { Contract, Interface, JsonRpcProvider, Wallet, getAddress } from "ethers";
 import { type Lane, laneHash, signAll } from "./lane";
-import { getLogsPaced, logRange } from "./hyperevm";
+import { getLogsPaced } from "./hyperevm";
 
 const LANE = new Interface([
   "event LaneOut(uint256 indexed id, uint256 destChain, address destDesk, address destAsset, uint8 kind, uint256 amount, address exit, bytes32 lane)",
@@ -38,7 +38,7 @@ export async function lanesOut(
   pairs?: Pairs,
 ): Promise<Lane[]> {
   const out: Lane[] = [];
-  const chunk = logRange(src.rpc._getConnection().url, CHUNK);
+  const chunk = CHUNK;
   for (let a = from; a <= to; a += chunk) {
     const logs = await getLogsPaced(src.rpc, {
       address: src.desk,

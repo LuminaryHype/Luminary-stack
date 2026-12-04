@@ -32,7 +32,7 @@ import { proveIn } from "@/components/v2-app";
 import { KEY_MESSAGE, keysFromSignature } from "@/shielded/crypto";
 import { ready } from "@/shielded/protocol";
 import { type Position, V2LiveAccount } from "@/shielded/v2/account";
-import { HYPEREVM, getLogsPaced, logRange } from "@/shielded/v2/hyperevm";
+import { HYPEREVM, getLogsPaced, rpcFor } from "@/shielded/v2/hyperevm";
 import { NOTE_KIND } from "@/shielded/v2/notes";
 import { liqLevel } from "@/shielded/v2/tickets";
 
@@ -126,7 +126,7 @@ const info = async (body: object) =>
   ).json();
 
 async function loadMarkets(): Promise<Market[]> {
-  const rpc = new JsonRpcProvider(NET.rpc, undefined, { staticNetwork: true });
+  const rpc = rpcFor(NET.rpc);
   const reg = new Contract(NET.registry, REGISTRY, rpc);
   const desk = new Contract(NET.desk, DESK, rpc);
   const book = new Contract(NET.book, BOOK, rpc);
@@ -134,19 +134,14 @@ async function loadMarkets(): Promise<Market[]> {
     ? [null, null]
     : await Promise.all([info({ type: "meta" }), info({ type: "allMids" })]);
   const now = Math.floor(Date.now() / 1000);
-  // calls scheduled in the last 50,000 blocks (HyperEVM: the last 5,000, about 80 minutes, in its 1,000-block queries)
+  // calls scheduled in the last 50,000 blocks (on HyperEVM, from our server's log index)
   const head = await rpc.getBlockNumber();
-  const chunk = logRange(NET.rpc, 50_000);
-  const scheduled: Awaited<ReturnType<typeof rpc.getLogs>> = [];
-  for (let from = Math.max(NET.fromBlock, head - Math.min(50_000, chunk * 5) + 1); from <= head; from += chunk)
-    scheduled.push(
-      ...(await getLogsPaced(rpc, {
-        address: NET.desk,
-        topics: [DESK.getEvent("CallScheduled")!.topicHash],
-        fromBlock: from,
-        toBlock: Math.min(head, from + chunk - 1),
-      })),
-    );
+  const scheduled = await getLogsPaced(rpc, {
+    address: NET.desk,
+    topics: [DESK.getEvent("CallScheduled")!.topicHash],
+    fromBlock: Math.max(NET.fromBlock, head - 50_000 + 1),
+    toBlock: head,
+  });
   const out: Market[] = [];
   for (const id of (await reg.getFunction("marketIds")()) as bigint[]) {
     const m = await reg.getFunction("market")(id);
