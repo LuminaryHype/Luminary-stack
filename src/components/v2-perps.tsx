@@ -9,6 +9,7 @@ import {
   Activity,
   ArrowDownToLine,
   ArrowUpFromLine,
+  History,
   Loader2,
   LockKeyhole,
   TrendingDown,
@@ -34,6 +35,7 @@ import { ready } from "@/shielded/protocol";
 import { type Position, V2LiveAccount } from "@/shielded/v2/account";
 import { HYPEREVM, getLogsPaced, rpcFor } from "@/shielded/v2/hyperevm";
 import { NOTE_KIND } from "@/shielded/v2/notes";
+import { CALL_TOPICS, type PastCall, pastCalls } from "@/shielded/v2/perpsCalls";
 import { liqLevel } from "@/shielded/v2/tickets";
 
 const LIVE = import.meta.env.VITE_PERPS_LIVE?.trim() === "true";
@@ -125,7 +127,7 @@ const info = async (body: object) =>
     })
   ).json();
 
-async function loadMarkets(): Promise<Market[]> {
+async function loadMarkets(): Promise<{ markets: Market[]; calls: PastCall[] }> {
   const rpc = rpcFor(NET.rpc);
   const reg = new Contract(NET.registry, REGISTRY, rpc);
   const desk = new Contract(NET.desk, DESK, rpc);
@@ -134,14 +136,17 @@ async function loadMarkets(): Promise<Market[]> {
     ? [null, null]
     : await Promise.all([info({ type: "meta" }), info({ type: "allMids" })]);
   const now = Math.floor(Date.now() / 1000);
-  // calls scheduled in the last 50,000 blocks (on HyperEVM, from our server's log index)
+  // the calls of the last 50,000 blocks, about 14 hours (on HyperEVM, from our server's log index): their events give the
+  // call history; the scheduled ones, the next call of each market
   const head = await rpc.getBlockNumber();
-  const scheduled = await getLogsPaced(rpc, {
+  const callLogs = await getLogsPaced(rpc, {
     address: NET.desk,
-    topics: [DESK.getEvent("CallScheduled")!.topicHash],
+    topics: [CALL_TOPICS],
     fromBlock: Math.max(NET.fromBlock, head - 50_000 + 1),
     toBlock: head,
   });
+  const scheduledTopic = DESK.getEvent("CallScheduled")!.topicHash;
+  const scheduled = callLogs.filter((l) => l.topics[0] === scheduledTopic);
   const out: Market[] = [];
   for (const id of (await reg.getFunction("marketIds")()) as bigint[]) {
     const m = await reg.getFunction("market")(id);
@@ -165,7 +170,9 @@ async function loadMarkets(): Promise<Market[]> {
       next,
     });
   }
-  return out;
+  // listed markets only, as above
+  const calls = pastCalls(callLogs, now, 200).filter((c) => out.some((m) => m.id === c.market));
+  return { markets: out, calls: calls.slice(0, 20) };
 }
 
 export default function V2Perps() {
@@ -199,6 +206,7 @@ export default function V2Perps() {
 
 function PerpsApp() {
   const [markets, setMarkets] = useState<Market[] | null>(null);
+  const [calls, setCalls] = useState<PastCall[] | null>(null);
   const [H, setH] = useState<V2LiveAccount | null>(null);
   const [E, setE] = useState<V2LiveAccount | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -211,9 +219,10 @@ function PerpsApp() {
     const t = () =>
       void loadMarkets()
         .then(
-          (m) =>
+          ({ markets: m, calls: past }) =>
             live &&
             (setMarkets(m),
+            setCalls(past),
             setForm((f) =>
               f.market
                 ? f
@@ -222,7 +231,7 @@ function PerpsApp() {
         )
         .catch((e) => {
           console.error("perps markets", e);
-          if (live) setMarkets([]);
+          if (live) (setMarkets([]), setCalls([]));
         });
     t();
     const i = setInterval(t, 30_000);
@@ -445,6 +454,69 @@ function PerpsApp() {
                   <TableCell>{x.next ? x.next.live : "—"}</TableCell>
                 </TableRow>
               ))}
+            </TableBody>
+          </Table>
+        )}
+      </section>
+
+      <section className="panel v2-board">
+        <div className="panel-title">
+          <div>
+            <History size={17} />
+            <h2>Recent calls</h2>
+          </div>
+          <span className="tiny-label">PUBLIC</span>
+        </div>
+        <p className="ticket-note" style={{ padding: "0 22px 12px" }}>
+          Every order in a call fills at the same price. A call needs at least two orders; with fewer it rolls over and
+          its orders wait for the next one. Only each call&apos;s net (buys minus sells) is public, hedged on HyperCore: no
+          order&apos;s size or side is shown, here or on chain.
+        </p>
+        {!calls ? (
+          <p className="ticket-note" style={{ padding: "0 22px 18px" }}>
+            Reading the calls…
+          </p>
+        ) : calls.length === 0 ? (
+          <p className="ticket-note" style={{ padding: "0 22px 18px" }}>
+            No call has come due in the last 14 hours.
+          </p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Call</TableHead>
+                <TableHead>Market</TableHead>
+                <TableHead>Result</TableHead>
+                <TableHead>Orders</TableHead>
+                <TableHead>Net</TableHead>
+                <TableHead>Hedge on HyperCore</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {calls.map((c) => {
+                const coin = markets?.find((x) => x.id === c.market)?.coin ?? `#${c.market}`;
+                const size = (v: number) => `${Math.abs(v).toLocaleString("en", { maximumFractionDigits: 6 })} ${coin}`;
+                return (
+                  <TableRow key={c.id}>
+                    <TableCell>
+                      #{c.id} · {new Date(c.callTime * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC
+                    </TableCell>
+                    <TableCell>
+                      <strong>{coin}-PERP</strong>
+                    </TableCell>
+                    <TableCell>
+                      {c.status === "settled" ? `Filled at ${usd(c.refPx!)}` : c.status === "rolled" ? "Rolled over" : "Clearing"}
+                    </TableCell>
+                    <TableCell>{c.orders ?? "—"}</TableCell>
+                    <TableCell>
+                      {c.status !== "settled" ? "—" : !c.net ? "Even" : `${c.net > 0 ? "Buy" : "Sell"} ${size(c.net)}`}
+                    </TableCell>
+                    <TableCell>
+                      {c.status !== "settled" ? "—" : c.hedged ? `${size(c.hedged)} at ${usd(c.hedgePx!)}` : "None"}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         )}
