@@ -363,6 +363,10 @@ the pool.
   independently of the card key, so recovering the card key does not give it). The server checks both and pins each
   account's ML-DSA key the first time it sees it, so forging a card action would need breaking both schemes (or the
   wallet that derives the account); a request signed classically only is refused.
+- **Named cards.** A card can carry a private name ("Netflix", "Amazon") so its owner sees which shop has which card and
+  can freeze just that one if it leaks. The name is sealed in the browser (AES-256-GCM, padded so its length does not
+  show) under a key from the account's spending secret; the server keeps only the sealed bytes and cannot read it.
+  Gifting a card clears its name.
 - **Burner cards.** Any card can be put in burner mode: it freezes itself after its next purchase (the payments already
   on it are recorded when the mode is turned on; only a new, non-zero, successful or authorised payment counts, never a
   $0 card check). A background job checks every minute; what is left on the card can still be cashed out.

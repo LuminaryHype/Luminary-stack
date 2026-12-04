@@ -352,6 +352,10 @@ function Docs() {
               breaking that key with a future quantum computer is not enough to forge your card actions.
             </li>
             <li>
+              <strong>Named cards.</strong> Give each card a private name, like Netflix or Amazon, to see which shop has which card and freeze
+              only that one if it leaks. The name is encrypted in your browser before it is saved: Luminary stores it but cannot read it.
+            </li>
+            <li>
               <strong>Burner cards.</strong> Turn on burner mode for a card and it freezes itself after its next purchase, within about a
               minute: good for a one-off shop or a free trial that would renew. A $0 card check does not count. Whatever is left on the
               card stays yours and can be cashed out.
