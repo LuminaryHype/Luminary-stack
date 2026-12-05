@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { CHAIN_ID, CONFIG, DEPLOYMENT, LUMI, QUOTE, addressUrl } from "@/lib/luminary-config";
 import V2 from "../../contracts/deployments/99901-v2.json";
+import { HYPEREVM } from "@/shielded/v2/hyperevm";
 
 // User documentation. Every statement here must hold for the live deployments (contracts/deployments/99901.json, tag
 // elysium-v1, and V2 spot: contracts/deployments/99901-v2.json) and match SECURITY.md; anything not live is labelled as such. Public material only: the public repository
@@ -18,6 +19,7 @@ const SECTIONS = [
   ["rfq", "RFQ blocks"],
   ["v2", "V2: private spot (live)"],
   ["cards", "V2 cards (live)"],
+  ["perps", "V2 private perps (live)"],
   ["funds", "Your funds"],
   ["privacy", "What is private, what is public"],
   ["proofs", "Zero-knowledge proofs"],
@@ -264,8 +266,9 @@ function Docs() {
             button for it yet.
           </p>
           <p>
-            <strong>Not live in V2 yet:</strong> leveraged products and Hyperliquid-hedged perps, Square notes, outcome markets and the lane
-            between pools. They are built and tested but stay off until their own mainnet checks pass. V2 is new: start small.
+            <strong>Also live in V2:</strong> private perps on HyperEVM, hedged on HyperCore, and the lane that moves margin there (see{" "}
+            <a href="#perps">V2 private perps</a>). <strong>Not live yet:</strong> other leveraged products, Square notes and outcome markets.
+            They are built and tested but stay off until their own mainnet checks pass. V2 is new: start small.
           </p>
           <table className="stats-table">
             <thead>
@@ -393,6 +396,110 @@ function Docs() {
             account, can see which deposit it came from, as with any V2 note it receives. Cards are prepaid and held by the issuer: keep on them
             only what you plan to spend.
           </p>
+        </Section>
+
+        <Section id="perps" title="V2 private perps (live)">
+          <p>
+            BTC and ETH perpetuals on HyperEVM, open since 4 December 2026 at <A href="/v2/perps">useluminaries.com/v2/perps</A>. Orders are
+            sealed and proven on your device and trade in a call every 15 minutes; Luminary hedges each call&apos;s net on HyperCore. The launch
+            caps are deliberately small.
+          </p>
+          <ul>
+            <li>
+              <strong>Margin.</strong> Perps use USDC margin notes in the HyperEVM pool. Move margin from your Elysium V2 balance over the lane
+              (Move to perps) and back (Move back). The lane is vouched for by one team key, so what arrives on HyperEVM over it is capped at $10 a
+              day across all users.
+            </li>
+            <li>
+              <strong>Markets.</strong> BTC-PERP and ETH-PERP, up to 2x leverage, 1% maintenance margin. An order is at most 0.00041 BTC or
+              0.012942 ETH (about $20) with at least $5 of margin, and a call takes at most three times that per market.
+            </li>
+            <li>
+              <strong>Placing an order.</strong> Choose long or short, a size in USD and the leverage. The page proves the order on your device
+              (<code>ticket_order</code>), seals it to the keeper&apos;s operator key and to you, and Luminary&apos;s relayer sends it, so your
+              wallet does not appear. Its limit sits 0.5% through the mark.
+            </li>
+            <li>
+              <strong>The call.</strong> At the call time the call is pinned at HyperCore&apos;s oracle price, or voided if the mark disagrees
+              with it by more than 1%. A call needs at least two orders, or it is voided. An order takes part if the reference meets its limit and
+              its leverage and liquidation distance check out. Buys and sells cross inside the pool at the reference; the net goes to HyperCore as
+              one immediate-or-cancel order within 0.3% of the oracle. Everyone in the call fills at one blended price: the reference for the
+              crossed part, HyperCore&apos;s fill for the hedged part. The lighter side fills in full, the heavier side pro rata to what crossed
+              plus what HyperCore filled, and unfilled margin comes back. The settlement is proven (<code>ticket_clear_v2</code>) before
+              anything applies.
+            </li>
+            <li>
+              <strong>Your positions.</strong> A fill becomes a private position note. The page shows each at HyperCore&apos;s mark with its
+              profit or loss (funding counted, a loss never beyond the margin) and how far the mark is from liquidation, computed in your browser.
+              Close joins the next call as a close order; the payout comes back as margin at that call&apos;s price.
+            </li>
+            <li>
+              <strong>Funding.</strong> HyperCore&apos;s hourly rate, accrued at most once an hour and capped at 4%, priced at the reference.
+              What longs and shorts have paid is tracked per market and counted in a position&apos;s value when it closes.
+            </li>
+            <li>
+              <strong>Liquidation.</strong> Each position sits in a bucket on a fixed price grid ($244 for BTC, $8 for ETH) at its 1%
+              maintenance level, at most one step early. Anyone can liquidate a bucket once the reference reaches its edge (with the mark
+              agreeing). What is left of a liquidated position can be claimed at the price and funding recorded then. The page does not yet mark
+              a liquidated position or offer that claim: such a position still shows as open there, and closing it is refused on chain.
+            </li>
+            <li>
+              <strong>Taking an order back.</strong> Cancel it until two minutes before its call, or take it back once the call is voided; a call
+              pinned but not settled within two hours can be abandoned by anyone, and its orders taken back. An open order&apos;s margin comes back
+              as a margin note, a close order&apos;s position unchanged.
+            </li>
+          </ul>
+          <p>
+            <strong>What is public.</strong> Each call&apos;s number of orders, its net (buys minus sells), the hedge on HyperCore and the
+            price everyone filled at. At settlement, each new position&apos;s side and liquidation bucket, so liquidations can be enforced; a
+            close order shows its position&apos;s side and bucket when placed. Never an order&apos;s or a position&apos;s size, margin, entry or
+            owner. With few orders in a call, the net and the sides narrow down what each order was: the more orders, the less they say.
+          </p>
+          <p>
+            <strong>Who sees more.</strong> The perps keeper, run by the team, opens every sealed order with the operator key to clear the call,
+            so it sees each order&apos;s size, side, limit and margin and the position it becomes. Anyone holding that key could read orders
+            waiting in a call. The keeper also schedules calls, hedges, settles, accrues funding and liquidates; if it stops, calls are not
+            settled, and their orders can be taken back after the two-hour deadline.
+          </p>
+          <p>
+            <strong>Who controls it.</strong> As with V2 spot, the HyperEVM pool, the perps contracts, the hedging desk and the lane are owned by
+            a single team key with no delay. Winners are paid from the pool&apos;s settlement buffer, which the hedging desk refills from the
+            hedge&apos;s gains; a settlement waits until the buffer holds what it pays. A net smaller than one HyperCore lot is not hedged and
+            stays with the pool.
+          </p>
+          <table className="stats-table">
+            <thead>
+              <tr>
+                <th>Perps contract (HyperEVM)</th>
+                <th>Address</th>
+                <th>Role</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                [
+                  ["PoolV2 (HyperEVM)", HYPEREVM.PoolV2H, "custody of margin and position notes"],
+                  ["TicketDesk", HYPEREVM.TicketDesk, "calls: sealed orders, pinning, hedging, proven settlement, take-back"],
+                  ["TicketBook", HYPEREVM.TicketBook, "liquidation buckets and their price grid"],
+                  ["PositionDesk", HYPEREVM.PositionDesk, "claims of liquidated positions, margin changes"],
+                  ["CoreDesk", HYPEREVM.CoreDesk, "the HyperCore account that hedges each call's net"],
+                  ["RefReader", HYPEREVM.RefReader, "HyperCore's oracle price, checked against the mark"],
+                  ["MarketRegistry (HyperEVM)", HYPEREVM.MarketRegistry, "the perps markets and their caps"],
+                  ["LaneDesk (HyperEVM)", HYPEREVM.LaneDeskH, "margin to and from Elysium"],
+                ] as const
+              ).map(([name, address, role]) => (
+                <tr key={name}>
+                  <td>{name}</td>
+                  <td>
+                    <A href={`https://hyperevmscan.io/address/${address}`}>
+                      <code>{address}</code>
+                    </A>
+                  </td>
+                  <td>{role}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </Section>
 
         <Section id="funds" title="Your funds">
