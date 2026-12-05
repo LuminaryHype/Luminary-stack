@@ -430,7 +430,8 @@ function Docs() {
             </li>
             <li>
               <strong>Your positions.</strong> A fill becomes a private position note. The page shows each at HyperCore&apos;s mark with its
-              profit or loss (funding counted, a loss never beyond the margin) and how far the mark is from liquidation, computed in your browser.
+              profit or loss (funding counted, a loss never beyond the margin) and how far the mark is from liquidation, computed in your browser;
+              a position within 5% of its liquidation level is flagged at the top of your account, with Add margin and Close.
               Close joins the next call as a close order; the payout comes back as margin at that call&apos;s price. Margin adds margin
               to a position from one margin note of the same deposit, moving its liquidation level away, or takes some out as a margin
               note, as long as what stays is within 2x at the reference price and its liquidation level two grid steps from it. Both are

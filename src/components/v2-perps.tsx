@@ -60,6 +60,7 @@ const NET =
         desk: local.TicketDesk!,
         registry: local.MarketRegistry!,
         book: local.TicketBook!,
+        ref: local.RefReader!,
         usdc: local.usdc!,
         laneH: local.LaneDeskH!,
         poolE: local.PoolV2E!,
@@ -80,6 +81,7 @@ const NET =
         desk: HYPEREVM.TicketDesk,
         registry: HYPEREVM.MarketRegistry,
         book: HYPEREVM.TicketBook,
+        ref: HYPEREVM.RefReader,
         usdc: HYPEREVM.usdc,
         laneH: HYPEREVM.LaneDeskH,
         poolE: elysium?.["PoolV2"] ?? "",
@@ -102,6 +104,7 @@ const DESK = new Interface([
   "function calls(uint256) view returns (tuple(uint32 market, uint64 callTime, uint64 pinnedAt, uint64 refPx, uint16 live, bool settled, bool voided, bool hedged, bool netBuy, uint128 netAbs, uint256 intent))",
   "function paid(uint32) view returns (uint128[2])",
 ]);
+const REF = new Interface(["function price(uint32) view returns (uint256 px, bool ok)"]);
 const BOOK = new Interface([
   "function stepOf(uint32) view returns (uint256)",
   "function mmOf(uint32) view returns (uint16)",
@@ -170,7 +173,12 @@ async function loadMarkets(): Promise<{ markets: Market[]; calls: PastCall[] }> 
       maxLevX10: Number(m.maxLeverageX10),
       mmBps: BigInt(await book.getFunction("mmOf")(id)),
       listed: Boolean(m.listed),
-      mark: mids ? Number(mids[coin]) : null,
+      mark: mids
+        ? Number(mids[coin])
+        : await new Contract(NET.ref, REF, rpc)
+            .getFunction("price")(id)
+            .then((r) => (r.ok ? Number(r.px) / 1e6 : null))
+            .catch(() => null), // local chain: the reference price stands in for HyperCore's mark
       paid: ((await desk.getFunction("paid")(id)) as bigint[]).map(BigInt) as [bigint, bigint],
       next,
       interval: Number(m.callInterval),
@@ -471,6 +479,16 @@ function PerpsApp() {
       await refresh();
     });
 
+  // open positions whose mark is within 5% of their liquidation level (or past it): warned about at the top of the account
+  const atRisk = (H?.positions ?? []).flatMap((p) => {
+    const mk = markets?.find((x) => x.id === p.market);
+    const mark = markOf(mk);
+    if (p.liquidated || !mark || !mk) return [];
+    const liq = liqLevel(p.long, p.qty, p.entryPx, p.margin, mk.mmBps);
+    const away = liqDistance(p.long, liq, mark);
+    return away !== null && away < 0.05 ? [{ p, coin: mk.coin, mark, liq, away }] : [];
+  });
+
   return (
     <>
       <section className="panel v2-board">
@@ -542,10 +560,12 @@ function PerpsApp() {
           <span className="tiny-label">PUBLIC</span>
         </div>
         <p className="ticket-note" style={{ padding: "0 22px 12px" }}>
+          <span>
           Every order in a call fills at the same price. A call needs at least two orders; with fewer it is voided,
           nothing fills, and you take your order back under Your order. Until two minutes before its call, an order can be
           cancelled. Each call&apos;s net (buys minus sells) is public, hedged on HyperCore; no order&apos;s size is shown,
           here or on chain. <a href="/docs#perps">What is public</a>.
+          </span>
         </p>
         {!calls ? (
           <p className="ticket-note" style={{ padding: "0 22px 18px" }}>
@@ -612,6 +632,36 @@ function PerpsApp() {
             </Button>
           ) : (
             <>
+              {atRisk.map(({ p, coin, mark, liq, away }) => (
+                <div
+                  key={String(p.commitment)}
+                  role="alert"
+                  className="verify-bad"
+                  style={{ border: "1px solid #ff6b5766", background: "#ff6b5712", borderRadius: 8, padding: "10px 14px", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}
+                >
+                  <span style={{ flex: 1, minWidth: 240 }}>
+                    <strong>
+                      {coin}-PERP {p.long ? "long" : "short"} is{" "}
+                      {away <= 0 ? "at its liquidation level" : `${(away * 100).toFixed(1)}% from liquidation`}.
+                    </strong>{" "}
+                    Mark {usd(mark)}, liquidation {usd(Number(liq) / 1e6)}; anyone can liquidate it up to one grid step before
+                    that level. Add margin to move it away, or close it.
+                  </span>
+                  <Button
+                    variant="outline"
+                    disabled={!!busy || !p.inTree}
+                    onClick={() => {
+                      setAdj({ key: String(p.commitment), usd: "" });
+                      document.getElementById(`pos-${p.commitment}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }}
+                  >
+                    Add margin
+                  </Button>
+                  <Button variant="outline" disabled={!!busy || !p.inTree} onClick={() => void close(p)}>
+                    Close
+                  </Button>
+                </div>
+              ))}
               <p className="ticket-note">
                 Perps margin <strong>{fmt(marginH?.spendable)}</strong>
                 {marginH?.waiting ? ` (+${fmt(marginH.waiting)} arriving)` : ""} · Elysium margin{" "}
@@ -734,7 +784,7 @@ function PerpsApp() {
                     usd(Number(liqLevel(p.long, p.qty, p.entryPx, add ? p.margin + delta : p.margin - delta, mk?.mmBps ?? 100n)) / 1e6);
                   return (
                     <Fragment key={String(p.commitment)}>
-                    <TableRow>
+                    <TableRow id={`pos-${p.commitment}`}>
                       <TableCell>
                         <strong>
                           {mk?.coin ?? p.market}-PERP {p.long ? "long" : "short"}
