@@ -35,4 +35,14 @@ export function ticketValue(long: boolean, qty: bigint, entryPx: bigint, margin:
   return gains > losses ? gains - losses : 0n;
 }
 
+/** A position's profit or loss if it closed at `px` with funding at `paid` (TicketDesk.paid): its value minus its margin,
+ *  so funding paid and received counts, and a loss never exceeds the margin. */
+export const pnlAt = (p: { long: boolean; qty: bigint; entryPx: bigint; margin: bigint; paid0: [bigint, bigint] }, px: bigint, paid: [bigint, bigint]) =>
+  ticketValue(p.long, p.qty, p.entryPx, p.margin, p.paid0, px, paid) - p.margin;
+
+/** How far `px` may move against a position before its liquidation level `liq`, as a fraction of `px` (below 0: past
+ *  it); null for a fully covered long (level 0), which is never liquidated. */
+export const liqDistance = (long: boolean, liq: bigint, px: number) =>
+  long && liq === 0n ? null : (long ? px - Number(liq) / 1e6 : Number(liq) / 1e6 - px) / px;
+
 export const withinLeverage = (qty: bigint, entryPx: bigint, margin: bigint, maxLevX10: bigint) => ((qty * entryPx) / MICRO) * 10n <= margin * maxLevX10;

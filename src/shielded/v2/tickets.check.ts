@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { hex, ready } from "../protocol";
-import { liqBucket, liqLevel, ticketAux, ticketValue, withinLeverage } from "./tickets";
+import { liqBucket, liqDistance, liqLevel, pnlAt, ticketAux, ticketValue, withinLeverage } from "./tickets";
 
 await ready();
 const E = 60_000_000_000n;
@@ -40,4 +40,14 @@ for (const [long, margin] of [[true, M], [false, M], [true, 2_222_222_222n], [fa
   assert.ok(ticketValue(long, Q, E, margin, [0n, 0n], edge, [0n, 0n]) <= Q * STEP / 1_000_000n, "at most one step of value left at the edge");
   assert.ok(ticketValue(long, Q, E, margin, [0n, 0n], inside, [0n, 0n]) > 0n, "alive one step inside");
 }
+// live P&L at the mark: gains and losses, funding counted, a loss capped at the margin
+const pos = (long: boolean) => ({ long, qty: Q, entryPx: E, margin: M, paid0: [100n, 200n] as [bigint, bigint] });
+assert.equal(pnlAt(pos(true), 62_000_000_000n, [100n, 200n]), 1_000_000_000n, "long, up $2,000 on 0.5: +$1,000");
+assert.equal(pnlAt(pos(false), 62_000_000_000n, [100n, 200n]), -1_000_000_000n, "short, same move: -$1,000");
+assert.equal(pnlAt(pos(true), E, [10_000_100n, 4_000_200n]), -3_000_000n, "flat price: funding paid $5, received $2");
+assert.equal(pnlAt(pos(true), 1_000_000n, [100n, 200n]), -M, "a loss never exceeds the margin");
+assert.equal(liqDistance(true, 54_000_000_000n, 60_000), 0.1, "long: 10% above its level");
+assert.equal(liqDistance(false, 66_000_000_000n, 60_000), 0.1, "short: 10% below its level");
+assert.ok(liqDistance(true, 61_000_000_000n, 60_000)! < 0, "past the level");
+assert.equal(liqDistance(true, 0n, 60_000), null, "a fully covered long: never");
 console.log("tickets.check (v2): ok");

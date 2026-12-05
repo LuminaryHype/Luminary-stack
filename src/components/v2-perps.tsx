@@ -36,7 +36,7 @@ import { type PerpOrder, type Position, V2LiveAccount } from "@/shielded/v2/acco
 import { HYPEREVM, getLogsPaced, rpcFor } from "@/shielded/v2/hyperevm";
 import { NOTE_KIND } from "@/shielded/v2/notes";
 import { CALL_TOPICS, type PastCall, clock, nextCallAt, pastCalls, takeBack } from "@/shielded/v2/perpsCalls";
-import { liqLevel } from "@/shielded/v2/tickets";
+import { liqDistance, liqLevel, pnlAt } from "@/shielded/v2/tickets";
 
 const LIVE = import.meta.env.VITE_PERPS_LIVE?.trim() === "true";
 const MARGIN = NOTE_KIND.Margin;
@@ -100,6 +100,7 @@ const REGISTRY = new Interface([
 const DESK = new Interface([
   "event CallScheduled(uint256 indexed id, uint32 indexed market, uint256 callTime)",
   "function calls(uint256) view returns (tuple(uint32 market, uint64 callTime, uint64 pinnedAt, uint64 refPx, uint16 live, bool settled, bool voided, bool hedged, bool netBuy, uint128 netAbs, uint256 intent))",
+  "function paid(uint32) view returns (uint128[2])",
 ]);
 const BOOK = new Interface([
   "function stepOf(uint32) view returns (uint256)",
@@ -113,6 +114,7 @@ interface Market {
   mmBps: bigint;
   listed: boolean;
   mark: number | null;
+  paid: [bigint, bigint]; // funding paid per unit so far, longs and shorts (TicketDesk.paid)
   next: { id: number; callTime: number; live: number } | null;
   interval: number; // seconds between calls
   minOrders: number; // orders a call needs to fill
@@ -169,6 +171,7 @@ async function loadMarkets(): Promise<{ markets: Market[]; calls: PastCall[] }> 
       mmBps: BigInt(await book.getFunction("mmOf")(id)),
       listed: Boolean(m.listed),
       mark: mids ? Number(mids[coin]) : null,
+      paid: ((await desk.getFunction("paid")(id)) as bigint[]).map(BigInt) as [bigint, bigint],
       next,
       interval: Number(m.callInterval),
       minOrders: Math.max(1, Number(m.minParticipants)),
@@ -217,6 +220,25 @@ function PerpsApp() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ market: "", long: true, sizeUsd: "20", lev: "2", move: "10" });
   const [, setTick] = useState(0);
+  // HyperCore's mids every 5 s: the marks the Markets table and each position's P&L are read at (none on the local chain)
+  const [mids, setMids] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (NET.local) return;
+    let live = true;
+    const t = () =>
+      info({ type: "allMids" })
+        .then((m: Record<string, string>) => {
+          if (live) setMids(Object.fromEntries(Object.entries(m).map(([k, v]) => [k, Number(v)])));
+        })
+        .catch(() => {});
+    t();
+    const i = setInterval(t, 5_000);
+    return () => {
+      live = false;
+      clearInterval(i);
+    };
+  }, []);
+  const markOf = (x?: Market) => (x ? (mids[x.coin] ?? x.mark) : null);
   // the countdown's clock, a second at a time
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
   useEffect(() => {
@@ -465,7 +487,7 @@ function PerpsApp() {
                   <TableCell>
                     <strong>{x.coin}-PERP</strong>
                   </TableCell>
-                  <TableCell>{x.mark ? usd(x.mark) : "—"}</TableCell>
+                  <TableCell>{markOf(x) ? usd(markOf(x)!) : "—"}</TableCell>
                   <TableCell>up to {(x.maxLevX10 / 10).toFixed(0)}x</TableCell>
                   <TableCell>
                     {(() => {
@@ -662,6 +684,8 @@ function PerpsApp() {
                 <TableHead>Size</TableHead>
                 <TableHead>Entry</TableHead>
                 <TableHead>Margin</TableHead>
+                <TableHead>Mark</TableHead>
+                <TableHead>P&amp;L at the mark</TableHead>
                 <TableHead>Liquidation</TableHead>
                 <TableHead />
               </TableRow>
@@ -669,7 +693,7 @@ function PerpsApp() {
             <TableBody>
               {H.positions.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="muted">
+                  <TableCell colSpan={8} className="muted">
                     No open positions
                     {H.perpOrders.some((o) => o.status === "resting")
                       ? ": an order is waiting for its call"
@@ -680,6 +704,10 @@ function PerpsApp() {
               ) : (
                 H.positions.map((p) => {
                   const mk = markets?.find((x) => x.id === p.market);
+                  const mark = markOf(mk);
+                  const liq = liqLevel(p.long, p.qty, p.entryPx, p.margin, mk?.mmBps ?? 100n);
+                  const pnl = mark && mk ? Number(pnlAt(p, BigInt(Math.round(mark * 1e6)), mk.paid)) / 1e6 : null;
+                  const away = mark ? liqDistance(p.long, liq, mark) : null;
                   return (
                     <TableRow key={String(p.commitment)}>
                       <TableCell>
@@ -690,10 +718,25 @@ function PerpsApp() {
                       <TableCell>{(Number(p.qty) / 1e6).toString()}</TableCell>
                       <TableCell>{usd(Number(p.entryPx) / 1e6)}</TableCell>
                       <TableCell>{usd(Number(p.margin) / 1e6)}</TableCell>
+                      <TableCell>{mark ? usd(mark) : "—"}</TableCell>
                       <TableCell>
-                        {usd(
-                          Number(liqLevel(p.long, p.qty, p.entryPx, p.margin, mk?.mmBps ?? 100n)) /
-                            1e6,
+                        {pnl === null ? (
+                          "—"
+                        ) : (
+                          <span className={pnl > 0 ? "v2-up" : pnl < 0 ? "verify-bad" : undefined} style={{ fontWeight: 600 }}>
+                            {pnl > 0 ? "+" : pnl < 0 ? "−" : ""}
+                            {usd(Math.abs(pnl))} ({pnl > 0 ? "+" : pnl < 0 ? "−" : ""}
+                            {Math.abs((pnl / (Number(p.margin) / 1e6)) * 100).toFixed(1)}%)
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {liq === 0n && p.long ? "never (fully covered)" : usd(Number(liq) / 1e6)}
+                        {away !== null && (
+                          <span className={away < 0.05 ? "verify-bad" : "muted"}>
+                            {" "}
+                            · {away <= 0 ? "at it now" : `${(away * 100).toFixed(1)}% away`}
+                          </span>
                         )}
                       </TableCell>
                       <TableCell>
