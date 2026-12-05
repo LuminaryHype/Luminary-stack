@@ -945,6 +945,53 @@ function PerpsApp() {
             </TableBody>
           </Table>
         )}
+        {H && H.perpHistory.length > 0 && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>History</TableHead>
+                <TableHead>Size</TableHead>
+                <TableHead>Entry</TableHead>
+                <TableHead>Exit</TableHead>
+                <TableHead>Margin</TableHead>
+                <TableHead>Result</TableHead>
+                <TableHead>How</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {H.perpHistory.map((h, i) => {
+                const coin = markets?.find((x) => x.id === h.market)?.coin ?? `#${h.market}`;
+                const pnl = Number(h.payout - h.margin) / 1e6;
+                const sign = pnl > 0 ? "+" : pnl < 0 ? "−" : "";
+                return (
+                  <TableRow key={i}>
+                    <TableCell>
+                      <strong>
+                        {coin}-PERP {h.long ? "long" : "short"}
+                      </strong>
+                    </TableCell>
+                    <TableCell>{(Number(h.qty) / 1e6).toString()}</TableCell>
+                    <TableCell>{usd(Number(h.entryPx) / 1e6)}</TableCell>
+                    <TableCell>{usd(Number(h.exitPx) / 1e6)}</TableCell>
+                    <TableCell>{usd(Number(h.margin) / 1e6)}</TableCell>
+                    <TableCell>
+                      <span className={pnl > 0 ? "v2-up" : pnl < 0 ? "verify-bad" : undefined} style={{ fontWeight: 600 }}>
+                        {sign}
+                        {usd(Math.abs(pnl))}
+                        {h.margin > 0n ? ` (${sign}${Math.abs((pnl / (Number(h.margin) / 1e6)) * 100).toFixed(1)}%)` : ""}
+                      </span>
+                    </TableCell>
+                    <TableCell className="muted">
+                      {h.how === "closed"
+                        ? `Closed in call #${h.call}${h.at ? ` · ${new Date(h.at * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC` : ""}`
+                        : `Liquidated, ${usd(Number(h.payout) / 1e6)} claimed`}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
       </section>
     </>
   );

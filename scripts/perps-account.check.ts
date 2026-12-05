@@ -117,6 +117,11 @@ assert.equal(
 );
 A = await (await openA()).syncPerps(TD);
 assert.equal(A.positions.length, 0, "no position left");
+assert.deepEqual(
+  A.perpHistory.map((h) => [h.how, h.long, h.qty, h.entryPx, h.exitPx, h.margin, h.payout, h.call]),
+  [["closed", true, pos.qty, REF, 61_000_000_000n, pos.margin, payout, r2.id]],
+  "the close is in the history: $480 in, $520 back",
+);
 assert.ok(
   A.notes.some((n) => n.kind === MARGIN && n.amount === payout && n.inTree && !n.spent),
   "the payout is a margin note in the tree",
@@ -224,6 +229,11 @@ await Bx.claimPerp(TD, dead);
 await appendQueued(L.tree);
 Bx = await (await openB()).syncPerps(TD);
 assert.equal(Bx.positions.length, 0, "a claimed position is gone");
+assert.deepEqual(
+  Bx.perpHistory.filter((h) => h.how === "liquidated").map((h) => [h.long, h.qty, h.exitPx, h.margin, h.payout]),
+  [[false, dead.qty, liqPx, dead.margin, dead.liquidated.payout]],
+  "the liquidation is in the history, with what was claimed",
+);
 const unit = BigInt((await new Contract(L.POOL, ["function quotes(address) view returns (address feed, uint88 unit, uint32 maxAge)"], L.provider).getFunction("quotes")(L.USDC)).unit);
 assert.equal(Bx.balance(USDC, MARGIN).spendable, bBefore + dead.liquidated.payout * unit, "the claim came back as margin");
 await assert.rejects(Bx.claimPerp(TD, dead), "a position is claimed once");

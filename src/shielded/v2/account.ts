@@ -225,6 +225,20 @@ export interface LiveOrder {
 }
 
 /** One of this account's perps orders, found from its own sealed copy; `call` is its call's state while unsettled. */
+/** A position (or the part of one) that is over: closed in a call, or liquidated and its remainder claimed. */
+export interface PerpHistory {
+  market: number;
+  long: boolean;
+  qty: bigint; // asset micro-units closed
+  entryPx: bigint;
+  exitPx: bigint; // the call's fill price, or the liquidation's price
+  margin: bigint; // the margin it held (quote micro-units)
+  payout: bigint; // what came back as margin, funding counted
+  how: "closed" | "liquidated";
+  call: number | null; // the call it closed in
+  at: number | null; // that call's time (unix seconds)
+}
+
 export interface PerpOrder {
   id: number;
   slot: number;
@@ -555,6 +569,8 @@ export class V2LiveAccount {
 
   positions: Position[] = [];
   perpOrders: PerpOrder[] = [];
+  /** Closed and liquidated positions, newest first (syncPerps). */
+  perpHistory: PerpHistory[] = [];
 
   /**
    * Reads this account's perps from TicketDesk `desk` (call after sync): its resting orders (from its own sealed copy),
@@ -607,6 +623,7 @@ export class V2LiveAccount {
       if (i !== undefined) extra.push({ ...n, index: i, inTree: i < this.leaves.length });
     };
     this.perpOrders = [];
+    this.perpHistory = [];
     const desk_ = new Contract(desk, TICKETS, this.rpc);
     const callOf = new Map<number, PerpOrder["call"]>();
     for (const m of mine.values()) {
@@ -654,6 +671,11 @@ export class V2LiveAccount {
       const mq = o.qty === 0n ? 0n : (o.margin * q) / o.qty;
       const market = BigInt(m.market);
       if (o.close) {
+        if (q > 0n)
+          this.perpHistory.push({
+            market: m.market, long: o.long, qty: q, entryPx: o.entryPx, exitPx: px, margin: mq, payout, how: "closed", call: m.id,
+            at: Number((await desk_.getFunction("calls")(m.id)).callTime),
+          });
         const fill = noteV2(MARGIN, quote, payout * unit, 0n, o.owner, blind(o.salt, 0n), o.label);
         add(fill, { kind: MARGIN, asset: quote, amount: payout * unit, blinding: blind(o.salt, 0n), label: o.label, commitment: fill });
         const left = q < o.qty ? (q === 0n ? { qty: o.qty, margin: o.margin } : { qty: o.qty - q, margin: o.margin - mq }) : null;
@@ -692,6 +714,9 @@ export class V2LiveAccount {
         const b = blind(t.blinding, CLAIM_BLIND);
         const c = noteV2(MARGIN, BigInt(q.quote), dead.payout * q.unit, 0n, this.keys.owner, b, t.label);
         add(c, { kind: MARGIN, asset: BigInt(q.quote), amount: dead.payout * q.unit, blinding: b, label: t.label, commitment: c });
+        // its payout note in the pool: claimed, so the position is over
+        if (at.has(c))
+          this.perpHistory.push({ market: t.market, long: t.long, qty: t.qty, entryPx: t.entryPx, exitPx: dead.px, margin: t.margin, payout: dead.payout, how: "liquidated", call: null, at: null });
       }
       if (await spent(t.commitment, i)) {
         const next = await this.adjustedFrom(t, adjusted, at, book, BigInt(q.quote), q.unit, [...this.notes, ...extra], add);
@@ -701,6 +726,8 @@ export class V2LiveAccount {
       this.positions.push({ ...t, index: i, inTree: i < this.leaves.length, liquidated: dead });
     }
     for (const n of extra) if (n.amount > 0n && !this.notes.some((x) => x.commitment === n.commitment) && !(await spent(n.commitment, n.index))) this.notes.push({ ...n, spent: false });
+    // newest call first; a liquidation has no call, so it goes first
+    this.perpHistory.sort((a, b) => (b.at ?? Number.MAX_SAFE_INTEGER) - (a.at ?? Number.MAX_SAFE_INTEGER));
     return this;
   }
 
