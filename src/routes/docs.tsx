@@ -406,9 +406,13 @@ function Docs() {
           </p>
           <ul>
             <li>
-              <strong>Margin.</strong> Perps use USDC margin notes in the HyperEVM pool. Move margin from your Elysium V2 balance over the lane
-              (Move to perps) and back (Move back). The lane is vouched for by one team key, so what arrives on HyperEVM over it is capped at $10 a
-              day across all users.
+              <strong>Margin.</strong> Perps use USDC margin notes in the HyperEVM pool. On the perps page, Deposit puts USDC from your wallet into
+              Elysium&apos;s V2 pool as margin (your wallet switches to Elysium), Move to perps sends it over the lane to HyperEVM, Move back
+              returns it, and Withdraw sends Elysium margin to your wallet through the relayer. A move spends one note of exactly the amount (split
+              off first), pays a fresh exit address of yours on the other side and takes about a minute: the lane is vouched for by one team key,
+              which attests it there, and then the page completes it into a margin note. What arrives over the lane is capped at $10 a day on each
+              side across all users; a move that waits (the day&apos;s cap reached, or the page closed) stays listed in that browser with Finish
+              the move.
             </li>
             <li>
               <strong>Markets.</strong> BTC-PERP and ETH-PERP, up to 2x leverage, 1% maintenance margin. An order is at most 0.00041 BTC or

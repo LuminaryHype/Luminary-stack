@@ -1,7 +1,8 @@
 // V2 private perps (stage P6): BTC and ETH margin perps on HyperEVM, hedged on HyperCore. Not live: on the site this page
 // says so unless VITE_PERPS_LIVE is "true"; on the dev server it runs against the local chain (contracts/deployments/
 // 31337-v2.json, anvil's dev wallets). An account unlocks with one signature (V1's), keeps its perps balance as margin
-// notes on the HyperEVM pool, moves margin in and out over the lane (Elysium <-> HyperEVM), opens sealed long or short
+// notes on the HyperEVM pool, deposits and withdraws margin on Elysium and moves it both ways over the lane (Elysium <->
+// HyperEVM; a move still on the lane is kept in this browser to finish later), opens sealed long or short
 // orders into the next call, and sees its positions (each rebuilt from what the keeper sealed back and found in the
 // pool, never trusted). On HyperEVM every transaction after the deposit goes through Luminary's relayer (a V2 proof
 // needs a big block); deposits stay with the wallet, on Elysium.
@@ -15,7 +16,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
-import { Contract, HDNodeWallet, Interface, JsonRpcProvider, Mnemonic, parseUnits } from "ethers";
+import { Contract, HDNodeWallet, Interface, JsonRpcProvider, Mnemonic, getAddress, parseUnits } from "ethers";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,10 +31,12 @@ import {
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { HedgeDesk } from "@/components/v2-hedge";
 import { proveIn } from "@/components/v2-app";
+import { CHAIN_HEX, CONFIG } from "@/lib/luminary-config";
 import { KEY_MESSAGE, keysFromSignature } from "@/shielded/crypto";
 import { ready } from "@/shielded/protocol";
 import { type PerpOrder, type Position, V2LiveAccount } from "@/shielded/v2/account";
 import { HYPEREVM, getLogsPaced, rpcFor } from "@/shielded/v2/hyperevm";
+import { type Lane, laneHash } from "@/shielded/v2/lane";
 import { NOTE_KIND } from "@/shielded/v2/notes";
 import { CALL_TOPICS, type PastCall, clock, nextCallAt, pastCalls, takeBack } from "@/shielded/v2/perpsCalls";
 import { liqDistance, liqLevel, pnlAt } from "@/shielded/v2/tickets";
@@ -62,6 +65,7 @@ const NET =
         book: local.TicketBook!,
         ref: local.RefReader!,
         usdc: local.usdc!,
+        usdcE: local.usdc!,
         laneH: local.LaneDeskH!,
         poolE: local.PoolV2E!,
         laneE: local.LaneDeskE!,
@@ -83,6 +87,7 @@ const NET =
         book: HYPEREVM.TicketBook,
         ref: HYPEREVM.RefReader,
         usdc: HYPEREVM.usdc,
+        usdcE: elysium?.["usdc"] ?? "", // Elysium's USDC: another address than HyperEVM's
         laneH: HYPEREVM.LaneDeskH,
         poolE: elysium?.["PoolV2"] ?? "",
         laneE: elysium?.["LaneDeskE"] ?? "",
@@ -105,6 +110,36 @@ const DESK = new Interface([
   "function paid(uint32) view returns (uint128[2])",
 ]);
 const REF = new Interface(["function price(uint32) view returns (uint256 px, bool ok)"]);
+const LANE = new Interface([
+  "event LaneOut(uint256 indexed id, uint256 destChain, address destDesk, address destAsset, uint8 kind, uint256 amount, address exit, bytes32 lane)",
+  "function status(bytes32) view returns (uint8)",
+]);
+const TRANSACT = new Interface([
+  "function transact(tuple(bytes32 root, bytes32 aspRoot, bytes32[2] nullifiers, bytes32[2] outputs, uint8 kind, address asset, uint256 released, uint256 fee, address to, address relayer),bytes,bytes)",
+]).getFunction("transact")!.selector;
+/** The two ends of the lane: margin moves between Elysium's pool and HyperEVM's (the perps). */
+const SIDE = {
+  E: { name: "Elysium", chainId: NET.chainE, rpc: NET.rpcE, lane: NET.laneE, usdc: NET.usdcE },
+  H: { name: "perps", chainId: NET.chainId, rpc: NET.rpc, lane: NET.laneH, usdc: NET.usdc },
+};
+/** A lane sent but not yet completed (kept in this browser, so a move can be finished later): where to, the exit index. */
+type Pending = { to: "E" | "H"; j: number; lane: Lane };
+const PENDING = "luminary.perps.lane";
+const savePending = (p: Pending | null) =>
+  p
+    ? localStorage.setItem(PENDING, JSON.stringify(p, (_, v) => (typeof v === "bigint" ? v.toString() : v)))
+    : localStorage.removeItem(PENDING);
+const loadPending = (): Pending | null => {
+  try {
+    const p = JSON.parse(localStorage.getItem(PENDING) ?? "null") as Pending | null;
+    if (!p) return null;
+    const l = p.lane;
+    return { ...p, lane: { ...l, srcChain: BigInt(l.srcChain), id: BigInt(l.id), destChain: BigInt(l.destChain), amount: BigInt(l.amount) } };
+  } catch {
+    return null;
+  }
+};
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const BOOK = new Interface([
   "function stepOf(uint32) view returns (uint256)",
   "function mmOf(uint32) view returns (uint16)",
@@ -230,6 +265,8 @@ function PerpsApp() {
   const [, setTick] = useState(0);
   // the position whose margin is being changed (its commitment), and the dollar amount typed
   const [adj, setAdj] = useState<{ key: string; usd: string } | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
+  useEffect(() => setPending(loadPending()), []);
   // HyperCore's mids every 5 s: the marks the Markets table and each position's P&L are read at (none on the local chain)
   const [mids, setMids] = useState<Record<string, number>>({});
   useEffect(() => {
@@ -330,10 +367,24 @@ function PerpsApp() {
         const eth = injectedWallet();
         if (!eth) throw new Error("No wallet found in this browser");
         await eth.request({ method: "eth_requestAccounts" });
+        // the wallet only sends on Elysium (a margin deposit and its approval): everything else goes through the relayer
+        const toElysium = async () => {
+          try {
+            await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_HEX }] });
+          } catch (e) {
+            if ((e as { code?: number }).code !== 4902) throw e;
+            await eth.request({
+              method: "wallet_addEthereumChain",
+              params: [{ chainId: CHAIN_HEX, chainName: CONFIG.chainName, nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 }, rpcUrls: [CONFIG.rpcUrl], blockExplorerUrls: [CONFIG.explorer] }],
+            });
+          }
+        };
+        await toElysium();
         const signer = await new BrowserProvider(eth as never).getSigner();
         wallet = await signer.getAddress();
         sign = (m) => signer.signMessage(m);
         fromWallet = async (to, data, value = 0n) => {
+          await toElysium();
           const r = await (await signer.sendTransaction({ to, data, value })).wait();
           if (r?.status !== 1) throw new Error("The transaction failed on chain.");
           return r.hash;
@@ -371,8 +422,17 @@ function PerpsApp() {
           rpcUrl: NET.rpcE,
           chainId: NET.chainE,
           pool: NET.poolE,
+          // Elysium's pool screens what leaves it: the approved deposits, as V2 spot reads them
+          association: NET.local
+            ? undefined
+            : async () =>
+                ((await (await fetch("/api/v2/association")).json()) as { data: { association: { root: string; labels: string[] } | null } }).data
+                  .association,
+          // the relayer sends lane calls and pool transfers and withdrawals; deposits and approvals come from the wallet
           send: async (to, data, value = 0n) =>
-            NET.local || value !== 0n || to.toLowerCase() !== NET.laneE.toLowerCase()
+            NET.local ||
+            value !== 0n ||
+            !(to.toLowerCase() === NET.laneE.toLowerCase() || (to.toLowerCase() === NET.poolE.toLowerCase() && data.startsWith(TRANSACT)))
               ? fromWallet(to, data, value)
               : relay("elysium")(to, data),
         });
@@ -382,7 +442,7 @@ function PerpsApp() {
 
   const m = markets?.find((x) => String(x.id) === form.market);
   const marginH = H?.balance(BigInt(NET.usdc), MARGIN);
-  const marginE = E?.balance(BigInt(NET.usdc), MARGIN);
+  const marginE = NET.usdcE ? E?.balance(BigInt(NET.usdcE), MARGIN) : undefined;
   const fmt = (v?: bigint) => (v === undefined ? "—" : usd(Number(v) / 1e6));
 
   const place = () =>
@@ -435,49 +495,90 @@ function PerpsApp() {
       },
     );
 
-  const moveIn = () =>
-    run("Moving margin to perps over the lane (several steps)", async () => {
-      if (!E || !H || !NET.laneE) throw new Error("the lane from Elysium is not open yet");
+  // margin into Elysium's pool from the wallet, and out of it to the wallet (sent by the relayer)
+  const depositMargin = () =>
+    run("Depositing margin on Elysium from your wallet", async () => {
+      if (!E || !NET.usdcE) throw new Error("the Elysium pool is not set up");
+      await E.deposit(BigInt(NET.usdcE), parseUnits(form.move, 6), MARGIN);
+      await refresh();
+    });
+  const withdrawMargin = () =>
+    run("Withdrawing margin from Elysium to your wallet (proven on this device)", async () => {
+      if (!E || !NET.usdcE) throw new Error("the Elysium pool is not set up");
+      await (await E.sync()).withdraw(BigInt(NET.usdcE), parseUnits(form.move, 6), E.wallet, MARGIN);
+      await refresh();
+    });
+
+  // the attested lane becomes a margin note on its destination (once the team's lane key has attested it there)
+  const finishLane = async (p: Pending) => {
+    const dst = p.to === "H" ? H : E;
+    const d = SIDE[p.to];
+    if (!dst) throw new Error("unlock first");
+    const status = new Contract(d.lane, LANE, rpcFor(d.rpc)).getFunction("status");
+    const h = laneHash(p.lane);
+    setBusy(`Waiting for the lane to be attested on ${d.name} (about a minute)`);
+    let s = 0;
+    for (let i = 0; i < 90 && (s = Number(await status(h))) === 0; i++) await sleep(10_000);
+    if (s === 0)
+      throw new Error("the lane is not attested yet (the day's lane cap may be reached): Finish the move later, your margin waits on the lane");
+    if (s === 1) {
+      setBusy("Completing the lane (proven on this device)");
+      await dst.completeLane(d.lane, p.lane, p.j);
+    }
+    savePending(null);
+    setPending(null);
+    await refresh();
+  };
+
+  // margin over the lane, to perps (H) or back to Elysium (E): a note of exactly the amount (split off first), a lane-out
+  // paying a fresh exit address of this account, then completed on the other side
+  const move = (to: "E" | "H") =>
+    run(to === "H" ? "Moving margin to perps over the lane (several steps)" : "Moving margin back to Elysium over the lane (several steps)", async () => {
+      const [src, s, d] = to === "H" ? [E, SIDE.E, SIDE.H] : [H, SIDE.H, SIDE.E];
+      if (!src || !E || !H || !NET.laneE || !s.usdc) throw new Error("the lane is not open yet");
+      if (pending) throw new Error("finish the move already on the lane first");
       const amount = parseUnits(form.move, 6);
-      const usdc = BigInt(NET.usdc);
-      if (!E.exact(usdc, amount, MARGIN)) {
-        await E.split(usdc, amount, MARGIN);
-        for (let i = 0; i < 60 && !(await E.sync()).exact(usdc, amount, MARGIN); i++)
-          await new Promise((r) => setTimeout(r, 10_000));
+      const usdc = BigInt(s.usdc);
+      await src.sync(); // margin that arrived since the last refresh counts
+      if (!src.exact(usdc, amount, MARGIN)) {
+        setBusy(`Splitting off ${usd(Number(amount) / 1e6)} of margin (proven on this device)`);
+        await src.split(usdc, amount, MARGIN);
+        for (let i = 0; i < 60 && !(await src.sync()).exact(usdc, amount, MARGIN); i++) await sleep(10_000);
       }
-      const j = await E.nextExit([
+      setBusy("Sending it over the lane (proven on this device)");
+      const j = await src.nextExit([
         { desk: NET.laneE, rpcUrl: NET.rpcE },
         { desk: NET.laneH, rpcUrl: NET.rpc, fromBlock: NET.fromBlock },
       ]);
-      const { exit } = await E.laneOut(
-        NET.laneE,
-        { chainId: NET.chainId, desk: NET.laneH, asset: NET.usdc },
-        usdc,
+      const { tx, exit } = await src.laneOut(s.lane, { chainId: d.chainId, desk: d.lane, asset: d.usdc }, usdc, amount, MARGIN, j);
+      // the lane as the source desk recorded it, read from the lane-out's own receipt (no log search)
+      const r = await rpcFor(s.rpc).waitForTransaction(tx);
+      const ev = r?.logs
+        .filter((l) => getAddress(l.address) === getAddress(s.lane))
+        .map((l) => LANE.parseLog(l))
+        .find((e) => e?.name === "LaneOut");
+      if (!ev) throw new Error("the lane-out is not in its transaction");
+      const lane: Lane = {
+        srcChain: BigInt(s.chainId),
+        srcDesk: getAddress(s.lane),
+        srcAsset: getAddress(s.usdc),
+        id: ev.args.id as bigint,
+        destChain: BigInt(d.chainId),
+        destDesk: getAddress(d.lane),
+        destAsset: getAddress(d.usdc),
+        kind: Number(MARGIN),
         amount,
-        MARGIN,
-        j,
-      );
-      setBusy("Waiting for the lane to be attested on HyperEVM");
-      const { lanesOut } = await import("@/shielded/v2/laneKeeper");
-      const src = {
-        rpc: new JsonRpcProvider(NET.rpcE, undefined, { staticNetwork: true }),
-        chainId: BigInt(NET.chainE),
-        desk: NET.laneE,
+        exit,
       };
-      const dst = {
-        rpc: new JsonRpcProvider(NET.rpc, undefined, { staticNetwork: true }),
-        chainId: BigInt(NET.chainId),
-        desk: NET.laneH,
-      };
-      const head = await src.rpc.getBlockNumber();
-      const lane = (await lanesOut(src, dst, Math.max(0, head - 500), head)).find(
-        (l) => l.exit === exit,
-      );
-      if (!lane)
-        throw new Error("the lane-out is not visible yet: refresh in a minute and complete it");
-      await H.completeLane(NET.laneH, lane, j);
-      await refresh();
+      if (laneHash(lane) !== ev.args.lane) throw new Error("the lane-out does not match what was sent");
+      const p = { to, j, lane };
+      savePending(p);
+      setPending(p);
+      await finishLane(p);
     });
+  const finish = () => run("Finishing the move over the lane", async () => pending && finishLane(pending));
+  // only this account's own lane (its exit address)
+  const mine = pending && H && H.exitAddress(pending.j) === getAddress(pending.lane.exit) ? pending : null;
 
   // open positions whose mark is within 5% of their liquidation level (or past it): warned about at the top of the account
   const atRisk = (H?.positions ?? []).flatMap((p) => {
@@ -666,6 +767,7 @@ function PerpsApp() {
                 Perps margin <strong>{fmt(marginH?.spendable)}</strong>
                 {marginH?.waiting ? ` (+${fmt(marginH.waiting)} arriving)` : ""} · Elysium margin{" "}
                 <strong>{fmt(marginE?.spendable)}</strong>
+                {marginE?.waiting ? ` (+${fmt(marginE.waiting)} arriving)` : ""}
               </p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                 <Input
@@ -674,18 +776,35 @@ function PerpsApp() {
                   onChange={(e) => setForm((f) => ({ ...f, move: e.target.value }))}
                   aria-label="Margin to move, USDC"
                 />
-                <Button
-                  variant="outline"
-                  disabled={!!busy || !NET.laneE}
-                  onClick={() => void moveIn()}
-                >
+                <Button variant="outline" disabled={!!busy || !NET.usdcE} onClick={() => void depositMargin()}>
+                  Deposit
+                </Button>
+                <Button variant="outline" disabled={!!busy || !NET.laneE || !!mine} onClick={() => void move("H")}>
                   <ArrowDownToLine size={14} /> Move to perps
                 </Button>
-                <Button variant="outline" disabled>
+                <Button variant="outline" disabled={!!busy || !NET.laneE || !!mine} onClick={() => void move("E")}>
                   <ArrowUpFromLine size={14} /> Move back
+                </Button>
+                <Button variant="outline" disabled={!!busy || !NET.usdcE} onClick={() => void withdrawMargin()}>
+                  Withdraw
                 </Button>
                 {!NET.laneE && <small className="muted">The Elysium lane opens at launch.</small>}
               </div>
+              {mine && (
+                <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                  <span>
+                    {usd(Number(mine.lane.amount) / 1e6)} is on the lane to {SIDE[mine.to].name}.
+                  </span>
+                  <Button variant="outline" disabled={!!busy} onClick={() => void finish()}>
+                    Finish the move
+                  </Button>
+                </div>
+              )}
+              <small className="muted">
+                USDC amount. Deposit and Withdraw are on Elysium: a deposit comes from your wallet, a withdrawal is sent to it by
+                the relayer. Moving over the lane takes about a minute (the team&apos;s lane key attests it) and is capped at $10
+                a day each way across all users; your wallet does not appear.
+              </small>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                 <select
                   value={form.market}
