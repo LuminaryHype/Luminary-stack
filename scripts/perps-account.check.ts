@@ -182,12 +182,32 @@ assert.deepEqual(
 await assert.rejects(A.takeBackPerp(TD, A.perpOrders.find((o) => o.id === c4)!), "an order is taken back once");
 await needs(1);
 
+// B adds $50 of margin to its short from its $100 note, then takes $30 out: each a ticket_margin proof relayed to
+// PositionDesk, and a fresh sync finds the new position and margin note again from the public MarginAdjusted event
+const bal0 = Bx.balance(USDC, MARGIN).spendable;
+await Bx.adjustPerp(TD, Bx.positions[0]!, true, 50_000_000n);
+await appendQueued(L.tree);
+Bx = await (await openB()).syncPerps(TD);
+assert.deepEqual(Bx.positions.map((p) => [p.qty, p.margin, p.inTree]), [[short.qty, short.margin + 50_000_000n, true]], "the short holds $50 more");
+assert.ok(Bx.positions[0]!.bucket > short.bucket, "its liquidation level moved away (a short's rises)");
+assert.equal(Bx.balance(USDC, MARGIN).spendable, bal0 - 50_000_000n, "taken from the margin note, its change kept");
+await Bx.adjustPerp(TD, Bx.positions[0]!, false, 30_000_000n);
+await appendQueued(L.tree);
+Bx = await (await openB()).syncPerps(TD);
+assert.equal(Bx.positions.length, 1);
+assert.equal(Bx.positions[0]!.margin, short.margin + 20_000_000n, "$30 taken out");
+assert.equal(Bx.balance(USDC, MARGIN).spendable, bal0 - 20_000_000n, "the $30 is a margin note again");
+await assert.rejects(Bx.adjustPerp(TD, Bx.positions[0]!, false, Bx.positions[0]!.margin - 10_000n), /leverage|grid steps/, "not past the cap");
+await assert.rejects(Bx.adjustPerp(TD, Bx.positions[0]!, true, 1_000_000_000n), /margin note/, "not more than a note holds");
+const cur = Bx.positions[0]!;
+console.log(`perps-account.check: margin ok (B's short: +$50 from a note, -$30 to a note; bucket ${short.bucket} -> ${cur.bucket})`);
+
 // B's short is liquidated (the reference reaches its bucket's edge): the page shows it as liquidated with what is left,
 // B claims that (ticket_claim, relayed to PositionDesk) as a margin note, and the position is gone
-const liqPx = short.bucket * STEP;
+const liqPx = cur.bucket * STEP;
 await L.prices(liqPx);
 const BOOKI = new Interface(["function liquidate(uint32 market, bool long, uint128 bucket)"]);
-await L.send(await L.book.getAddress(), BOOKI.encodeFunctionData("liquidate", [PERP, false, short.bucket]));
+await L.send(await L.book.getAddress(), BOOKI.encodeFunctionData("liquidate", [PERP, false, cur.bucket]));
 Bx = await (await openB()).syncPerps(TD);
 const dead = Bx.positions[0]!;
 assert.ok(dead.liquidated, "the short shows as liquidated");

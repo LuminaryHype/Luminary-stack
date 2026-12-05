@@ -16,7 +16,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { Contract, HDNodeWallet, Interface, JsonRpcProvider, Mnemonic, parseUnits } from "ethers";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -220,6 +220,8 @@ function PerpsApp() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ market: "", long: true, sizeUsd: "20", lev: "2", move: "10" });
   const [, setTick] = useState(0);
+  // the position whose margin is being changed (its commitment), and the dollar amount typed
+  const [adj, setAdj] = useState<{ key: string; usd: string } | null>(null);
   // HyperCore's mids every 5 s: the marks the Markets table and each position's P&L are read at (none on the local chain)
   const [mids, setMids] = useState<Record<string, number>>({});
   useEffect(() => {
@@ -402,6 +404,15 @@ function PerpsApp() {
     run("Claiming what is left of the liquidated position (proven on this device)", async () => {
       if (!H) return;
       await H.claimPerp(NET.desk, p);
+      await refresh();
+    });
+
+  // add margin to a position from a margin note, or take some out as one
+  const adjust = (p: Position, add: boolean) =>
+    run(add ? "Adding margin (proven on this device)" : "Taking margin out (proven on this device)", async () => {
+      if (!H || !adj) return;
+      await H.adjustPerp(NET.desk, p, add, parseUnits(adj.usd || "0", 6));
+      setAdj(null);
       await refresh();
     });
 
@@ -717,8 +728,13 @@ function PerpsApp() {
                   const pnl = mark && mk ? Number(pnlAt(p, BigInt(Math.round(mark * 1e6)), mk.paid)) / 1e6 : null;
                   const away = mark ? liqDistance(p.long, liq, mark) : null;
                   const dead = p.liquidated;
+                  const open = adj?.key === String(p.commitment) ? adj : null;
+                  const delta = open ? (() => { try { return parseUnits(open.usd || "0", 6); } catch { return 0n; } })() : 0n;
+                  const preview = (add: boolean) =>
+                    usd(Number(liqLevel(p.long, p.qty, p.entryPx, add ? p.margin + delta : p.margin - delta, mk?.mmBps ?? 100n)) / 1e6);
                   return (
-                    <TableRow key={String(p.commitment)}>
+                    <Fragment key={String(p.commitment)}>
+                    <TableRow>
                       <TableCell>
                         <strong>
                           {mk?.coin ?? p.market}-PERP {p.long ? "long" : "short"}
@@ -770,12 +786,54 @@ function PerpsApp() {
                             </Button>
                           )
                         ) : (
-                          <Button variant="outline" disabled={!!busy || !p.inTree} onClick={() => void close(p)}>
-                            Close
-                          </Button>
+                          <span style={{ display: "inline-flex", gap: 8 }}>
+                            <Button
+                              variant="outline"
+                              disabled={!!busy || !p.inTree}
+                              onClick={() => setAdj(open ? null : { key: String(p.commitment), usd: "" })}
+                            >
+                              Margin
+                            </Button>
+                            <Button variant="outline" disabled={!!busy || !p.inTree} onClick={() => void close(p)}>
+                              Close
+                            </Button>
+                          </span>
                         )}
                       </TableCell>
                     </TableRow>
+                    {open && !dead && (
+                      <TableRow>
+                        <TableCell colSpan={8} style={{ whiteSpace: "normal" }}>
+                          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                            <span className="muted">Margin, USD</span>
+                            <Input
+                              style={{ width: 120 }}
+                              inputMode="decimal"
+                              placeholder="5.00"
+                              value={open.usd}
+                              onChange={(e) => setAdj({ key: open.key, usd: e.target.value })}
+                            />
+                            <Button variant="outline" disabled={!!busy || delta <= 0n} onClick={() => void adjust(p, true)}>
+                              Add
+                            </Button>
+                            <Button variant="outline" disabled={!!busy || delta <= 0n || delta >= p.margin} onClick={() => void adjust(p, false)}>
+                              Take out
+                            </Button>
+                            {delta > 0n && (
+                              <span className="muted">
+                                Liquidation {preview(true)} if added
+                                {delta < p.margin ? `, ${preview(false)} if taken out` : ""}
+                              </span>
+                            )}
+                          </div>
+                          <p className="ticket-note muted">
+                            Added from one margin note of the same deposit. Taking out must leave the position within 2x at the reference
+                            price and its liquidation two grid steps away. Proven on this device and sent by the relayer.
+                          </p>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    </Fragment>
                   );
                 })
               )}

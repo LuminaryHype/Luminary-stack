@@ -21,7 +21,7 @@ import { checkPqKey, openAny, parseAnyAddress, pqAddress, pqKeys, resultKey, sea
 import { V2Account } from "./sdk";
 import { getLogsPaced, rpcFor } from "./hyperevm";
 import { takeBack } from "./perpsCalls";
-import { ticketValue } from "./tickets";
+import { liqBucket, liqLevel, ticketValue, withinLeverage } from "./tickets";
 
 const ASSET = NOTE_KIND.Asset;
 /** A lane's arrival note: blind(blindKey, LANE_DOMAIN + j) for this account's j-th exit address. */
@@ -71,6 +71,7 @@ const TICKETS = new Interface([
   "function abandon(uint256 id)",
   "function book() view returns (address)",
   "function positions() view returns (address)",
+  "function paid(uint32) view returns (uint128[2])",
   "function minMargin() view returns (uint128)",
   "function registry() view returns (address)",
   "function placeOrder(uint256 id, tuple(bytes32 root, bytes32 nullifier, bytes32 change, bytes32 commitment, bool close, bool side, uint128 bucket, uint32 gen, bytes32 aspRoot) p, bytes proof, bytes sealedOrder)",
@@ -79,13 +80,26 @@ const TICKETS = new Interface([
 const BOOK = new Interface([
   "function generation(uint32 market, bool long, uint128 bucket) view returns (uint32)",
   "function liquidation(uint32 market, bool long, uint128 bucket, uint32 gen) view returns (tuple(uint64 px, uint128 paidLong, uint128 paidShort))",
+  "function stepOf(uint32) view returns (uint128)",
+  "function mmOf(uint32) view returns (uint16)",
 ]);
 const POSITION = new Interface([
   "function claim(uint32 market, tuple(bytes32 root, bytes32 nullifier, bytes32 payoutNote, bool side, uint128 bucket, uint32 gen, uint256 payout, uint256 released) k, bytes proof)",
+  "function adjustMargin(uint32 market, tuple(bytes32 root, bytes32 nullifier, bytes32 marginNullifier, bytes32 newPosition, bytes32 marginOut, bool add, bool side, uint128 oldBucket, uint32 oldGen, uint128 newBucket, uint32 newGen, uint64 refPx, bytes32 aspRoot) g, bytes proof)",
+  "function ref() view returns (address)",
+  "event MarginAdjusted(uint32 indexed market, bool side, uint128 oldBucket, uint128 newBucket, bool add)",
 ]);
+const REF = new Interface(["function price(uint32) view returns (uint256 px, bool ok)"]);
 const MARGIN = NOTE_KIND.Margin;
 /** The claim's payout note is blinded from the position's own blinding, so the account finds it again after a claim. */
 const CLAIM_BLIND = 7n;
+/** A margin change's new position and margin note are blinded from the old position's blinding, and its amount is in
+ *  whole cents, so a sync finds them again from the public MarginAdjusted event (side, old and new bucket). */
+const ADJ_BLIND = 8n;
+const ADJ_OUT = 9n;
+const CENT = 10_000n;
+/** At most this many cent amounts are tried per adjustment (about $0.10 per grid step at the launch caps). */
+const ADJ_TRIES = 20_000n;
 
 /** A perps order as sealed to the operator (and, with `id` and `change`, to this account): TicketOrder's fields. */
 interface PerpOrderJson {
@@ -136,6 +150,15 @@ export interface Position {
 const abi = AbiCoder.defaultAbiCoder();
 const LOG_CHUNK = 10_000;
 const randomField = () => BigInt(hexlify(randomBytes(31)));
+
+/** A public MarginAdjusted event of PositionDesk. */
+interface Adjusted {
+  market: number;
+  side: boolean;
+  oldBucket: bigint;
+  newBucket: bigint;
+  add: boolean;
+}
 
 export interface LiveNote {
   kind: bigint;
@@ -642,29 +665,169 @@ export class V2LiveAccount {
       if (q > 0n)
         tickets.push({ market: m.market, long: o.long, qty: q, entryPx: px, margin: mq, paid0: paid, bucket, gen, blinding: blind(o.salt, 0n), label: o.label, commitment: ticketNote(market, o.long, q, px, mq, paid, bucket, gen, o.owner, blind(o.salt, 0n), o.label) });
     }
-    // a liquidation bumps its bucket's generation and records the price and funding (TicketBook): a position of a dead
-    // generation is closed, and what was left of it is claimable (ticket_claim), coming back as a margin note
     const book = new Contract(String(await desk_.getFunction("book")()), BOOK, this.rpc);
-    const liq = new Map<bigint, { px: bigint; payout: bigint }>();
-    for (const t of tickets) {
-      if (BigInt(await book.getFunction("generation")(t.market, t.long, t.bucket)) === t.gen) continue;
-      const l = await book.getFunction("liquidation")(t.market, t.long, t.bucket, t.gen);
-      const payout = ticketValue(t.long, t.qty, t.entryPx, t.margin, t.paid0, BigInt(l.px), [BigInt(l.paidLong), BigInt(l.paidShort)]);
-      liq.set(t.commitment, { px: BigInt(l.px), payout });
-      const { quote, unit } = quotes.get(t.market) ?? (await this.perpQuote(desk, t.market));
-      const b = blind(t.blinding, CLAIM_BLIND);
-      const c = noteV2(MARGIN, BigInt(quote), payout * unit, 0n, this.keys.owner, b, t.label);
-      add(c, { kind: MARGIN, asset: BigInt(quote), amount: payout * unit, blinding: b, label: t.label, commitment: c });
-    }
+    const pd = String(await desk_.getFunction("positions")());
+    const adjusted: Adjusted[] = [];
+    for (let from = fromBlock; from <= head; from += chunk)
+      for (const l of await getLogsPaced(this.rpc, { address: pd, fromBlock: from, toBlock: Math.min(head, from + chunk - 1) })) {
+        const e = (() => { try { return POSITION.parseLog(l); } catch { return null; } })();
+        if (e?.name === "MarginAdjusted")
+          adjusted.push({ market: Number(e.args.market), side: Boolean(e.args.side), oldBucket: BigInt(e.args.oldBucket), newBucket: BigInt(e.args.newBucket), add: Boolean(e.args.add) });
+      }
     const spent = async (c: bigint, i: number) => Boolean(await p.getFunction("spent")(hex(nullifier(this.keys.secret, c, BigInt(i)))));
-    for (const n of extra) if (n.amount > 0n && !this.notes.some((x) => x.commitment === n.commitment) && !(await spent(n.commitment, n.index))) this.notes.push({ ...n, spent: false });
     this.positions = [];
-    for (const t of tickets) {
+    // one pass, growing as margin changes are followed: each ticket in the pool is checked for a liquidation (a dead
+    // bucket generation: what was left is claimable, ticket_claim, and comes back as a margin note), and a spent one for a
+    // margin change that replaced it
+    for (let n = 0; n < tickets.length; n++) {
+      const t = tickets[n]!;
       const i = at.get(t.commitment);
-      if (i === undefined || (await spent(t.commitment, i))) continue;
-      this.positions.push({ ...t, index: i, inTree: i < this.leaves.length, liquidated: liq.get(t.commitment) ?? null });
+      if (i === undefined) continue;
+      const q = quotes.get(t.market) ?? (await this.perpQuote(desk, t.market));
+      quotes.set(t.market, q);
+      let dead: { px: bigint; payout: bigint } | null = null;
+      if (BigInt(await book.getFunction("generation")(t.market, t.long, t.bucket)) !== t.gen) {
+        const l = await book.getFunction("liquidation")(t.market, t.long, t.bucket, t.gen);
+        dead = { px: BigInt(l.px), payout: ticketValue(t.long, t.qty, t.entryPx, t.margin, t.paid0, BigInt(l.px), [BigInt(l.paidLong), BigInt(l.paidShort)]) };
+        const b = blind(t.blinding, CLAIM_BLIND);
+        const c = noteV2(MARGIN, BigInt(q.quote), dead.payout * q.unit, 0n, this.keys.owner, b, t.label);
+        add(c, { kind: MARGIN, asset: BigInt(q.quote), amount: dead.payout * q.unit, blinding: b, label: t.label, commitment: c });
+      }
+      if (await spent(t.commitment, i)) {
+        const next = await this.adjustedFrom(t, adjusted, at, book, BigInt(q.quote), q.unit, [...this.notes, ...extra], add);
+        if (next) tickets.push(next);
+        continue;
+      }
+      this.positions.push({ ...t, index: i, inTree: i < this.leaves.length, liquidated: dead });
     }
+    for (const n of extra) if (n.amount > 0n && !this.notes.some((x) => x.commitment === n.commitment) && !(await spent(n.commitment, n.index))) this.notes.push({ ...n, spent: false });
     return this;
+  }
+
+  /**
+   * The position a margin change of `t` made (adjustPerp), if one is in the pool: for each public MarginAdjusted of its
+   * market, side and bucket, the new margins (t's margin plus or minus whole cents) whose liquidation bucket is the event's
+   * new one are tried against the pool's commitments, at each generation that bucket has had. Its margin note (the
+   * amount taken out, or an added note's change) is added too.
+   */
+  private async adjustedFrom(
+    t: Omit<Position, "inTree" | "index">,
+    events: Adjusted[],
+    at: Map<bigint, number>,
+    book: Contract,
+    quote: bigint,
+    unit: bigint,
+    known: Omit<LiveNote, "spent">[],
+    add: (c: bigint, n: Omit<LiveNote, "spent" | "inTree" | "index">) => void,
+  ) {
+    const [step, mm] = [BigInt(await book.getFunction("stepOf")(t.market)), BigInt(await book.getFunction("mmOf")(t.market))];
+    const market = BigInt(t.market);
+    const nb = blind(t.blinding, ADJ_BLIND);
+    const ob = blind(t.blinding, ADJ_OUT);
+    for (const e of events) {
+      if (e.market !== t.market || e.side !== t.long || e.oldBucket !== t.bucket) continue;
+      const margin = (k: bigint) => (e.add ? t.margin + k * CENT : t.margin - k * CENT);
+      // the bucket moves one way as k grows (a long's falls as margin is added, a short's rises): s makes it rise
+      const s = (t.long ? !e.add : e.add) ? 1n : -1n;
+      const key = (k: bigint) => s * liqBucket(t.long, t.qty, t.entryPx, margin(k), step, mm);
+      const max = e.add ? 1n << 40n : (t.margin - 1n) / CENT;
+      const first = (target: bigint, strict: boolean) => {
+        let [lo, hi] = [1n, max + 1n];
+        while (lo < hi) {
+          const mid = (lo + hi) / 2n;
+          if (strict ? key(mid) > target : key(mid) >= target) hi = mid;
+          else lo = mid + 1n;
+        }
+        return lo;
+      };
+      const [lo, hi] = [first(s * e.newBucket, false), first(s * e.newBucket, true)];
+      if (hi - lo > ADJ_TRIES) continue; // ponytail: a huge position spans more cents per step; record amounts if that day comes
+      const gens = BigInt(await book.getFunction("generation")(t.market, t.long, e.newBucket));
+      for (let k = lo; k < hi; k++)
+        for (let g = 0n; g <= gens; g++) {
+          const m = margin(k);
+          const c = ticketNote(market, t.long, t.qty, t.entryPx, m, t.paid0, e.newBucket, g, this.keys.owner, nb, t.label);
+          if (!at.has(c)) continue;
+          const amount = k * CENT * unit;
+          const outs = e.add
+            ? known.filter((x) => x.kind === MARGIN && x.asset === quote && x.label === t.label && x.amount >= amount).map((x) => x.amount - amount)
+            : [amount];
+          for (const v of outs) {
+            const o = noteV2(MARGIN, quote, v, 0n, this.keys.owner, ob, t.label);
+            if (at.has(o)) {
+              add(o, { kind: MARGIN, asset: quote, amount: v, blinding: ob, label: t.label, commitment: o });
+              break;
+            }
+          }
+          return { ...t, margin: m, bucket: e.newBucket, gen: g, blinding: nb, commitment: c };
+        }
+    }
+    return null;
+  }
+
+  /**
+   * Adds `amount` (quote micro-units, whole cents) of margin to position `pos` from one margin note of the same deposit,
+   * or takes it out as a margin note (TicketMarginProof, relayed to PositionDesk). Adding moves its liquidation level
+   * away; taking out must leave it within the market's leverage at the reference and its level two grid steps away.
+   */
+  async adjustPerp(desk: string, pos: Position, add: boolean, amount: bigint) {
+    if (pos.liquidated) throw new Error("this position was liquidated: claim what is left instead");
+    if (!pos.inTree) throw new Error("this position is not in the tree yet: try again in a minute");
+    if (amount <= 0n || amount % CENT !== 0n) throw new Error("enter an amount in dollars and cents");
+    const d = new Contract(desk, TICKETS, this.rpc);
+    const pdAddr = String(await d.getFunction("positions")());
+    const pd = new Contract(pdAddr, POSITION, this.rpc);
+    const book = new Contract(String(await d.getFunction("book")()), BOOK, this.rpc);
+    const reg = new Contract(String(await d.getFunction("registry")()), REGISTRY, this.rpc);
+    const [step, mm, maxLev] = [
+      BigInt(await book.getFunction("stepOf")(pos.market)),
+      BigInt(await book.getFunction("mmOf")(pos.market)),
+      BigInt((await reg.getFunction("market")(pos.market)).maxLeverageX10),
+    ];
+    const paid = ((await d.getFunction("paid")(pos.market)) as bigint[]).map(BigInt) as [bigint, bigint];
+    const r = await new Contract(String(await pd.getFunction("ref")()), REF, this.rpc).getFunction("price")(pos.market);
+    if (!r.ok) throw new Error("no reference price right now: try again shortly");
+    const refPx = BigInt(r.px);
+    const { quote, unit } = await this.perpQuote(desk, pos.market);
+    const newMargin = add ? pos.margin + amount : pos.margin - amount;
+    if (!add) {
+      if (amount >= pos.margin) throw new Error("that is all of its margin: close the position instead");
+      const equity = ticketValue(pos.long, pos.qty, pos.entryPx, newMargin, pos.paid0, refPx, paid);
+      if (!withinLeverage(pos.qty, refPx, equity, maxLev)) throw new Error(`that leaves it past ${Number(maxLev) / 10}x leverage at the current price`);
+      const level = liqLevel(pos.long, pos.qty, pos.entryPx, newMargin, mm);
+      if (pos.long ? level + 2n * step > refPx : level < refPx + 2n * step) throw new Error("that brings its liquidation level within two grid steps of the price");
+    }
+    const newBucket = liqBucket(pos.long, pos.qty, pos.entryPx, newMargin, step, mm);
+    if (pos.long && newBucket === 0n) throw new Error("that much margin covers the whole position: add less");
+    const newGen = BigInt(await book.getFunction("generation")(pos.market, pos.long, newBucket));
+    const note = add
+      ? this.notes.filter((n) => n.kind === MARGIN && n.asset === BigInt(quote) && n.label === pos.label && n.inTree && !n.spent && n.amount >= amount * unit).sort((a, b) => (a.amount < b.amount ? -1 : 1))[0]
+      : undefined;
+    if (add && !note) throw new Error("adding margin takes one margin note from the same deposit as this position, and none holds that much");
+    const asp = note ? await this.asp(note.label) : undefined;
+    const out = blind(pos.blinding, ADJ_OUT);
+    const nb = blind(pos.blinding, ADJ_BLIND);
+    const market = BigInt(pos.market);
+    const newPosition = ticketNote(market, pos.long, pos.qty, pos.entryPx, newMargin, pos.paid0, newBucket, newGen, this.keys.owner, nb, pos.label);
+    const marginOut = noteV2(MARGIN, BigInt(quote), note ? note.amount - amount * unit : amount * unit, 0n, this.keys.owner, out, pos.label);
+    const spent = nullifier(this.keys.secret, pos.commitment, BigInt(pos.index));
+    const spentMargin = note ? nullifier(this.keys.secret, note.commitment, BigInt(note.index)) : 0n;
+    const root = rootOf(this.leaves);
+    const zeros = Array<bigint>(DEPTH).fill(0n);
+    const proof = await this.d.prove("ticket_margin", {
+      secret: this.keys.secret, label: pos.label, blinding: pos.blinding, leaf_index: BigInt(pos.index), path: pathOf(this.leaves, pos.index),
+      long: pos.long, qty: pos.qty, entry_px: pos.entryPx, margin: pos.margin, paid0: pos.paid0, amount,
+      note_amount: note?.amount ?? 0n, note_blinding: note?.blinding ?? 0n, note_index: BigInt(note?.index ?? 0), note_path: note ? pathOf(this.leaves, note.index) : zeros,
+      out_blinding: out, new_blinding: nb, asp_index: asp?.index ?? 0n, asp_path: asp?.path ?? zeros,
+      root, spent, spent_margin: spentMargin, new_position: newPosition, margin_out: marginOut, market, quote_token: BigInt(quote), quote_unit: unit,
+      add, side: pos.long, old_bucket: pos.bucket, old_gen: pos.gen, new_bucket: newBucket, new_gen: newGen, ref_px: refPx, step, mm_bps: mm,
+      max_lev_x10: maxLev, paid, asp_root: asp?.root ?? 0n,
+    });
+    const g = {
+      root: hex(root), nullifier: hex(spent), marginNullifier: hex(spentMargin), newPosition: hex(newPosition), marginOut: hex(marginOut), add, side: pos.long,
+      oldBucket: pos.bucket, oldGen: pos.gen, newBucket, newGen, refPx, aspRoot: hex(asp?.root ?? 0n),
+    };
+    return this.d.send(pdAddr, POSITION.encodeFunctionData("adjustMargin", [pos.market, g, proof]));
   }
 
   /**

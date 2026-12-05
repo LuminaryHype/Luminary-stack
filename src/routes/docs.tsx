@@ -431,7 +431,10 @@ function Docs() {
             <li>
               <strong>Your positions.</strong> A fill becomes a private position note. The page shows each at HyperCore&apos;s mark with its
               profit or loss (funding counted, a loss never beyond the margin) and how far the mark is from liquidation, computed in your browser.
-              Close joins the next call as a close order; the payout comes back as margin at that call&apos;s price.
+              Close joins the next call as a close order; the payout comes back as margin at that call&apos;s price. Margin adds margin
+              to a position from one margin note of the same deposit, moving its liquidation level away, or takes some out as a margin
+              note, as long as what stays is within 2x at the reference price and its liquidation level two grid steps from it. Both are
+              proven on your device (<code>ticket_margin</code>) and sent by the relayer, outside the calls; amounts are in whole cents.
             </li>
             <li>
               <strong>Funding.</strong> HyperCore&apos;s hourly rate, accrued at most once an hour and capped at 4%, priced at the reference.
@@ -452,7 +455,8 @@ function Docs() {
           <p>
             <strong>What is public.</strong> Each call&apos;s number of orders, its net (buys minus sells), the hedge on HyperCore and the
             price everyone filled at. At settlement, each new position&apos;s side and liquidation bucket, so liquidations can be enforced; a
-            close order shows its position&apos;s side and bucket when placed. With the call&apos;s price, a bucket also tells roughly how
+            close order shows its position&apos;s side and bucket when placed, and a margin change its side, old and new bucket and
+            whether margin went in or out (not the amount, though the bucket change narrows it). With the call&apos;s price, a bucket also tells roughly how
             leveraged that position is (to within one grid step). Never an order&apos;s or a position&apos;s size, its margin in dollars, or its
             owner. With few orders in a call, the net and the sides narrow down what each order was: the more orders, the less they say.
           </p>
