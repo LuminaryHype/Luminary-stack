@@ -452,7 +452,8 @@ function Docs() {
           <p>
             <strong>What is public.</strong> Each call&apos;s number of orders, its net (buys minus sells), the hedge on HyperCore and the
             price everyone filled at. At settlement, each new position&apos;s side and liquidation bucket, so liquidations can be enforced; a
-            close order shows its position&apos;s side and bucket when placed. Never an order&apos;s or a position&apos;s size, margin, entry or
+            close order shows its position&apos;s side and bucket when placed. With the call&apos;s price, a bucket also tells roughly how
+            leveraged that position is (to within one grid step). Never an order&apos;s or a position&apos;s size, its margin in dollars, or its
             owner. With few orders in a call, the net and the sides narrow down what each order was: the more orders, the less they say.
           </p>
           <p>
