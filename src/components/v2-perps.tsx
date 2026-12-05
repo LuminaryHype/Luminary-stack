@@ -397,6 +397,14 @@ function PerpsApp() {
       await refresh();
     });
 
+  // a liquidated position: what was left of it at the liquidation's price comes back as margin
+  const claim = (p: Position) =>
+    run("Claiming what is left of the liquidated position (proven on this device)", async () => {
+      if (!H) return;
+      await H.claimPerp(NET.desk, p);
+      await refresh();
+    });
+
   // an order still in its call: cancelled before the call, or taken back once the call was voided (or not settled in time)
   const takeBackOrder = (o: PerpOrder) =>
     run(
@@ -708,6 +716,7 @@ function PerpsApp() {
                   const liq = liqLevel(p.long, p.qty, p.entryPx, p.margin, mk?.mmBps ?? 100n);
                   const pnl = mark && mk ? Number(pnlAt(p, BigInt(Math.round(mark * 1e6)), mk.paid)) / 1e6 : null;
                   const away = mark ? liqDistance(p.long, liq, mark) : null;
+                  const dead = p.liquidated;
                   return (
                     <TableRow key={String(p.commitment)}>
                       <TableCell>
@@ -720,7 +729,11 @@ function PerpsApp() {
                       <TableCell>{usd(Number(p.margin) / 1e6)}</TableCell>
                       <TableCell>{mark ? usd(mark) : "—"}</TableCell>
                       <TableCell>
-                        {pnl === null ? (
+                        {dead ? (
+                          <span className="verify-bad" style={{ fontWeight: 600 }}>
+                            Liquidated at {usd(Number(dead.px) / 1e6)}
+                          </span>
+                        ) : pnl === null ? (
                           "—"
                         ) : (
                           <span className={pnl > 0 ? "v2-up" : pnl < 0 ? "verify-bad" : undefined} style={{ fontWeight: 600 }}>
@@ -731,8 +744,18 @@ function PerpsApp() {
                         )}
                       </TableCell>
                       <TableCell>
-                        {liq === 0n && p.long ? "never (fully covered)" : usd(Number(liq) / 1e6)}
-                        {away !== null && (
+                        {dead ? (
+                          dead.payout > 0n ? (
+                            `${usd(Number(dead.payout) / 1e6)} left to claim`
+                          ) : (
+                            <span className="muted">nothing left to claim</span>
+                          )
+                        ) : liq === 0n && p.long ? (
+                          "never (fully covered)"
+                        ) : (
+                          usd(Number(liq) / 1e6)
+                        )}
+                        {!dead && away !== null && (
                           <span className={away < 0.05 ? "verify-bad" : "muted"}>
                             {" "}
                             · {away <= 0 ? "at it now" : `${(away * 100).toFixed(1)}% away`}
@@ -740,13 +763,17 @@ function PerpsApp() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <Button
-                          variant="outline"
-                          disabled={!!busy || !p.inTree}
-                          onClick={() => void close(p)}
-                        >
-                          Close
-                        </Button>
+                        {dead ? (
+                          dead.payout > 0n && (
+                            <Button variant="outline" disabled={!!busy || !p.inTree} onClick={() => void claim(p)}>
+                              Claim
+                            </Button>
+                          )
+                        ) : (
+                          <Button variant="outline" disabled={!!busy || !p.inTree} onClick={() => void close(p)}>
+                            Close
+                          </Button>
+                        )}
                       </TableCell>
                     </TableRow>
                   );

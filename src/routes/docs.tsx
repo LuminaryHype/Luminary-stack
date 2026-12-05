@@ -440,8 +440,8 @@ function Docs() {
             <li>
               <strong>Liquidation.</strong> Each position sits in a bucket on a fixed price grid ($244 for BTC, $8 for ETH) at its 1%
               maintenance level, at most one step early. Anyone can liquidate a bucket once the reference reaches its edge (with the mark
-              agreeing). What is left of a liquidated position can be claimed at the price and funding recorded then. The page does not yet mark
-              a liquidated position or offer that claim: such a position still shows as open there, and closing it is refused on chain.
+              agreeing). What is left of a liquidated position can be claimed at the price and funding recorded then: the page marks it as
+              liquidated, shows what is left, and Claim proves it on your device (<code>ticket_claim</code>) and brings it back as margin.
             </li>
             <li>
               <strong>Taking an order back.</strong> Cancel it until two minutes before its call, or take it back once the call is voided; a call

@@ -16,7 +16,7 @@ import { takeBack } from "../src/shielded/v2/perpsCalls";
 import { pinDue, scheduleTicketCall } from "../src/shielded/v2/ticketKeeper";
 import { NOTE_KIND } from "../src/shielded/v2/notes";
 import { ticketValue } from "../src/shielded/v2/tickets";
-import { PERP, REF, perpsLocal } from "./perps-local";
+import { PERP, REF, STEP, perpsLocal } from "./perps-local";
 
 const L = await perpsLocal(process.argv[2]);
 const { POOL, TD, DESK, operator, operatorPq } = L;
@@ -181,6 +181,34 @@ assert.deepEqual(
 );
 await assert.rejects(A.takeBackPerp(TD, A.perpOrders.find((o) => o.id === c4)!), "an order is taken back once");
 await needs(1);
+
+// B's short is liquidated (the reference reaches its bucket's edge): the page shows it as liquidated with what is left,
+// B claims that (ticket_claim, relayed to PositionDesk) as a margin note, and the position is gone
+const liqPx = short.bucket * STEP;
+await L.prices(liqPx);
+const BOOKI = new Interface(["function liquidate(uint32 market, bool long, uint128 bucket)"]);
+await L.send(await L.book.getAddress(), BOOKI.encodeFunctionData("liquidate", [PERP, false, short.bucket]));
+Bx = await (await openB()).syncPerps(TD);
+const dead = Bx.positions[0]!;
+assert.ok(dead.liquidated, "the short shows as liquidated");
+assert.equal(dead.liquidated.px, liqPx);
+const paidNow = (await L.T.getFunction("paid")(PERP)) as bigint[];
+assert.equal(
+  dead.liquidated.payout,
+  ticketValue(false, dead.qty, dead.entryPx, dead.margin, dead.paid0, liqPx, [BigInt(paidNow[0]), BigInt(paidNow[1])]),
+  "what is left: its value at the liquidation's price and funding",
+);
+assert.ok(dead.liquidated.payout > 0n, "something is left above the maintenance margin");
+const bBefore = Bx.balance(USDC, MARGIN).spendable;
+await Bx.claimPerp(TD, dead);
+await appendQueued(L.tree);
+Bx = await (await openB()).syncPerps(TD);
+assert.equal(Bx.positions.length, 0, "a claimed position is gone");
+const unit = BigInt((await new Contract(L.POOL, ["function quotes(address) view returns (address feed, uint88 unit, uint32 maxAge)"], L.provider).getFunction("quotes")(L.USDC)).unit);
+assert.equal(Bx.balance(USDC, MARGIN).spendable, bBefore + dead.liquidated.payout * unit, "the claim came back as margin");
+await assert.rejects(Bx.claimPerp(TD, dead), "a position is claimed once");
+await L.prices(REF);
+console.log(`perps-account.check: liquidation ok (B's short liquidated at ${liqPx}, ${dead.liquidated.payout} claimed)`);
 
 console.log(`perps-account.check: take-back ok (call ${c3}: cancelled; call ${c4}: voided, an open and a close taken back)`);
 console.log(

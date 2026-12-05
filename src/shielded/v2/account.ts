@@ -21,6 +21,7 @@ import { checkPqKey, openAny, parseAnyAddress, pqAddress, pqKeys, resultKey, sea
 import { V2Account } from "./sdk";
 import { getLogsPaced, rpcFor } from "./hyperevm";
 import { takeBack } from "./perpsCalls";
+import { ticketValue } from "./tickets";
 
 const ASSET = NOTE_KIND.Asset;
 /** A lane's arrival note: blind(blindKey, LANE_DOMAIN + j) for this account's j-th exit address. */
@@ -68,12 +69,23 @@ const TICKETS = new Interface([
   "function calls(uint256) view returns (tuple(uint32 market, uint64 callTime, uint64 pinnedAt, uint64 refPx, uint16 live, bool settled, bool voided, bool hedged, bool netBuy, uint128 netAbs, uint256 intent))",
   "function reclaim(uint256 id, uint256 slot, bytes32 orderNullifier, bytes32 refund, bytes proof)",
   "function abandon(uint256 id)",
+  "function book() view returns (address)",
+  "function positions() view returns (address)",
   "function minMargin() view returns (uint128)",
   "function registry() view returns (address)",
   "function placeOrder(uint256 id, tuple(bytes32 root, bytes32 nullifier, bytes32 change, bytes32 commitment, bool close, bool side, uint128 bucket, uint32 gen, bytes32 aspRoot) p, bytes proof, bytes sealedOrder)",
   "function placementContext(uint256 id, bytes32 sealedHash) view returns (bytes32)",
 ]);
+const BOOK = new Interface([
+  "function generation(uint32 market, bool long, uint128 bucket) view returns (uint32)",
+  "function liquidation(uint32 market, bool long, uint128 bucket, uint32 gen) view returns (tuple(uint64 px, uint128 paidLong, uint128 paidShort))",
+]);
+const POSITION = new Interface([
+  "function claim(uint32 market, tuple(bytes32 root, bytes32 nullifier, bytes32 payoutNote, bool side, uint128 bucket, uint32 gen, uint256 payout, uint256 released) k, bytes proof)",
+]);
 const MARGIN = NOTE_KIND.Margin;
+/** The claim's payout note is blinded from the position's own blinding, so the account finds it again after a claim. */
+const CLAIM_BLIND = 7n;
 
 /** A perps order as sealed to the operator (and, with `id` and `change`, to this account): TicketOrder's fields. */
 interface PerpOrderJson {
@@ -117,6 +129,8 @@ export interface Position {
   commitment: bigint;
   index: number;
   inTree: boolean;
+  /** Set once its bucket generation was liquidated: the price, and what is left to claim (quote micro-units). */
+  liquidated?: { px: bigint; payout: bigint } | null;
 }
 
 const abi = AbiCoder.defaultAbiCoder();
@@ -628,15 +642,58 @@ export class V2LiveAccount {
       if (q > 0n)
         tickets.push({ market: m.market, long: o.long, qty: q, entryPx: px, margin: mq, paid0: paid, bucket, gen, blinding: blind(o.salt, 0n), label: o.label, commitment: ticketNote(market, o.long, q, px, mq, paid, bucket, gen, o.owner, blind(o.salt, 0n), o.label) });
     }
+    // a liquidation bumps its bucket's generation and records the price and funding (TicketBook): a position of a dead
+    // generation is closed, and what was left of it is claimable (ticket_claim), coming back as a margin note
+    const book = new Contract(String(await desk_.getFunction("book")()), BOOK, this.rpc);
+    const liq = new Map<bigint, { px: bigint; payout: bigint }>();
+    for (const t of tickets) {
+      if (BigInt(await book.getFunction("generation")(t.market, t.long, t.bucket)) === t.gen) continue;
+      const l = await book.getFunction("liquidation")(t.market, t.long, t.bucket, t.gen);
+      const payout = ticketValue(t.long, t.qty, t.entryPx, t.margin, t.paid0, BigInt(l.px), [BigInt(l.paidLong), BigInt(l.paidShort)]);
+      liq.set(t.commitment, { px: BigInt(l.px), payout });
+      const { quote, unit } = quotes.get(t.market) ?? (await this.perpQuote(desk, t.market));
+      const b = blind(t.blinding, CLAIM_BLIND);
+      const c = noteV2(MARGIN, BigInt(quote), payout * unit, 0n, this.keys.owner, b, t.label);
+      add(c, { kind: MARGIN, asset: BigInt(quote), amount: payout * unit, blinding: b, label: t.label, commitment: c });
+    }
     const spent = async (c: bigint, i: number) => Boolean(await p.getFunction("spent")(hex(nullifier(this.keys.secret, c, BigInt(i)))));
     for (const n of extra) if (n.amount > 0n && !this.notes.some((x) => x.commitment === n.commitment) && !(await spent(n.commitment, n.index))) this.notes.push({ ...n, spent: false });
     this.positions = [];
     for (const t of tickets) {
       const i = at.get(t.commitment);
       if (i === undefined || (await spent(t.commitment, i))) continue;
-      this.positions.push({ ...t, index: i, inTree: i < this.leaves.length });
+      this.positions.push({ ...t, index: i, inTree: i < this.leaves.length, liquidated: liq.get(t.commitment) ?? null });
     }
     return this;
+  }
+
+  /**
+   * Claims what was left of liquidated position `pos` (TicketClaimProof, relayed to PositionDesk): its value at the
+   * liquidation's recorded price and funding, never below zero, as a margin note. Only this account can: the proof
+   * spends the position with its key.
+   */
+  async claimPerp(desk: string, pos: Position) {
+    if (!pos.liquidated) throw new Error("this position was not liquidated");
+    if (!pos.inTree) throw new Error("this position is not in the tree yet: try again in a minute");
+    const d = new Contract(desk, TICKETS, this.rpc);
+    const book = new Contract(String(await d.getFunction("book")()), BOOK, this.rpc);
+    const l = await book.getFunction("liquidation")(pos.market, pos.long, pos.bucket, pos.gen);
+    const liqPx = BigInt(l.px);
+    const liqPaid: [bigint, bigint] = [BigInt(l.paidLong), BigInt(l.paidShort)];
+    const { quote, unit } = await this.perpQuote(desk, pos.market);
+    const payout = ticketValue(pos.long, pos.qty, pos.entryPx, pos.margin, pos.paid0, liqPx, liqPaid);
+    const out = blind(pos.blinding, CLAIM_BLIND);
+    const payoutNote = noteV2(MARGIN, BigInt(quote), payout * unit, 0n, this.keys.owner, out, pos.label);
+    const spent = nullifier(this.keys.secret, pos.commitment, BigInt(pos.index));
+    const root = rootOf(this.leaves);
+    const proof = await this.d.prove("ticket_claim", {
+      secret: this.keys.secret, label: pos.label, blinding: pos.blinding, leaf_index: BigInt(pos.index), path: pathOf(this.leaves, pos.index),
+      long: pos.long, qty: pos.qty, entry_px: pos.entryPx, margin: pos.margin, paid0: pos.paid0, out_blinding: out, root, spent, payout_note: payoutNote,
+      market: BigInt(pos.market), quote_token: BigInt(quote), quote_unit: unit, side: pos.long, bucket: pos.bucket, gen: pos.gen, liq_px: liqPx, liq_paid: liqPaid,
+      payout, released: pos.margin,
+    });
+    const k = { root: hex(root), nullifier: hex(spent), payoutNote: hex(payoutNote), side: pos.long, bucket: pos.bucket, gen: pos.gen, payout, released: pos.margin };
+    return this.d.send(String(await d.getFunction("positions")()), POSITION.encodeFunctionData("claim", [pos.market, k, proof]));
   }
 
   /** A perps market's quote token (its registry entry) and the pool's unit for it. */
