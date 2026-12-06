@@ -456,7 +456,9 @@ function Docs() {
             </li>
             <li>
               <strong>Funding.</strong> HyperCore&apos;s hourly rate, accrued at most once an hour and capped at 4%, priced at the reference.
-              What longs and shorts have paid is tracked per market and counted in a position&apos;s value when it closes.
+              What longs and shorts have paid is tracked per market and counted in a position&apos;s value when it closes. Funding on a
+              position lists each hour since it opened: the rate, the price it was counted at and what it paid or received at its size
+              now, with the total. The hourly accruals are public; what they meant for your position is worked out in your browser.
             </li>
             <li>
               <strong>Liquidation.</strong> Each position sits in a bucket on a fixed price grid ($244 for BTC, $8 for ETH) at its 1%

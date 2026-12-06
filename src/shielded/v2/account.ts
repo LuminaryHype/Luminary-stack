@@ -21,7 +21,7 @@ import { checkPqKey, openAny, parseAnyAddress, pqAddress, pqKeys, resultKey, sea
 import { V2Account } from "./sdk";
 import { getLogsPaced, rpcFor } from "./hyperevm";
 import { takeBack } from "./perpsCalls";
-import { liqBucket, liqLevel, ticketValue, withinLeverage } from "./tickets";
+import { type FundingEvent, liqBucket, liqLevel, ticketValue, withinLeverage } from "./tickets";
 
 const ASSET = NOTE_KIND.Asset;
 /** A lane's arrival note: blind(blindKey, LANE_DOMAIN + j) for this account's j-th exit address. */
@@ -66,6 +66,7 @@ const TICKETS = new Interface([
   "event OrderResting(uint256 indexed id, uint256 slot, bytes32 commitment, bool close, bytes sealedOrder)",
   "event CallSettled(uint256 indexed id, uint256 refPx, uint256 netAbs, uint256 filledAbs, uint256 avgPx, uint256 payouts, uint256 released, bytes notes)",
   "event OrderReclaimed(uint256 indexed id, uint256 slot, bytes32 commitment, bool cancelled)",
+  "event FundingAccrued(uint32 indexed market, int256 ratePpm, uint256 px, uint128 paidLong, uint128 paidShort)",
   "function calls(uint256) view returns (tuple(uint32 market, uint64 callTime, uint64 pinnedAt, uint64 refPx, uint16 live, bool settled, bool voided, bool hedged, bool netBuy, uint128 netAbs, uint256 intent))",
   "function reclaim(uint256 id, uint256 slot, bytes32 orderNullifier, bytes32 refund, bytes proof)",
   "function abandon(uint256 id)",
@@ -573,6 +574,8 @@ export class V2LiveAccount {
   perpOrders: PerpOrder[] = [];
   /** Closed and liquidated positions, newest first (syncPerps). */
   perpHistory: PerpHistory[] = [];
+  /** Every accrual of funding on the desk, oldest first (syncPerps; public): see fundingHistory. */
+  funding: FundingEvent[] = [];
 
   /**
    * Reads this account's perps from TicketDesk `desk` (call after sync): its resting orders (from its own sealed copy),
@@ -592,6 +595,7 @@ export class V2LiveAccount {
     const mine = new Map<bigint, { id: number; slot: number; close: boolean; order: TicketOrder; change: bigint; market: number; commitment: bigint }>();
     const results = new Map<number, string[]>();
     const reclaimed = new Map<bigint, boolean>(); // commitment → cancelled (else taken back from a voided call)
+    const funding: FundingEvent[] = [];
     for (const l of logs) {
       const e = (() => { try { return TICKETS.parseLog(l); } catch { return null; } })();
       if (!e) continue;
@@ -612,6 +616,8 @@ export class V2LiveAccount {
           results.set(Number(e.args.id), (abi.decode(["bytes[]"], e.args.notes)[0] as string[]) ?? []);
         } else if (e.name === "OrderReclaimed") {
           reclaimed.set(BigInt(e.args.commitment), Boolean(e.args.cancelled));
+        } else if (e.name === "FundingAccrued") {
+          funding.push({ market: Number(e.args.market), ratePpm: BigInt(e.args.ratePpm), px: BigInt(e.args.px), paid: [BigInt(e.args.paidLong), BigInt(e.args.paidShort)], block: l.blockNumber });
         }
       } catch {
         continue;
@@ -626,6 +632,7 @@ export class V2LiveAccount {
     };
     this.perpOrders = [];
     this.perpHistory = [];
+    this.funding = funding;
     const desk_ = new Contract(desk, TICKETS, this.rpc);
     const callOf = new Map<number, PerpOrder["call"]>();
     for (const m of mine.values()) {

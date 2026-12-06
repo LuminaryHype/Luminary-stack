@@ -51,7 +51,7 @@ import {
   positionKey,
   takeBack,
 } from "@/shielded/v2/perpsCalls";
-import { liqDistance, liqLevel, pnlAt } from "@/shielded/v2/tickets";
+import { fundingHistory, liqDistance, liqLevel, pnlAt } from "@/shielded/v2/tickets";
 
 const LIVE = import.meta.env.VITE_PERPS_LIVE?.trim() === "true";
 const MARGIN = NOTE_KIND.Margin;
@@ -190,6 +190,8 @@ interface Market {
 
 const usd = (v: number) =>
   `$${v.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Funding amounts: an hour on a small position is a fraction of a cent. */
+const usdFine = (v: number) => `$${v.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
 const info = async (body: object) =>
   (
     await fetch("https://api.hyperliquid.xyz/info", {
@@ -305,6 +307,17 @@ function PerpsApp() {
       localStorage.setItem(WATCH, JSON.stringify(n));
       return n;
     });
+  // the position whose funding history is open (its commitment), and the times of the blocks its accruals are in
+  const [fund, setFund] = useState<string | null>(null);
+  const [blockTimes, setBlockTimes] = useState<Record<number, number>>({});
+  const timeOf = (block: number) => {
+    if (blockTimes[block] === undefined)
+      void rpcFor(NET.rpc)
+        .getBlock(block)
+        .then((b) => b && setBlockTimes((t) => ({ ...t, [block]: b.timestamp })))
+        .catch(() => {});
+    return blockTimes[block];
+  };
   // the position whose exits are being set (its key), and the prices typed
   const [ex, setEx] = useState<{ key: string; stop: string; take: string } | null>(null);
   // HyperCore's mids every 5 s: the marks the Markets table and each position's P&L are read at (none on the local chain)
@@ -1057,6 +1070,7 @@ function PerpsApp() {
                   const key = positionKey(p);
                   const exit = watch.exits[key];
                   const editing = ex?.key === key ? ex : null;
+                  const funded = fund === String(p.commitment) ? fundingHistory(p, H.funding) : null;
                   const delta = open ? (() => { try { return parseUnits(open.usd || "0", 6); } catch { return 0n; } })() : 0n;
                   const preview = (add: boolean) =>
                     usd(Number(liqLevel(p.long, p.qty, p.entryPx, add ? p.margin + delta : p.margin - delta, mk?.mmBps ?? 100n)) / 1e6);
@@ -1122,6 +1136,9 @@ function PerpsApp() {
                             >
                               Margin
                             </Button>
+                            <Button variant="outline" onClick={() => setFund(funded ? null : String(p.commitment))}>
+                              Funding
+                            </Button>
                             <Button
                               variant="outline"
                               onClick={() =>
@@ -1137,6 +1154,57 @@ function PerpsApp() {
                         )}
                       </TableCell>
                     </TableRow>
+                    {funded && !dead && (
+                      <TableRow>
+                        <TableCell colSpan={8} style={{ whiteSpace: "normal" }}>
+                          <p className="ticket-note" style={{ marginTop: 0 }}>
+                            Funding since it opened:{" "}
+                            <strong className={funded.total > 0n ? "v2-up" : funded.total < 0n ? "verify-bad" : undefined}>
+                              {funded.total > 0n ? "received " : funded.total < 0n ? "paid " : ""}
+                              {usdFine(Math.abs(Number(funded.total)) / 1e6)}
+                            </strong>{" "}
+                            over {funded.rows.length} {funded.rows.length === 1 ? "hour" : "hours"} (counted in the P&amp;L above).
+                          </p>
+                          {funded.rows.length > 0 && (
+                            <Table>
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead>Hour</TableHead>
+                                  <TableHead>Rate</TableHead>
+                                  <TableHead>Price</TableHead>
+                                  <TableHead>For this position</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {funded.rows.slice(0, 24).map((r) => {
+                                  const t = timeOf(r.block);
+                                  const rate = Number(r.ratePpm) / 1e4;
+                                  return (
+                                    <TableRow key={r.block}>
+                                      <TableCell>{t ? `${new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC` : `block ${r.block}`}</TableCell>
+                                      <TableCell>
+                                        {rate > 0 ? "+" : ""}
+                                        {rate.toFixed(4)}% · {r.ratePpm > 0n ? "longs pay" : "shorts pay"}
+                                      </TableCell>
+                                      <TableCell>{usd(Number(r.px) / 1e6)}</TableCell>
+                                      <TableCell className={r.amount > 0n ? "v2-up" : r.amount < 0n ? "verify-bad" : undefined}>
+                                        {r.amount > 0n ? "+" : r.amount < 0n ? "−" : ""}
+                                        {usdFine(Math.abs(Number(r.amount)) / 1e6)}
+                                      </TableCell>
+                                    </TableRow>
+                                  );
+                                })}
+                              </TableBody>
+                            </Table>
+                          )}
+                          <p className="ticket-note muted">
+                            Each hour HyperCore&apos;s funding rate is accrued on chain at the reference price (public, the same for everyone in
+                            the market); what it meant for this position is worked out in your browser at its size now, newest first
+                            {funded.rows.length > 24 ? ", the last 24 hours shown" : ""}.
+                          </p>
+                        </TableCell>
+                      </TableRow>
+                    )}
                     {exit && !dead && !editing && (
                       <TableRow>
                         <TableCell colSpan={8} className="muted" style={{ whiteSpace: "normal" }}>

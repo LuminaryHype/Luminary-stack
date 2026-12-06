@@ -46,3 +46,30 @@ export const liqDistance = (long: boolean, liq: bigint, px: number) =>
   long && liq === 0n ? null : (long ? px - Number(liq) / 1e6 : Number(liq) / 1e6 - px) / px;
 
 export const withinLeverage = (qty: bigint, entryPx: bigint, margin: bigint, maxLevX10: bigint) => ((qty * entryPx) / MICRO) * 10n <= margin * maxLevX10;
+
+/** One accrual of funding (TicketDesk's FundingAccrued): the rate (millionths an hour; > 0 longs pay shorts), the reference
+ *  price it was counted at and both indexes after it. */
+export interface FundingEvent {
+  market: number;
+  ratePpm: bigint;
+  px: bigint;
+  paid: [bigint, bigint];
+  block: number;
+}
+
+/**
+ * What each accrual since a position opened meant for it, newest first: `amount` in micro-USD, below 0 paid, above 0
+ * received, at its size now (a part already closed is not counted). Accruals before it opened are those that left the
+ * paying side's index at or below the index it opened at (`paid0`): the indexes only grow.
+ */
+export function fundingHistory(p: { market: number; long: boolean; qty: bigint; paid0: [bigint, bigint] }, events: FundingEvent[]) {
+  const rows: (FundingEvent & { amount: bigint })[] = [];
+  for (const e of [...events].sort((a, b) => b.block - a.block)) {
+    if (e.market !== p.market || e.ratePpm === 0n) continue;
+    const s = e.ratePpm > 0n ? 0 : 1; // the side that paid
+    if (e.paid[s] <= p.paid0[s]) continue;
+    const per = (p.qty * (((e.ratePpm < 0n ? -e.ratePpm : e.ratePpm) * e.px) / MICRO)) / MICRO;
+    rows.push({ ...e, amount: (s === 0) === p.long ? -per : per });
+  }
+  return { rows, total: rows.reduce((t, r) => t + r.amount, 0n) };
+}
