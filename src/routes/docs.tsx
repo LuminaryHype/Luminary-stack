@@ -421,6 +421,17 @@ function Docs() {
               HyperCore margin; a call whose net it cannot hedge is abandoned and every order in it can be taken back.
             </li>
             <li>
+              <strong>Tickets.</strong> The order form opens on Ticket: choose long or short and a stake of $10, $25 or $50, placed at
+              the market&apos;s top leverage (2x) as a market order. The stake is the ticket&apos;s whole margin, so it is the most it can
+              lose (a position&apos;s value never goes below zero). Before you place it the page shows that, the price at which it ends
+              (its liquidation bucket&apos;s edge at today&apos;s mark: it can end up to one grid step early), and the fee: Luminary
+              takes none, though funding applies hourly. A ticket is an ordinary sealed order and position, closed like any other.
+              Stakes a market cannot take at the current price are greyed out, since each market&apos;s order range is small for now: a
+              BTC ticket is $25 (its order range is 0.001 to 0.0012 BTC, about $47 to $56 of size), and ETH&apos;s largest order (0.012942
+              ETH, under $20 of size) is below even a $10 ticket at 2x, so ETH takes no ticket while its caps stay where they are.
+              Custom order keeps the free size, leverage and limit below.
+            </li>
+            <li>
               <strong>Placing an order.</strong> Choose long or short, a size in USD and the leverage. The page proves the order on your device
               (<code>ticket_order</code>), seals it to the keeper&apos;s operator key and to you, and Luminary&apos;s relayer sends it, so your
               wallet does not appear. With no limit price it is a market order, its limit 0.5% through the mark; or type a limit

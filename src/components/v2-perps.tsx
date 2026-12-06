@@ -51,7 +51,7 @@ import {
   positionKey,
   takeBack,
 } from "@/shielded/v2/perpsCalls";
-import { fundingHistory, liqDistance, liqLevel, pnlAt } from "@/shielded/v2/tickets";
+import { fundingHistory, liqBucket, liqDistance, liqLevel, pnlAt } from "@/shielded/v2/tickets";
 
 const LIVE = import.meta.env.VITE_PERPS_LIVE?.trim() === "true";
 const MARGIN = NOTE_KIND.Margin;
@@ -169,6 +169,7 @@ const loadWatch = (): Watch => {
   }
 };
 const MIN_QTY = 1_000n; // ticket_order: 0.001 of the asset at least
+const TICKET_STAKES = [10, 25, 50]; // Tickets mode: the fixed stakes, in USD
 const MIN_MARGIN = 1_000_000n; // TicketDesk.minMargin at launch: a smaller remainder is not placed again
 const BOOK = new Interface([
   "function stepOf(uint32) view returns (uint256)",
@@ -344,7 +345,7 @@ function PerpsApp() {
   const [E, setE] = useState<V2LiveAccount | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState({ market: "", long: true, sizeUsd: "20", lev: "2", move: "10", limit: "", keep: false });
+  const [form, setForm] = useState({ market: "", long: true, sizeUsd: "20", lev: "2", move: "10", limit: "", keep: false, ticket: true, stake: 25 });
   const [, setTick] = useState(0);
   // the position whose margin is being changed (its commitment), and the dollar amount typed
   const [adj, setAdj] = useState<{ key: string; usd: string } | null>(null);
@@ -555,6 +556,37 @@ function PerpsApp() {
   const range = m && atPx > 0 ? { min: Math.ceil(atPx * 0.001 * 100) / 100, max: Math.floor((atPx * Number(m.maxQty)) / 1e4) / 100 } : null;
   const sizeNow = Number(form.sizeUsd);
   const outside = !!range && sizeNow > 0 && (sizeNow < range.min || sizeNow > range.max);
+
+  // Tickets: a fixed stake at the market's top leverage, as a market order. The stake is the whole margin, so it is the
+  // most the ticket can lose (a position's value never goes below zero); it ends when the price reaches its bucket.
+  const tLev = m ? m.maxLevX10 / 10 : 2;
+  const tMark = m?.mark || (NET.local ? 60_000 : 0);
+  const tLimit = tMark * (form.long ? 1.005 : 0.995);
+  const ticketFor = (stake: number) => {
+    if (!m || !(tMark > 0)) return null;
+    // a short keeps 1% more margin than its size / leverage (see place()), so its size is a little smaller
+    const qty = BigInt(Math.floor(((stake * tLev) / (form.long ? 1 : 1.01) / tLimit) * 1e6));
+    const margin = BigInt(Math.round(stake * 1e6));
+    const fits = qty >= MIN_QTY && qty <= m.maxQty;
+    const bucket = fits ? liqBucket(form.long, qty, BigInt(Math.round(tMark * 1e6)), margin, m.step, m.mmBps) : 0n;
+    return { stake, qty, margin, fits, endsAt: Number(bucket * m.step) / 1e6 };
+  };
+  const tickets = TICKET_STAKES.map(ticketFor);
+  const ticket = tickets.find((t) => t?.stake === form.stake) ?? null;
+
+  const placeTicket = () =>
+    run("Placing a sealed ticket (proven on this device)", async () => {
+      if (!H || !m?.next) throw new Error("no call is collecting orders for this market yet");
+      if (!ticket) throw new Error("no price from HyperCore right now");
+      if (!ticket.fits) throw new Error(`a ${usd(ticket.stake)} ticket does not fit ${m.coin}-PERP's order range right now`);
+      await H.openPerp(NET.desk, m.next.id, {
+        long: form.long,
+        qty: ticket.qty,
+        limitUsd: BigInt(Math.round(tLimit * 1e6)),
+        margin: ticket.margin,
+      });
+      await refresh();
+    });
 
   const place = () =>
     run("Placing a sealed order (proven on this device)", async () => {
@@ -1010,6 +1042,20 @@ function PerpsApp() {
                 a day each way across all users; your wallet does not appear.
               </small>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <Button
+                  variant={form.ticket ? "default" : "outline"}
+                  onClick={() => setForm((f) => ({ ...f, ticket: true }))}
+                >
+                  Ticket
+                </Button>
+                <Button
+                  variant={!form.ticket ? "default" : "outline"}
+                  onClick={() => setForm((f) => ({ ...f, ticket: false }))}
+                >
+                  Custom order
+                </Button>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                 <select
                   value={form.market}
                   onChange={(e) => setForm((f) => ({ ...f, market: e.target.value }))}
@@ -1033,6 +1079,31 @@ function PerpsApp() {
                 >
                   <TrendingDown size={14} /> Short
                 </Button>
+                {form.ticket && (
+                  <>
+                    {tickets.map((t, i) => (
+                      <Button
+                        key={TICKET_STAKES[i]}
+                        variant={form.stake === TICKET_STAKES[i] ? "default" : "outline"}
+                        disabled={!!t && !t.fits}
+                        onClick={() => setForm((f) => ({ ...f, stake: TICKET_STAKES[i]! }))}
+                        aria-label={`Stake ${usd(TICKET_STAKES[i]!)}`}
+                      >
+                        ${TICKET_STAKES[i]}
+                      </Button>
+                    ))}
+                    <span className="muted">{tLev}x</span>
+                    <Button
+                      className="main-button"
+                      disabled={!!busy || !m?.next || !ticket?.fits}
+                      onClick={() => void placeTicket()}
+                    >
+                      Place sealed ticket
+                    </Button>
+                  </>
+                )}
+                {!form.ticket && (
+                <>
                 <Input
                   style={{ maxWidth: 110 }}
                   value={form.sizeUsd}
@@ -1072,14 +1143,43 @@ function PerpsApp() {
                 >
                   Place sealed order
                 </Button>
+                </>
+                )}
               </div>
-              {range && m && (
+              {form.ticket && m && ticket && (
+                <div className="ticket-note" style={{ flexDirection: "column", alignItems: "flex-start", gap: 4, fontSize: 13, padding: "10px 0" }}>
+                  <span>
+                    Most you can lose: <strong>{usd(ticket.stake)}</strong>, your stake
+                  </span>
+                  <span>
+                    Ends if {m.coin} reaches about{" "}
+                    <strong className={ticket.fits ? undefined : "muted"}>
+                      {ticket.fits ? usd(ticket.endsAt) : "—"}
+                    </strong>{" "}
+                    {form.long ? "or below" : "or above"}
+                  </span>
+                  <span>
+                    Luminary fee: <strong>none</strong> (funding at HyperCore&apos;s hourly rate still applies)
+                  </span>
+                </div>
+              )}
+              {form.ticket && m && (
+                <small className="muted">
+                  A ticket is a {tLev}x {form.long ? "long" : "short"} with a fixed stake as its whole margin, placed as a
+                  market order (0.5% through the mark) into call #{m.next?.id ?? "—"}. It fills at the call&apos;s price
+                  even if it is the only order, and stays open until you close it or the price reaches where it ends.{" "}
+                  {tickets.some((t) => t && !t.fits) &&
+                    `Stakes ${m.coin}-PERP cannot take at this price (outside its order range at ${tLev}x) are greyed out.`}
+                </small>
+              )}
+              {!form.ticket && range && m && (
                 <small className={outside ? "verify-bad" : "muted"} style={{ display: "block" }}>
                   {range.max < range.min
                     ? `${m.coin}-PERP takes no order right now: its largest order is under 0.001 ${m.coin}.`
                     : `${m.coin}-PERP orders: ${usd(range.min)} to ${usd(range.max)} (0.001 to ${Number(m.maxQty) / 1e6} ${m.coin}) at ${limNow > 0 ? "your limit" : "the mark"}.`}
                 </small>
               )}
+              {!form.ticket && (
               <small className="muted">
                 Size in USD at the limit; margin = size / leverage (a short keeps 1% more, so it can fill a little
                 above its limit). With no limit it is a market order, its limit 0.5% through the mark. A long fills
@@ -1087,6 +1187,7 @@ function PerpsApp() {
                 back. The order joins call #{m?.next?.id ?? "—"} and nobody sees it before the call. Until filled:
                 this page places it again into each call until it fills, while it stays open.
               </small>
+              )}
             </>
           )}
           {busy && (
