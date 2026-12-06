@@ -15,7 +15,7 @@
 //   withdraw           the probe's HyperCore USDC back to KEY's HyperEVM wallet
 // Every write needs HIP4=1. Every step appends its measurements to ~/.luminary-v2/hip4-probe.log (one JSON line each)
 // and the probe's address is kept in ~/.luminary-v2/hip4-probe.json. Nothing secret is printed.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { AbiCoder, Contract, ContractFactory, JsonRpcProvider, Wallet, formatUnits } from "ethers";
@@ -90,8 +90,28 @@ const pxOf = async (encoding: number) => {
 /** HyperCore's price grid for outcome sides: at most 5 significant figures, within 0.001 and 0.999. */
 const grid = (px: number) => Math.min(0.999, Math.max(0.001, Number(px.toPrecision(5))));
 
+/** One write step at a time: two at once share the wallet's nonce and the probe's balance (withdraw emptied it under t1). */
+const lock = () => {
+  const file = join(DIR, "hip4-probe.lock");
+  if (existsSync(file)) {
+    const [pid, other] = readFileSync(file, "utf8").split(" ");
+    let alive = true;
+    try {
+      process.kill(Number(pid), 0);
+    } catch {
+      alive = false; // left by a step that was killed
+    }
+    if (alive) throw new Error(`\`${other}\` is still running (pid ${pid}): wait for it to finish, then run \`${step}\``);
+  }
+  mkdirSync(DIR, { recursive: true });
+  writeFileSync(file, `${process.pid} ${step}`);
+  const free = () => existsSync(file) && readFileSync(file, "utf8").startsWith(`${process.pid} `) && unlinkSync(file);
+  process.on("exit", free);
+  process.on("SIGINT", () => process.exit(130));
+};
 const signer = () => {
   if (process.env["HIP4"] !== "1") throw new Error("writes need HIP4=1 (the owner's go-ahead)");
+  lock();
   const name = `${process.env["KEY"] ?? "V2_TINY_PRIVATE_KEY"}=`;
   const key = readFileSync(join(homedir(), ".luminary-mainnet", "keys.env"), "utf8")
     .split(/\r?\n/)
@@ -284,6 +304,7 @@ switch (step) {
   case "t8": {
     needOutcome();
     const who = probe().target as string;
+    lock(); // withdraw must wait for settlement
     const before = await snap(who);
     if (before.yes === 0n && before.no === 0n) throw new Error("the probe holds no shares of this outcome");
     console.log(`holding ${JSON.stringify(show(before))}; waiting for HyperCore to settle (checks every minute, Ctrl-C is safe)`);
