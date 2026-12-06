@@ -181,6 +181,18 @@ library HyperCore {
         send(SEND_ASSET, abi.encode(destination, address(0), SPOT_DEX, SPOT_DEX, token, amount));
     }
 
+    /// Moves `amount` (Core wei) of `token` between the sender's own balances on two dexes: `SPOT_DEX`, 0 (the main perp
+    /// dex) or a builder dex's index (HIP-3, e.g. 1 = xyz). Builder dexes keep their margin apart from the main one.
+    function moveBetweenDexes(uint32 fromDex, uint32 toDex, uint64 token, uint64 amount) internal {
+        send(SEND_ASSET, abi.encode(address(this), address(0), fromDex, toDex, token, amount));
+    }
+
+    /// The order asset of perp `perp` as the precompiles index it: a builder dex's perp is read as 10,000 · dex + index
+    /// (checked live on 999, 7 Dec 2026: 10002 reads xyz:NVDA) but ordered as 100,000 + 10,000 · dex + index (docs).
+    function perpAsset(uint32 perp) internal pure returns (uint32) {
+        return perp < 10_000 ? perp : 100_000 + perp;
+    }
+
     /// HIP-4 outcome operation (action 17): split `wei` of quote into as many YES and NO shares of `outcome`, or merge them
     /// back. Split and merge ignore `question` (it must be 0: payloads with non-zero unused fields are dropped); `wei`
     /// must be a multiple of the outcome's size step.
