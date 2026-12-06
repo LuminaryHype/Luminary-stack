@@ -127,7 +127,7 @@ switch (step) {
         const at = t ? Date.UTC(+t[1]!.slice(0, 4), +t[1]!.slice(4, 6) - 1, +t[1]!.slice(6), +t[2]!.slice(0, 2), +t[2]!.slice(2)) : NaN;
         return { ...o, hours: (at - now) / 3_600_000 };
       })
-      .filter((o) => o.hours > 0)
+      .filter((o) => o.hours >= 2 && o.hours <= 24) // settles after the test steps, within a day
       .sort((a, b) => a.hours - b.hours)
       .slice(0, 25);
     for (const o of rows) {
