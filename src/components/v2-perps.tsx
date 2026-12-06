@@ -46,6 +46,7 @@ import {
   clock,
   exitHit,
   exitProblem,
+  keeperState,
   nextCallAt,
   pastCalls,
   positionKey,
@@ -189,6 +190,8 @@ interface Market {
   interval: number; // seconds between calls
   minOrders: number; // orders a call needs to fill
   maxQty: bigint; // the largest order the hedge can take alone: the smaller of the order cap and the net cap
+  lastCall: number | null; // the latest call time the keeper scheduled for this market (any, past or future)
+  settlingSince: number | null; // the time of this market's oldest past call still waiting for its settlement
 }
 
 const usd = (v: number) =>
@@ -225,14 +228,18 @@ async function loadMarkets(): Promise<{ markets: Market[]; calls: PastCall[] }> 
   const scheduledTopic = DESK.getEvent("CallScheduled")!.topicHash;
   const scheduled = callLogs.filter((l) => l.topics[0] === scheduledTopic);
   const out: Market[] = [];
+  const past = pastCalls(callLogs, now, 200);
   for (const id of (await reg.getFunction("marketIds")()) as bigint[]) {
     const m = await reg.getFunction("market")(id);
     if (![1, 2].includes(Number(m.kind)) || !m.listed) continue; // listed Perp and Ticket markets
     const coin = meta ? (meta.universe[Number(m.coreIndex)]?.name as string) : `#${m.coreIndex}`;
     let next: Market["next"] = null;
+    let lastCall: number | null = null;
     for (const l of scheduled) {
       const e = DESK.parseLog(l)!;
-      if (Number(e.args.market) !== Number(id) || Number(e.args.callTime) <= now) continue;
+      if (Number(e.args.market) !== Number(id)) continue;
+      lastCall = Math.max(lastCall ?? 0, Number(e.args.callTime));
+      if (Number(e.args.callTime) <= now) continue;
       const c = await desk.getFunction("calls")(e.args.id);
       if (!next || Number(c.callTime) < next.callTime)
         next = { id: Number(e.args.id), callTime: Number(c.callTime), live: Number(c.live) };
@@ -255,10 +262,15 @@ async function loadMarkets(): Promise<{ markets: Market[]; calls: PastCall[] }> 
       interval: Number(m.callInterval),
       minOrders: Math.max(1, Number(m.minParticipants)),
       maxQty: BigInt(m.orderCap) && BigInt(m.orderCap) < BigInt(m.netCap) ? BigInt(m.orderCap) : BigInt(m.netCap),
+      lastCall,
+      settlingSince:
+        past
+          .filter((c) => c.market === Number(id) && c.status === "settling" && c.callTime <= now)
+          .reduce<number | null>((t, c) => (t === null || c.callTime < t ? c.callTime : t), null),
     });
   }
   // listed markets only, as above
-  const calls = pastCalls(callLogs, now, 200).filter((c) => out.some((m) => m.id === c.market));
+  const calls = past.filter((c) => out.some((m) => m.id === c.market));
   return { markets: out, calls: calls.slice(0, 20) };
 }
 
@@ -311,7 +323,7 @@ function PositionDetails({ p, mk, inRecent }: { p: Position; mk?: Market; inRece
 export default function V2Perps() {
   return (
     <main className="landing editorial-page">
-      <SiteHeader active="v2" />
+      <SiteHeader active="perps" />
       <section className="section-wrap stats-page">
         <p className="eyebrow orange">LUMINARY V2 · PRIVATE PERPS ON HYPEREVM</p>
         <h1>Trade perps without showing your hand.</h1>
@@ -835,6 +847,20 @@ function PerpsApp() {
           </div>
           <span className="tiny-label">{NET.local ? "LOCAL CHAIN" : "HYPEREVM"}</span>
         </div>
+        {markets?.map((x) => {
+          const st = keeperState(x.lastCall, x.settlingSince, x.interval, nowSec);
+          if (st === "running") return null;
+          const at = (t: number) => new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ");
+          return (
+            <p key={x.id} className="ticket-note verify-bad" style={{ padding: "0 22px 12px", justifyContent: "flex-start", fontSize: 13 }}>
+              {st === "paused"
+                ? `${x.coin}-PERP calls are paused: the keeper that schedules and settles them has not scheduled one ${
+                    x.lastCall ? `since ${at(x.lastCall)} UTC` : "lately"
+                  }. Orders and tickets can be placed again when it resumes; an order still in a past call can be taken back once that call is voided or abandoned.`
+                : `${x.coin}-PERP is running late: its call from ${at(x.settlingSince!)} UTC is still settling. If a pinned call is not settled within two hours, anyone can abandon it and every order in it can be taken back.`}
+            </p>
+          );
+        })}
         {!markets ? (
           <p className="ticket-note" style={{ padding: "0 22px 18px" }}>
             Reading the markets…
@@ -865,6 +891,8 @@ function PerpsApp() {
                   <TableCell>
                     {(() => {
                       const n = nextCallAt(x.next?.callTime ?? null, x.interval, nowSec);
+                      if (keeperState(x.lastCall, x.settlingSince, x.interval, nowSec) === "paused")
+                        return <span className="verify-bad">Paused</span>;
                       return (
                         <>
                           {x.next && n.scheduled ? `#${x.next.id} · ` : ""}
@@ -1146,6 +1174,12 @@ function PerpsApp() {
                 </>
                 )}
               </div>
+              {m && keeperState(m.lastCall, m.settlingSince, m.interval, nowSec) === "paused" && (
+                <small className="verify-bad" style={{ display: "block" }}>
+                  No call is open for {m.coin}-PERP: its calls are paused (see Markets above), so nothing can be placed
+                  until the keeper resumes.
+                </small>
+              )}
               {form.ticket && m && ticket && (
                 <div className="ticket-note" style={{ flexDirection: "column", alignItems: "flex-start", gap: 4, fontSize: 13, padding: "10px 0" }}>
                   <span>

@@ -86,6 +86,23 @@ export function nextCallAt(scheduled: number | null, interval: number, now: numb
   return { at: (Math.floor(now / interval) + 1) * interval, scheduled: false };
 }
 
+/** A call left settling this long after its time means the keeper is behind (it settles within minutes when running). */
+export const LATE_AFTER = 1200;
+/** Grace past a missed call slot before the market counts as paused (the keeper schedules each call before its slot). */
+export const PAUSED_AFTER = 300;
+
+/**
+ * Whether the keeper is running a market's calls, from public events alone: "paused" when nothing is scheduled ahead
+ * and the last call it scheduled is more than a slot (plus grace) in the past, "late" when a past call is still
+ * settling well after its time, otherwise "running". `lastCall` is the latest call time ever scheduled for the market,
+ * `settlingSince` the time of its oldest call still settling (null if none).
+ */
+export function keeperState(lastCall: number | null, settlingSince: number | null, interval: number, now: number) {
+  if (lastCall === null || (lastCall <= now && now - lastCall > interval + PAUSED_AFTER)) return "paused" as const;
+  if (settlingSince !== null && now - settlingSince > LATE_AFTER) return "late" as const;
+  return "running" as const;
+}
+
 /** "4:05", or "1:02:03" past an hour; "0:00" once due. */
 export function clock(seconds: number) {
   const s = Math.max(0, Math.floor(seconds));

@@ -504,7 +504,10 @@ function Docs() {
             <strong>Who sees more.</strong> The perps keeper, run by the team, opens every sealed order with the operator key to clear the call,
             so it sees each order&apos;s size, side, limit and margin and the position it becomes. Anyone holding that key could read orders
             waiting in a call. The keeper also schedules calls, hedges, settles, accrues funding and liquidates; if it stops, calls are not
-            settled, and their orders can be taken back after the two-hour deadline.
+            settled, and their orders can be taken back after the two-hour deadline. The page shows this from public events alone: a
+            market is marked paused when no call is scheduled ahead and its last call is more than one slot (plus five minutes) in
+            the past, so nothing can be placed until the keeper resumes, and running late when one of its past calls is still
+            settling twenty minutes after its time.
           </p>
           <p>
             <strong>Who controls it.</strong> As with V2 spot, the HyperEVM pool, the perps contracts, the hedging desk and the lane are owned by
