@@ -451,7 +451,9 @@ function Docs() {
               profit or loss (funding counted, a loss never beyond the margin) and how far the mark is from liquidation, computed in your browser;
               a position within 5% of its liquidation level is flagged at the top of your account, with Add margin and Close. History lists
               each position closed (in which call, at what price) or liquidated and claimed, with what came back and the result, rebuilt
-              in your browser from your own sealed results.
+              in your browser from your own sealed results. Details on a position shows the call it opened in and when, its fill
+              price and size, its margin and leverage at entry, and its liquidation bucket with the price at which the whole bucket is
+              liquidated, read from your own sealed order and its result.
               Close joins the next call as a close order; the payout comes back as margin at that call&apos;s price. Margin adds margin
               to a position from one margin note of the same deposit, moving its liquidation level away, or takes some out as a margin
               note, as long as what stays is within 2x at the reference price and its liquidation level two grid steps from it. Both are

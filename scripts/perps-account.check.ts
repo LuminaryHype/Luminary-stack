@@ -77,6 +77,8 @@ assert.deepEqual(
   [PERP, true, 40_000n, REF, 480_000_000n, true],
   "0.04 BTC long at $60,000 with $480 of its margin",
 );
+assert.equal(pos.opened?.call, r1.id, "the call it opened in");
+assert.equal(pos.opened?.at, Number((await L.T.getFunction("calls")(r1.id)).callTime), "and that call's time");
 const notes = A.notes
   .filter((n) => n.kind === MARGIN && !n.spent)
   .map((n) => n.amount)
@@ -195,6 +197,8 @@ await appendQueued(L.tree);
 Bx = await (await openB()).syncPerps(TD);
 assert.deepEqual(Bx.positions.map((p) => [p.qty, p.margin, p.inTree]), [[short.qty, short.margin + 50_000_000n, true]], "the short holds $50 more");
 assert.ok(Bx.positions[0]!.bucket > short.bucket, "its liquidation level moved away (a short's rises)");
+assert.ok(short.opened, "the short knows the call it opened in");
+assert.deepEqual(Bx.positions[0]!.opened, short.opened, "kept through a take-back and a margin change");
 assert.equal(Bx.balance(USDC, MARGIN).spendable, bal0 - 50_000_000n, "taken from the margin note, its change kept");
 await Bx.adjustPerp(TD, Bx.positions[0]!, false, 30_000_000n);
 await appendQueued(L.tree);

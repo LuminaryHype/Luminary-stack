@@ -180,6 +180,7 @@ interface Market {
   coin: string;
   maxLevX10: number;
   mmBps: bigint;
+  step: bigint; // the liquidation grid's step, micro-USD (TicketBook.stepOf)
   listed: boolean;
   mark: number | null;
   paid: [bigint, bigint]; // funding paid per unit so far, longs and shorts (TicketDesk.paid)
@@ -240,6 +241,7 @@ async function loadMarkets(): Promise<{ markets: Market[]; calls: PastCall[] }> 
       coin,
       maxLevX10: Number(m.maxLeverageX10),
       mmBps: BigInt(await book.getFunction("mmOf")(id)),
+      step: BigInt(await book.getFunction("stepOf")(id)),
       listed: Boolean(m.listed),
       mark: mids
         ? Number(mids[coin])
@@ -257,6 +259,52 @@ async function loadMarkets(): Promise<{ markets: Market[]; calls: PastCall[] }> 
   // listed markets only, as above
   const calls = pastCalls(callLogs, now, 200).filter((c) => out.some((m) => m.id === c.market));
   return { markets: out, calls: calls.slice(0, 20) };
+}
+
+const utc = (t: number) => `${new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+
+/** What this browser knows of a position: the call it opened in, its fill, leverage at entry and liquidation bucket. */
+function PositionDetails({ p, mk, inRecent }: { p: Position; mk?: Market; inRecent: boolean }) {
+  const coin = mk?.coin ?? `#${p.market}`;
+  const notional = (Number(p.qty) * Number(p.entryPx)) / 1e12;
+  const margin = Number(p.margin) / 1e6;
+  const edge = mk?.step ? Number(p.bucket * mk.step) / 1e6 : null;
+  const row = (k: string, v: React.ReactNode) => (
+    <div style={{ display: "flex", gap: 12 }}>
+      <span className="muted" style={{ minWidth: 150 }}>
+        {k}
+      </span>
+      <span>{v}</span>
+    </div>
+  );
+  return (
+    <div style={{ display: "grid", gap: 6 }}>
+      {row(
+        "Opened",
+        p.opened ? (
+          <>
+            in call {inRecent ? <a href={`#call-${p.opened.call}`}>#{p.opened.call}</a> : `#${p.opened.call}`} ·{" "}
+            {utc(p.opened.at)}
+            {!inRecent && <span className="muted"> (older than the recent calls listed)</span>}
+          </>
+        ) : (
+          <span className="muted">its opening order was not found in this account&apos;s history</span>
+        ),
+      )}
+      {row("Filled at", `${usd(Number(p.entryPx) / 1e6)} for ${Number(p.qty) / 1e6} ${coin} (${usd(notional)})`)}
+      {row("Margin", `${usd(margin)} · ${(notional / margin).toFixed(2)}x at entry`)}
+      {row(
+        "Liquidation bucket",
+        p.long && p.bucket === 0n
+          ? "none: fully covered, never liquidated"
+          : `#${p.bucket}${edge !== null ? `: the whole bucket is liquidated once the reference is ${p.long ? "at or below" : "at or above"} ${usd(edge)}` : ""}`,
+      )}
+      <p className="ticket-note muted" style={{ margin: 0 }}>
+        When its call settled, the position&apos;s side and liquidation bucket went on chain, as every new position&apos;s do; its
+        size, margin and owner did not. These details come from your own sealed order and its result, read in this browser.
+      </p>
+    </div>
+  );
 }
 
 export default function V2Perps() {
@@ -311,6 +359,7 @@ function PerpsApp() {
     });
   // the position whose funding history is open (its commitment), and the times of the blocks its accruals are in
   const [fund, setFund] = useState<string | null>(null);
+  const [details, setDetails] = useState<string | null>(null); // the position whose details are open
   const [blockTimes, setBlockTimes] = useState<Record<number, number>>({});
   const timeOf = (block: number) => {
     if (blockTimes[block] === undefined)
@@ -846,7 +895,7 @@ function PerpsApp() {
                 const coin = markets?.find((x) => x.id === c.market)?.coin ?? `#${c.market}`;
                 const size = (v: number) => `${Math.abs(v).toLocaleString("en", { maximumFractionDigits: 6 })} ${coin}`;
                 return (
-                  <TableRow key={c.id}>
+                  <TableRow key={c.id} id={`call-${c.id}`}>
                     <TableCell>
                       #{c.id} · {new Date(c.callTime * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC
                     </TableCell>
@@ -1089,6 +1138,7 @@ function PerpsApp() {
                   const exit = watch.exits[key];
                   const editing = ex?.key === key ? ex : null;
                   const funded = fund === String(p.commitment) ? fundingHistory(p, H.funding) : null;
+                  const shown = details === String(p.commitment);
                   const delta = open ? (() => { try { return parseUnits(open.usd || "0", 6); } catch { return 0n; } })() : 0n;
                   const preview = (add: boolean) =>
                     usd(Number(liqLevel(p.long, p.qty, p.entryPx, add ? p.margin + delta : p.margin - delta, mk?.mmBps ?? 100n)) / 1e6);
@@ -1154,6 +1204,9 @@ function PerpsApp() {
                             >
                               Margin
                             </Button>
+                            <Button variant="outline" onClick={() => setDetails(shown ? null : String(p.commitment))}>
+                              Details
+                            </Button>
                             <Button variant="outline" onClick={() => setFund(funded ? null : String(p.commitment))}>
                               Funding
                             </Button>
@@ -1172,6 +1225,13 @@ function PerpsApp() {
                         )}
                       </TableCell>
                     </TableRow>
+                    {shown && !dead && (
+                      <TableRow>
+                        <TableCell colSpan={8} style={{ whiteSpace: "normal" }}>
+                          <PositionDetails p={p} mk={mk} inRecent={!!p.opened && !!calls?.some((c) => c.id === p.opened!.call)} />
+                        </TableCell>
+                      </TableRow>
+                    )}
                     {funded && !dead && (
                       <TableRow>
                         <TableCell colSpan={8} style={{ whiteSpace: "normal" }}>

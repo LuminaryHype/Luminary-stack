@@ -146,6 +146,8 @@ export interface Position {
   inTree: boolean;
   /** Set once its bucket generation was liquidated: the price, and what is left to claim (quote micro-units). */
   liquidated?: { px: bigint; payout: bigint } | null;
+  /** The call it opened in and that call's time, when this account's own order for it was found (null otherwise). */
+  opened?: { call: number; at: number } | null;
 }
 
 const abi = AbiCoder.defaultAbiCoder();
@@ -635,6 +637,10 @@ export class V2LiveAccount {
     this.funding = funding;
     const desk_ = new Contract(desk, TICKETS, this.rpc);
     const callOf = new Map<number, PerpOrder["call"]>();
+    // a position keeps its market, side, entry and funding start through a take-back, a margin change or a partial close
+    const keyOf = (t: { market: number; long: boolean; entryPx: bigint; paid0: [bigint, bigint] }) =>
+      `${t.market}:${t.long}:${t.entryPx}:${t.paid0[0]}:${t.paid0[1]}`;
+    const openedIn = new Map<string, { call: number; at: number }>();
     for (const m of mine.values()) {
       const o = m.order;
       if (!quotes.has(m.market)) quotes.set(m.market, await this.perpQuote(desk, m.market));
@@ -699,6 +705,11 @@ export class V2LiveAccount {
       const refund = noteV2(MARGIN, quote, (o.margin - mq) * unit, 0n, o.owner, blind(o.salt, 1n), o.label);
       add(refund, { kind: MARGIN, asset: quote, amount: (o.margin - mq) * unit, blinding: blind(o.salt, 1n), label: o.label, commitment: refund });
       if (q > 0n)
+        openedIn.set(keyOf({ market: m.market, long: o.long, entryPx: px, paid0: paid }), {
+          call: m.id,
+          at: call?.callTime ?? Number((await desk_.getFunction("calls")(m.id)).callTime),
+        });
+      if (q > 0n)
         tickets.push({ market: m.market, long: o.long, qty: q, entryPx: px, margin: mq, paid0: paid, bucket, gen, blinding: blind(o.salt, 0n), label: o.label, commitment: ticketNote(market, o.long, q, px, mq, paid, bucket, gen, o.owner, blind(o.salt, 0n), o.label) });
     }
     const book = new Contract(String(await desk_.getFunction("book")()), BOOK, this.rpc);
@@ -737,7 +748,7 @@ export class V2LiveAccount {
         if (next) tickets.push(next);
         continue;
       }
-      this.positions.push({ ...t, index: i, inTree: i < this.leaves.length, liquidated: dead });
+      this.positions.push({ ...t, index: i, inTree: i < this.leaves.length, liquidated: dead, opened: openedIn.get(keyOf(t)) ?? null });
     }
     for (const n of extra) if (n.amount > 0n && !this.notes.some((x) => x.commitment === n.commitment) && !(await spent(n.commitment, n.index))) this.notes.push({ ...n, spent: false });
     // newest call first; a liquidation has no call, so it goes first
