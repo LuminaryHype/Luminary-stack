@@ -499,6 +499,12 @@ function PerpsApp() {
   const marginH = H?.balance(BigInt(NET.usdc), MARGIN);
   const marginE = NET.usdcE ? E?.balance(BigInt(NET.usdcE), MARGIN) : undefined;
   const fmt = (v?: bigint) => (v === undefined ? "—" : usd(Number(v) / 1e6));
+  // the order sizes this market takes at the order's limit (as place() sizes it): 0.001 of the asset to its largest
+  const limNow = Number(form.limit.trim() || NaN);
+  const atPx = limNow > 0 ? limNow : (m?.mark || (NET.local ? 60_000 : 0)) * (form.long ? 1.005 : 0.995);
+  const range = m && atPx > 0 ? { min: Math.ceil(atPx * 0.001 * 100) / 100, max: Math.floor((atPx * Number(m.maxQty)) / 1e4) / 100 } : null;
+  const sizeNow = Number(form.sizeUsd);
+  const outside = !!range && sizeNow > 0 && (sizeNow < range.min || sizeNow > range.max);
 
   const place = () =>
     run("Placing a sealed order (proven on this device)", async () => {
@@ -1016,6 +1022,13 @@ function PerpsApp() {
                   Place sealed order
                 </Button>
               </div>
+              {range && m && (
+                <small className={outside ? "verify-bad" : "muted"} style={{ display: "block" }}>
+                  {range.max < range.min
+                    ? `${m.coin}-PERP takes no order right now: its largest order is under 0.001 ${m.coin}.`
+                    : `${m.coin}-PERP orders: ${usd(range.min)} to ${usd(range.max)} (0.001 to ${Number(m.maxQty) / 1e6} ${m.coin}) at ${limNow > 0 ? "your limit" : "the mark"}.`}
+                </small>
+              )}
               <small className="muted">
                 Size in USD at the limit; margin = size / leverage (a short keeps 1% more, so it can fill a little
                 above its limit). With no limit it is a market order, its limit 0.5% through the mark. A long fills

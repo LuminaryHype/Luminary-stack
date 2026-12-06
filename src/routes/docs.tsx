@@ -426,6 +426,7 @@ function Docs() {
               wallet does not appear. With no limit price it is a market order, its limit 0.5% through the mark; or type a limit
               price: a long fills only if the call&apos;s price is at or below it, a short at or above, and otherwise the margin comes
               back. The size is counted at the limit, and a short keeps 1% more margin so it can still fill a little above its limit.
+              Under the form, the page shows the sizes the market takes at that limit (or at the mark), in red when yours is outside them.
             </li>
             <li>
               <strong>Until filled, stops and take-profits.</strong> These run in your browser, only while the perps page is open there.
