@@ -668,8 +668,12 @@ function PerpsApp() {
       const closing = H.perpOrders.some(
         (o) => o.close && (o.status === "resting" || o.status === "voided") && positionKey({ market: o.market, ...o.order }) === key,
       );
+      // over only on evidence (liquidated, or closed in History), never because a sync missed it
+      const [mkt, side, entry] = key.split(":");
+      const ended = H.perpHistory.some((h) => String(h.market) === mkt && (h.long ? "L" : "S") === side && String(h.entryPx) === entry);
       if (!p || p.liquidated) {
-        if (!closing) setWatch((w) => ({ ...w, exits: Object.fromEntries(Object.entries(w.exits).filter(([k]) => k !== key)) })); // over
+        if (!closing && (p?.liquidated || ended))
+          setWatch((w) => ({ ...w, exits: Object.fromEntries(Object.entries(w.exits).filter(([k]) => k !== key)) }));
         continue;
       }
       const mk = markets.find((x) => x.id === p.market);

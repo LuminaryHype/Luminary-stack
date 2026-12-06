@@ -671,9 +671,12 @@ export class V2LiveAccount {
       } catch {
         continue; // a result that does not parse is ignored (the outputs it would describe are never trusted anyway)
       }
-      entry.filled = q;
+      if (q > o.qty) continue; // more than the order: a wrong result, ignored
       const mq = o.qty === 0n ? 0n : (o.margin * q) / o.qty;
       const market = BigInt(m.market);
+      // what filled is believed only once the output it implies is in the pool (an open's margin refund, a close's payout)
+      const implied = o.close ? noteV2(MARGIN, quote, payout * unit, 0n, o.owner, blind(o.salt, 0n), o.label) : noteV2(MARGIN, quote, (o.margin - mq) * unit, 0n, o.owner, blind(o.salt, 1n), o.label);
+      if (at.has(implied)) entry.filled = q;
       if (o.close) {
         if (q > 0n)
           this.perpHistory.push({
