@@ -421,7 +421,18 @@ function Docs() {
             <li>
               <strong>Placing an order.</strong> Choose long or short, a size in USD and the leverage. The page proves the order on your device
               (<code>ticket_order</code>), seals it to the keeper&apos;s operator key and to you, and Luminary&apos;s relayer sends it, so your
-              wallet does not appear. Its limit sits 0.5% through the mark.
+              wallet does not appear. With no limit price it is a market order, its limit 0.5% through the mark; or type a limit
+              price: a long fills only if the call&apos;s price is at or below it, a short at or above, and otherwise the margin comes
+              back. The size is counted at the limit, and a short keeps 1% more margin so it can still fill a little above its limit.
+            </li>
+            <li>
+              <strong>Until filled, stops and take-profits.</strong> These run in your browser, only while the perps page is open there.
+              A limit order marked Until filled is placed again into each call until it fills: an unfilled one (or the part left after
+              a partial fill) goes into the next call, and one whose call was voided is taken back first. Exits on a position set a stop
+              and a take-profit: when HyperCore&apos;s mark reaches either, the page closes the whole position in the next call. That close
+              fills at the call&apos;s price, which can be worse than the level, and nothing is placed while the page is closed. Each
+              placement is an ordinary order (proven on your device, sent by the relayer); the levels themselves stay in your browser
+              and are sent nowhere.
             </li>
             <li>
               <strong>The call.</strong> At the call time the call is pinned at HyperCore&apos;s oracle price, or voided if the mark disagrees

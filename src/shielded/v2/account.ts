@@ -248,6 +248,8 @@ export interface PerpOrder {
   market: number;
   settled: boolean;
   status: "resting" | "settled" | "voided" | "cancelled" | "reclaimed";
+  /** A settled order: how much of its size filled (asset micro-units), once the keeper's sealed result opens. */
+  filled: bigint | null;
   call: { settled: boolean; voided: boolean; pinnedAt: number; callTime: number } | null;
 }
 
@@ -646,7 +648,7 @@ export class V2LiveAccount {
           const c = noteV2(MARGIN, quote, o.margin * unit, 0n, o.owner, back, o.label);
           add(c, { kind: MARGIN, asset: quote, amount: o.margin * unit, blinding: back, label: o.label, commitment: c });
         }
-        this.perpOrders.push({ ...base, settled: false, status: reclaimed.get(m.commitment) ? "cancelled" : "reclaimed", call: null });
+        this.perpOrders.push({ ...base, settled: false, status: reclaimed.get(m.commitment) ? "cancelled" : "reclaimed", filled: null, call: null });
         continue;
       }
       if (!results.has(m.id) && !callOf.has(m.id)) {
@@ -654,7 +656,8 @@ export class V2LiveAccount {
         callOf.set(m.id, { settled: Boolean(c.settled), voided: Boolean(c.voided), pinnedAt: Number(c.pinnedAt), callTime: Number(c.callTime) });
       }
       const call = results.has(m.id) ? null : callOf.get(m.id)!;
-      this.perpOrders.push({ ...base, settled: results.has(m.id), status: results.has(m.id) ? "settled" : call?.voided ? "voided" : "resting", call });
+      const entry: PerpOrder = { ...base, settled: results.has(m.id), status: results.has(m.id) ? "settled" : call?.voided ? "voided" : "resting", filled: null, call };
+      this.perpOrders.push(entry);
       const sealed = results.get(m.id)?.[m.slot];
       if (!sealed || sealed === "0x") continue;
       const plain = await openAny(sealed, { viewPriv: this.keys.viewPriv, pqSecret: this.pq.secretKey }).catch(() => null);
@@ -668,6 +671,7 @@ export class V2LiveAccount {
       } catch {
         continue; // a result that does not parse is ignored (the outputs it would describe are never trusted anyway)
       }
+      entry.filled = q;
       const mq = o.qty === 0n ? 0n : (o.margin * q) / o.qty;
       const market = BigInt(m.market);
       if (o.close) {
@@ -910,7 +914,8 @@ export class V2LiveAccount {
   /**
    * Opens a perps position in collecting call `id` of TicketDesk `desk`: long or short `qty` (asset micro-units) at no
    * worse than `limitUsd` (micro-USD), locking `margin` (quote micro-units) from one margin note; the rest is change. The
-   * side stays private (ticket_order). Leverage and the liquidation distance are checked at clearing.
+   * side stays private (ticket_order). Leverage and the liquidation distance are checked at clearing. Returns the order's
+   * commitment (its key in perpOrders).
    */
   async openPerp(desk: string, id: number, o: { long: boolean; qty: bigint; limitUsd: bigint; margin: bigint }) {
     const d = new Contract(desk, TICKETS, this.rpc);
@@ -936,11 +941,13 @@ export class V2LiveAccount {
       quote_token: BigInt(quote), quote_unit: unit, close: false, side: false, bucket: 0n, gen: 0n, asp_root: asp?.root ?? 0n, min_margin: BigInt(await d.getFunction("minMargin")()), context,
     });
     const placement = { root: hex(rootOf(this.leaves)), nullifier: hex(spent), change: hex(change), commitment: hex(commitment), close: false, side: false, bucket: 0n, gen: 0n, aspRoot: hex(asp?.root ?? 0n) };
-    return this.d.send(desk, TICKETS.encodeFunctionData("placeOrder", [id, placement, proof, sealed]));
+    await this.d.send(desk, TICKETS.encodeFunctionData("placeOrder", [id, placement, proof, sealed]));
+    return commitment;
   }
 
   /** Closes position `pos` whole in collecting call `id`: a close order carrying the ticket (its side, bucket and
-   *  generation are public, so a liquidated one is refused). The payout comes back as margin at settlement. */
+   *  generation are public, so a liquidated one is refused). The payout comes back as margin at settlement. Returns the
+   *  order's commitment. */
   async closePerp(desk: string, id: number, pos: Position) {
     const d = new Contract(desk, TICKETS, this.rpc);
     const { quote, unit } = await this.perpQuote(desk, pos.market);
@@ -957,7 +964,8 @@ export class V2LiveAccount {
       quote_token: BigInt(quote), quote_unit: unit, close: true, side: pos.long, bucket: pos.bucket, gen: pos.gen, asp_root: 0n, min_margin: BigInt(await d.getFunction("minMargin")()), context,
     });
     const placement = { root: hex(rootOf(this.leaves)), nullifier: hex(spent), change: hex(0n), commitment: hex(commitment), close: true, side: pos.long, bucket: pos.bucket, gen: pos.gen, aspRoot: hex(0n) };
-    return this.d.send(desk, TICKETS.encodeFunctionData("placeOrder", [id, placement, proof, sealed]));
+    await this.d.send(desk, TICKETS.encodeFunctionData("placeOrder", [id, placement, proof, sealed]));
+    return commitment;
   }
 
   /**

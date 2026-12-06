@@ -2,7 +2,7 @@
 // clearing calls, orders counted net of reclaims, prices and sizes out of micro-units, sign of the net from the hedge.
 import assert from "node:assert/strict";
 import type { Log } from "ethers";
-import { CALL_EVENTS, CALL_TOPICS, CANCEL_LEAD, SETTLE_DEADLINE, clock, nextCallAt, pastCalls, takeBack } from "./perpsCalls";
+import { CALL_EVENTS, CALL_TOPICS, CANCEL_LEAD, SETTLE_DEADLINE, clock, exitHit, exitProblem, nextCallAt, pastCalls, positionKey, takeBack } from "./perpsCalls";
 
 let n = 0;
 const log = (name: string, args: unknown[]) => {
@@ -64,3 +64,23 @@ assert.equal(takeBack(call({ pinnedAt: 1810 }), 1810 + SETTLE_DEADLINE - 1), nul
 assert.equal(takeBack(call({ pinnedAt: 1810 }), 1810 + SETTLE_DEADLINE), "abandon", "unsettled past the deadline: abandon, then reclaim");
 assert.equal(takeBack(call({ pinnedAt: 1810, settled: true }), 99999), null, "settled: nothing to take back");
 console.log("perpsCalls.check: take-back ok");
+
+// exits watched in the browser: a long stops below and takes profit above the mark, a short the other way
+{
+  const e = { stop: 58_000, take: 63_000 };
+  assert.equal(exitHit(true, 60_000, e), null);
+  assert.equal(exitHit(true, 58_000, e), "stop", "a long's stop: at or below");
+  assert.equal(exitHit(true, 63_500, e), "take", "a long's take-profit: at or above");
+  const s = { stop: 63_000, take: 58_000 };
+  assert.equal(exitHit(false, 63_000, s), "stop", "a short's stop: at or above");
+  assert.equal(exitHit(false, 57_000, s), "take", "a short's take-profit: at or below");
+  assert.equal(exitHit(false, 60_000, {}), null, "nothing set");
+  assert.equal(exitProblem(true, 60_000, e), null);
+  assert.match(exitProblem(true, 60_000, { stop: 61_000 })!, /below/, "a long's stop above the mark would fire at once");
+  assert.match(exitProblem(false, 60_000, { take: 61_000 })!, /below/);
+  assert.match(exitProblem(true, 60_000, { take: 0 })!, /take-profit/);
+  const p = { market: 201, long: true, entryPx: 60_000_000_000n, paid0: [5n, 7n] as [bigint, bigint] };
+  assert.equal(positionKey(p), positionKey({ ...p, qty: 1n, margin: 9n } as typeof p), "size and margin are not in the key");
+  assert.notEqual(positionKey(p), positionKey({ ...p, long: false }));
+}
+console.log("perpsCalls.check: exits ok");

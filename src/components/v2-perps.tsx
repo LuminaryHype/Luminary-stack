@@ -3,7 +3,8 @@
 // 31337-v2.json, anvil's dev wallets). An account unlocks with one signature (V1's), keeps its perps balance as margin
 // notes on the HyperEVM pool, deposits and withdraws margin on Elysium and moves it both ways over the lane (Elysium <->
 // HyperEVM; a move still on the lane is kept in this browser to finish later), opens sealed long or short
-// orders into the next call, and sees its positions (each rebuilt from what the keeper sealed back and found in the
+// orders into the next call (a limit price optional; kept until filled, and stops and take-profits on positions, are
+// watched by this page while it is open), and sees its positions (each rebuilt from what the keeper sealed back and found in the
 // pool, never trusted). On HyperEVM every transaction after the deposit goes through Luminary's relayer (a V2 proof
 // needs a big block); deposits stay with the wallet, on Elysium.
 import {
@@ -38,13 +39,24 @@ import { type PerpOrder, type Position, V2LiveAccount } from "@/shielded/v2/acco
 import { HYPEREVM, getLogsPaced, rpcFor } from "@/shielded/v2/hyperevm";
 import { type Lane, laneHash } from "@/shielded/v2/lane";
 import { NOTE_KIND } from "@/shielded/v2/notes";
-import { CALL_TOPICS, type PastCall, clock, nextCallAt, pastCalls, takeBack } from "@/shielded/v2/perpsCalls";
+import {
+  CALL_TOPICS,
+  type Exit,
+  type PastCall,
+  clock,
+  exitHit,
+  exitProblem,
+  nextCallAt,
+  pastCalls,
+  positionKey,
+  takeBack,
+} from "@/shielded/v2/perpsCalls";
 import { liqDistance, liqLevel, pnlAt } from "@/shielded/v2/tickets";
 
 const LIVE = import.meta.env.VITE_PERPS_LIVE?.trim() === "true";
 const MARGIN = NOTE_KIND.Margin;
 const ANVIL = "test test test test test test test test test test test junk";
-const deployments = import.meta.glob("../../contracts/deployments/*-v2.json", {
+const deployments = import.meta.glob("../../contracts/deployments/*-v2{,-operator}.json", {
   eager: true,
   import: "default",
 }) as Record<string, Record<string, string> | undefined>;
@@ -140,6 +152,24 @@ const loadPending = (): Pending | null => {
   }
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/**
+ * What this browser watches while the page is open: exits (a stop, a take-profit) by position key, limit orders kept
+ * until filled (placed again into each call while unfilled; the order's commitment is the current one), and the closes
+ * an exit placed (taken back if their call is voided, so the exit can fire again). Nothing of it leaves the browser.
+ */
+type Keep = { market: number; long: boolean; qty: string; limitUsd: string; margin: string; order: string };
+type Watch = { exits: Record<string, Exit>; keeps: Keep[]; closes: string[] };
+const WATCH = "luminary.perps.watch";
+const NO_WATCH: Watch = { exits: {}, keeps: [], closes: [] };
+const loadWatch = (): Watch => {
+  try {
+    return { ...NO_WATCH, ...(JSON.parse(localStorage.getItem(WATCH) ?? "{}") as Partial<Watch>) };
+  } catch {
+    return NO_WATCH;
+  }
+};
+const MIN_QTY = 1_000n; // ticket_order: 0.001 of the asset at least
+const MIN_MARGIN = 1_000_000n; // TicketDesk.minMargin at launch: a smaller remainder is not placed again
 const BOOK = new Interface([
   "function stepOf(uint32) view returns (uint256)",
   "function mmOf(uint32) view returns (uint16)",
@@ -261,12 +291,22 @@ function PerpsApp() {
   const [E, setE] = useState<V2LiveAccount | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState({ market: "", long: true, sizeUsd: "20", lev: "2", move: "10" });
+  const [form, setForm] = useState({ market: "", long: true, sizeUsd: "20", lev: "2", move: "10", limit: "", keep: false });
   const [, setTick] = useState(0);
   // the position whose margin is being changed (its commitment), and the dollar amount typed
   const [adj, setAdj] = useState<{ key: string; usd: string } | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   useEffect(() => setPending(loadPending()), []);
+  const [watch, setWatchState] = useState<Watch>(NO_WATCH);
+  useEffect(() => setWatchState(loadWatch()), []);
+  const setWatch = (f: (w: Watch) => Watch) =>
+    setWatchState((w) => {
+      const n = f(w);
+      localStorage.setItem(WATCH, JSON.stringify(n));
+      return n;
+    });
+  // the position whose exits are being set (its key), and the prices typed
+  const [ex, setEx] = useState<{ key: string; stop: string; take: string } | null>(null);
   // HyperCore's mids every 5 s: the marks the Markets table and each position's P&L are read at (none on the local chain)
   const [mids, setMids] = useState<Record<string, number>>({});
   useEffect(() => {
@@ -451,11 +491,22 @@ function PerpsApp() {
       const mark = m.mark ?? 0;
       if (!mark && !NET.local) throw new Error("no price from HyperCore right now");
       const px = mark || 60_000;
+      const lim = form.limit.trim() ? Number(form.limit) : null;
+      if (lim !== null && !(lim > 0)) throw new Error("the limit price must be a number above 0");
+      const limit = lim ?? px * (form.long ? 1.005 : 0.995); // a market order: 0.5% through the mark
       const size = Number(form.sizeUsd);
-      const qty = BigInt(Math.floor((size / px) * 1e6));
-      const margin = BigInt(Math.ceil((size / Number(form.lev)) * 1e6));
-      const limitUsd = BigInt(Math.round(px * (form.long ? 1.005 : 0.995) * 1e6)); // 0.5% through the mark
-      await H.openPerp(NET.desk, m.next.id, { long: form.long, qty, limitUsd, margin });
+      // sized at the limit, so a long that fills (at or below it) stays within the leverage; a short fills at or above its
+      // limit, so it keeps 1% more margin and can still fill up to 1% above it
+      const qty = BigInt(Math.floor((size / limit) * 1e6));
+      if (qty < MIN_QTY) throw new Error(`the smallest order is 0.001 of the asset: about ${usd(limit * 0.001)} here`);
+      const margin = BigInt(Math.ceil((size / Number(form.lev)) * (form.long ? 1 : 1.01) * 1e6));
+      const limitUsd = BigInt(Math.round(limit * 1e6));
+      const order = await H.openPerp(NET.desk, m.next.id, { long: form.long, qty, limitUsd, margin });
+      if (lim !== null && form.keep)
+        setWatch((w) => ({
+          ...w,
+          keeps: [...w.keeps, { market: m.id, long: form.long, qty: String(qty), limitUsd: String(limitUsd), margin: String(margin), order: String(order) }],
+        }));
       await refresh();
     });
 
@@ -579,6 +630,80 @@ function PerpsApp() {
   const finish = () => run("Finishing the move over the lane", async () => pending && finishLane(pending));
   // only this account's own lane (its exit address)
   const mine = pending && H && H.exitAddress(pending.j) === getAddress(pending.lane.exit) ? pending : null;
+
+  // exits and kept limit orders, watched every 10 s while the page is open (one action at a time): a voided order this
+  // page placed is taken back first, then a kept limit order that did not fill (or filled in part) is placed again into
+  // its market's next call, then a position whose mark reached its stop or take-profit is closed in the next call
+  const step = async () => {
+    if (!H || !markets || busy) return;
+    const exits = Object.entries(watch.exits);
+    if (!exits.length && !watch.keeps.length) return;
+    if (nowSec % 60 === 0) return refresh(); // settlements are read by a sync
+    const byC = new Map(H.perpOrders.map((o) => [String(o.commitment), o]));
+    const voided = [...watch.keeps.map((k) => k.order), ...watch.closes].map((c) => byC.get(c)).find((o) => o?.status === "voided");
+    if (voided) return takeBackOrder(voided);
+    for (const k of watch.keeps) {
+      const o = byC.get(k.order);
+      if (!o || o.status === "resting" || o.status === "voided") continue;
+      const [qty, margin] = [BigInt(k.qty), BigInt(k.margin)];
+      const left = o.status === "cancelled" ? 0n : o.status === "reclaimed" ? qty : o.filled === null ? null : qty - o.filled;
+      if (left === null) continue; // its result is not read yet
+      const rest = (margin * left) / qty;
+      if (left < MIN_QTY || rest < MIN_MARGIN) {
+        // filled (what is left is under the smallest order), or cancelled by hand
+        setWatch((w) => ({ ...w, keeps: w.keeps.filter((x) => x.order !== k.order) }));
+        continue;
+      }
+      const next = markets.find((x) => x.id === k.market)?.next;
+      // its margin came back as a note: wait until the note is in the tree
+      if (!next || !H.notes.some((n) => n.kind === MARGIN && n.inTree && !n.spent && n.amount >= rest)) continue;
+      return run(`Placing the limit order again, into call #${next.id} (proven on this device)`, async () => {
+        const order = await H.openPerp(NET.desk, next.id, { long: k.long, qty: left, limitUsd: BigInt(k.limitUsd), margin: rest });
+        setWatch((w) => ({ ...w, keeps: w.keeps.map((x) => (x.order === k.order ? { ...x, qty: String(left), margin: String(rest), order: String(order) } : x)) }));
+        await refresh();
+      });
+    }
+    for (const [key, e] of exits) {
+      const p = H.positions.find((x) => positionKey(x) === key);
+      const closing = H.perpOrders.some(
+        (o) => o.close && (o.status === "resting" || o.status === "voided") && positionKey({ market: o.market, ...o.order }) === key,
+      );
+      if (!p || p.liquidated) {
+        if (!closing) setWatch((w) => ({ ...w, exits: Object.fromEntries(Object.entries(w.exits).filter(([k]) => k !== key)) })); // over
+        continue;
+      }
+      const mk = markets.find((x) => x.id === p.market);
+      const mark = markOf(mk);
+      const hit = mark && !closing && p.inTree ? exitHit(p.long, mark, e) : null;
+      if (!hit || !mk?.next) continue;
+      const next = mk.next;
+      return run(`${hit === "stop" ? "Stop" : "Take-profit"} reached at ${usd(mark!)}: closing the position in call #${next.id} (proven on this device)`, async () => {
+        const order = await H.closePerp(NET.desk, next.id, p);
+        setWatch((w) => ({ ...w, closes: [...w.closes.filter((c) => byC.has(c) && ["resting", "voided"].includes(byC.get(c)!.status)), String(order)] }));
+        await refresh();
+      });
+    }
+  };
+  useEffect(() => {
+    if (nowSec % 10 === 0) void step();
+  }, [nowSec]); // eslint-disable-line react-hooks/exhaustive-deps
+  const watching = Object.keys(watch.exits).length + watch.keeps.length;
+
+  const saveExit = (p: Position) => {
+    if (!ex) return;
+    const mark = markOf(markets?.find((x) => x.id === p.market));
+    const e: Exit = { stop: ex.stop.trim() ? Number(ex.stop) : undefined, take: ex.take.trim() ? Number(ex.take) : undefined };
+    const problem = !mark ? "no mark right now" : exitProblem(p.long, mark, e);
+    if (problem) return setError(`Exit not set: ${problem}.`);
+    setError(null);
+    setWatch((w) => {
+      const exits = { ...w.exits };
+      if (e.stop || e.take) exits[ex.key] = e;
+      else delete exits[ex.key];
+      return { ...w, exits };
+    });
+    setEx(null);
+  };
 
   // open positions whose mark is within 5% of their liquidation level (or past it): warned about at the top of the account
   const atRisk = (H?.positions ?? []).flatMap((p) => {
@@ -843,6 +968,24 @@ function PerpsApp() {
                   <option value="1">1x</option>
                   <option value="2">2x</option>
                 </select>
+                <Input
+                  style={{ maxWidth: 130 }}
+                  inputMode="decimal"
+                  placeholder="Limit (market)"
+                  value={form.limit}
+                  onChange={(e) => setForm((f) => ({ ...f, limit: e.target.value }))}
+                  aria-label="Limit price in USD"
+                />
+                {form.limit.trim() && (
+                  <label className="muted" style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                    <input
+                      type="checkbox"
+                      checked={form.keep}
+                      onChange={(e) => setForm((f) => ({ ...f, keep: e.target.checked }))}
+                    />
+                    Until filled
+                  </label>
+                )}
                 <Button
                   className="main-button"
                   disabled={!!busy || !m?.next}
@@ -852,8 +995,11 @@ function PerpsApp() {
                 </Button>
               </div>
               <small className="muted">
-                Size in USD at the mark; margin = size / leverage; the limit sits 0.5% through the
-                mark. The order joins call #{m?.next?.id ?? "—"} and nobody sees it before the call.
+                Size in USD at the limit; margin = size / leverage (a short keeps 1% more, so it can fill a little
+                above its limit). With no limit it is a market order, its limit 0.5% through the mark. A long fills
+                only if the call&apos;s price is at or below its limit, a short at or above; otherwise its margin comes
+                back. The order joins call #{m?.next?.id ?? "—"} and nobody sees it before the call. Until filled:
+                this page places it again into each call until it fills, while it stays open.
               </small>
             </>
           )}
@@ -863,6 +1009,12 @@ function PerpsApp() {
             </p>
           )}
           {error && <p className="ticket-note verify-bad">{error}</p>}
+          {H && watching > 0 && (
+            <p className="ticket-note">
+              This page is watching {watching} {watching === 1 ? "stop, take-profit or limit order" : "stops, take-profits and limit orders"}. They
+              run in this browser only, while this page is open: close it and nothing fires.
+            </p>
+          )}
         </div>
         {H && (
           <Table>
@@ -898,6 +1050,9 @@ function PerpsApp() {
                   const away = mark ? liqDistance(p.long, liq, mark) : null;
                   const dead = p.liquidated;
                   const open = adj?.key === String(p.commitment) ? adj : null;
+                  const key = positionKey(p);
+                  const exit = watch.exits[key];
+                  const editing = ex?.key === key ? ex : null;
                   const delta = open ? (() => { try { return parseUnits(open.usd || "0", 6); } catch { return 0n; } })() : 0n;
                   const preview = (add: boolean) =>
                     usd(Number(liqLevel(p.long, p.qty, p.entryPx, add ? p.margin + delta : p.margin - delta, mk?.mmBps ?? 100n)) / 1e6);
@@ -963,6 +1118,14 @@ function PerpsApp() {
                             >
                               Margin
                             </Button>
+                            <Button
+                              variant="outline"
+                              onClick={() =>
+                                setEx(editing ? null : { key, stop: exit?.stop ? String(exit.stop) : "", take: exit?.take ? String(exit.take) : "" })
+                              }
+                            >
+                              Exits
+                            </Button>
                             <Button variant="outline" disabled={!!busy || !p.inTree} onClick={() => void close(p)}>
                               Close
                             </Button>
@@ -970,6 +1133,49 @@ function PerpsApp() {
                         )}
                       </TableCell>
                     </TableRow>
+                    {exit && !dead && !editing && (
+                      <TableRow>
+                        <TableCell colSpan={8} className="muted" style={{ whiteSpace: "normal" }}>
+                          Watched in this browser:
+                          {exit.stop ? ` stop ${usd(exit.stop)}` : ""}
+                          {exit.stop && exit.take ? " ·" : ""}
+                          {exit.take ? ` take-profit ${usd(exit.take)}` : ""}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {editing && !dead && (
+                      <TableRow>
+                        <TableCell colSpan={8} style={{ whiteSpace: "normal" }}>
+                          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                            <span className="muted">Stop, USD</span>
+                            <Input
+                              style={{ width: 120 }}
+                              inputMode="decimal"
+                              placeholder={p.long ? "below the mark" : "above the mark"}
+                              value={editing.stop}
+                              onChange={(e) => setEx({ ...editing, stop: e.target.value })}
+                            />
+                            <span className="muted">Take-profit, USD</span>
+                            <Input
+                              style={{ width: 120 }}
+                              inputMode="decimal"
+                              placeholder={p.long ? "above the mark" : "below the mark"}
+                              value={editing.take}
+                              onChange={(e) => setEx({ ...editing, take: e.target.value })}
+                            />
+                            <Button variant="outline" onClick={() => saveExit(p)}>
+                              Save
+                            </Button>
+                          </div>
+                          <p className="ticket-note muted">
+                            When the mark reaches the stop or the take-profit, this page closes the whole position in the next call
+                            (proven on this device, sent by the relayer). It fills at that call&apos;s price, which can be worse than
+                            the level, and only while this page stays open in this browser: nothing is sent anywhere before. Leave
+                            both empty and Save to remove them.
+                          </p>
+                        </TableCell>
+                      </TableRow>
+                    )}
                     {open && !dead && (
                       <TableRow>
                         <TableCell colSpan={8} style={{ whiteSpace: "normal" }}>
@@ -1035,7 +1241,16 @@ function PerpsApp() {
                           {o.order.long ? "long" : "short"}
                         </strong>
                       </TableCell>
-                      <TableCell>{(Number(o.order.qty) / 1e6).toString()}</TableCell>
+                      <TableCell>
+                        {(Number(o.order.qty) / 1e6).toString()}
+                        {!o.close && (
+                          <span className="muted">
+                            {" "}
+                            · limit {usd(Number(o.order.limitUsd) / 1e6)}
+                            {watch.keeps.some((k) => k.order === String(o.commitment)) ? ", until filled" : ""}
+                          </span>
+                        )}
+                      </TableCell>
                       <TableCell>
                         #{o.id}
                         {at ? ` · ${new Date(at * 1000).toISOString().slice(11, 16)} UTC` : ""}

@@ -109,3 +109,26 @@ export function takeBack(c: { settled: boolean; voided: boolean; pinnedAt: numbe
   if (!c.pinnedAt) return now < c.callTime - CANCEL_LEAD ? ("cancel" as const) : null;
   return now >= c.pinnedAt + SETTLE_DEADLINE ? ("abandon" as const) : null;
 }
+
+/** A stop and a take-profit (USD) set on a position in this browser; the page watches the mark for them. */
+export type Exit = { stop?: number; take?: number };
+
+/** Which exit the mark has reached, if any: the stop (against the position) or the take-profit (for it). */
+export function exitHit(long: boolean, mark: number, e: Exit) {
+  if (e.stop && (long ? mark <= e.stop : mark >= e.stop)) return "stop" as const;
+  if (e.take && (long ? mark >= e.take : mark <= e.take)) return "take" as const;
+  return null;
+}
+
+/** Why an exit cannot be set at `mark`, or null: a long's stop sits below the mark and its take-profit above (a short's
+ *  the other way), so neither fires the moment it is saved. */
+export function exitProblem(long: boolean, mark: number, e: Exit) {
+  if (e.stop !== undefined && !(e.stop > 0 && (long ? e.stop < mark : e.stop > mark))) return `the stop must be ${long ? "below" : "above"} the mark`;
+  if (e.take !== undefined && !(e.take > 0 && (long ? e.take > mark : e.take < mark))) return `the take-profit must be ${long ? "above" : "below"} the mark`;
+  return null;
+}
+
+/** A position's key across a take-back, a margin change or a partial close (each makes a new note): market, side, entry
+ *  and the funding indexes it entered at, none of which those change. */
+export const positionKey = (p: { market: number; long: boolean; entryPx: bigint; paid0: [bigint, bigint] }) =>
+  `${p.market}:${p.long ? "L" : "S"}:${p.entryPx}:${p.paid0[0]}:${p.paid0[1]}`;
