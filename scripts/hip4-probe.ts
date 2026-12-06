@@ -9,9 +9,11 @@
 //   fund [usd]         moves USDC (default 5) from KEY's HyperEVM wallet to the probe's HyperCore account (1 USDC of it
 //                      activates the account)
 //   t1 <outcome>       split three sets (action 17): which `wei` unit lands, shares per set, USDC per set, delay
-//   t6 <outcome>       sell one YES with an IOC order (action 1, asset 100,000,000 + encoding): fill, price, fee, delay
+//   t6 <outcome> [side] [shares]  IOC buy `shares` (default 12) of `side` (0 YES, 1 NO) at the ask, then IOC sell them
+//                      back into the bid (action 1, asset 100,000,000 + encoding). Both legs must be $10 or more:
+//                      HyperCore drops smaller orders. Fill, price, fee, delay, round-trip cost
 //   t7 <outcome>       merge one set back (action 17): USDC returned, fee
-//   t8 <outcome>       holds 1 YES + 2 NO through HyperCore's settlement and records what the contract account is paid
+//   t8 <outcome>       holds 2 YES + 2 NO through HyperCore's settlement and records what the contract account is paid
 //   withdraw           the probe's HyperCore USDC back to KEY's HyperEVM wallet
 // Every write needs HIP4=1. Every step appends its measurements to ~/.luminary-v2/hip4-probe.log (one JSON line each)
 // and the probe's address is kept in ~/.luminary-v2/hip4-probe.json. Nothing secret is printed.
@@ -262,22 +264,47 @@ switch (step) {
     const w = signer();
     const p = probe(w);
     const who = p.target as string;
-    const before = await snap(who);
-    if (before.yes < SHARE) throw new Error("the probe holds no YES share: run t1 first");
-    const book = (await info({ type: "l2Book", coin: `#${outcome * 10}` })) as { levels: { px: string }[][] };
+    // HyperCore drops orders under $10 of value (a 1-share sell at 0.034 vanished without a trace, 6 Dec), so T6 is a
+    // round trip big enough for both legs: IOC buy `shares` of `side` at the ask, then IOC sell them back into the bid.
+    const side = Number(process.argv[4] ?? 0);
+    const shares = BigInt(process.argv[5] ?? 12);
+    const enc = outcome * 10 + side;
+    const bal = () => balance(who, OFFSET + enc);
+    const book = (await info({ type: "l2Book", coin: `#${enc}` })) as { levels: { px: string; sz: string }[][] };
     const bid = Number(book.levels[0]?.[0]?.px);
-    if (!bid) throw new Error("no YES bid to sell into");
-    const limit = grid(bid * 0.95); // IOC: fills at the bid or better, never below the limit
-    const tx = await send(p.getFunction("order")(outcome * 10, false, BigInt(Math.round(limit * 1e8)), 100_000_000n, { gasLimit: 200_000n }));
-    const r = await settle(who, before, (s) => s.yes < before.yes, 60);
-    const fills = ((await info({ type: "userFills", user: who })) as { coin: string }[]).filter((f) => f.coin === `#${outcome * 10}`).slice(0, 3);
+    const ask = Number(book.levels[1]?.[0]?.px);
+    const n = Number(shares);
+    if (!bid || !ask) throw new Error(`#${enc} needs both a bid and an ask`);
+    if (bid * n < 10.5 || ask * n < 10.5) throw new Error(`${n} shares at bid ${bid} / ask ${ask} is under the $10 minimum on one leg: use more shares`);
+    if (Number(book.levels[1]![0]!.sz) < n) throw new Error(`only ${book.levels[1]![0]!.sz} shares at the ask`);
+    const usdc0 = await balance(who, 0);
+    if (Number(usdc0) / 1e8 < ask * n * 1.02) throw new Error(`the probe holds ${formatUnits(usdc0, 8)} USDC on HyperCore, the buy needs about ${(ask * n * 1.02).toFixed(2)}: fund it first`);
+    const held0 = await bal();
+    const buyLimit = grid(ask * 1.01);
+    const buyTx = await send(p.getFunction("order")(enc, true, BigInt(Math.round(buyLimit * 1e8)), shares * 100_000_000n, { gasLimit: 200_000n }));
+    const t0 = Date.now();
+    let held1 = held0;
+    while (held1 === held0 && Date.now() - t0 < 60_000) (await sleep(3000), (held1 = await bal()));
+    const bought = held1 - held0;
+    let sell: object | null = null;
+    if (bought > 0n) {
+      const b2 = Number(((await info({ type: "l2Book", coin: `#${enc}` })) as { levels: { px: string }[][] }).levels[0]?.[0]?.px);
+      const sellLimit = grid(b2 * 0.98);
+      const sellTx = await send(p.getFunction("order")(enc, false, BigInt(Math.round(sellLimit * 1e8)), bought * 1000n, { gasLimit: 200_000n }));
+      const t1 = Date.now();
+      let held2 = held1;
+      while (held2 === held1 && Date.now() - t1 < 60_000) (await sleep(3000), (held2 = await bal()));
+      sell = { bid: b2, limit: sellLimit, tx: sellTx, sold: formatUnits(held1 - held2, 5), ms: Date.now() - t1 };
+    }
+    const usdc1 = await balance(who, 0);
+    const fills = ((await info({ type: "userFills", user: who })) as { coin: string }[]).filter((f) => f.coin === `#${enc}`).slice(0, 4);
+    const sold = sell && (sell as { sold: string }).sold !== "0.0";
     log({
-      result: r.landed ? "PASS: IOC sell filled (T6)" : "FAIL: the IOC sell did not fill (T6). Check the limit, size step or a minimum order value",
-      bid,
-      limit,
-      tx,
-      ms: r.ms,
-      delta: delta(before, r.s),
+      result: bought > 0n && sold ? "PASS: IOC buy and IOC sell both filled (T6)" : bought > 0n ? "HALF: the buy filled, the sell did not (T6)" : "FAIL: the IOC buy did not fill (T6)",
+      encoding: enc,
+      buy: { ask, limit: buyLimit, tx: buyTx, bought: formatUnits(bought, 5) },
+      sell,
+      costUsd: formatUnits(usdc0 - usdc1, 8),
       fills,
     });
     break;
