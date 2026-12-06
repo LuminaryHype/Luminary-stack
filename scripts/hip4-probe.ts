@@ -167,11 +167,17 @@ switch (step) {
     const w = signer();
     const p = probe(w);
     const amount = BigInt(Math.round(Number(arg ?? 5) * 1e6));
-    const token = new Contract(HYPEREVM.usdc, ["function balanceOf(address) view returns (uint256)", "function approve(address,uint256) returns (bool)"], w);
+    const token = new Contract(
+      HYPEREVM.usdc,
+      ["function balanceOf(address) view returns (uint256)", "function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)"],
+      w,
+    );
     const have = (await token.getFunction("balanceOf")(w.address)) as bigint;
     if (have < amount) throw new Error(`the wallet holds ${formatUnits(have, 6)} USDC on HyperEVM, needs ${formatUnits(amount, 6)}`);
     const before = await snap(p.target as string);
-    const approve = await send(token.getFunction("approve")(p.target, amount, { gasLimit: 100_000n }));
+    // a re-run after an interrupted fund skips the approval it already made
+    const approved = (await token.getFunction("allowance")(w.address, p.target)) as bigint;
+    const approve = approved >= amount ? "already approved" : await send(token.getFunction("approve")(p.target, amount, { gasLimit: 100_000n }));
     const tx = await send(p.getFunction("toCore")(amount, { gasLimit: 400_000n }));
     const r = await settle(p.target as string, before, (s) => s.usdc > before.usdc);
     const exists = await precompile("0x0000000000000000000000000000000000000810", abi.encode(["address"], [p.target])).then(
