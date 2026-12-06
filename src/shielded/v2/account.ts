@@ -704,13 +704,14 @@ export class V2LiveAccount {
       }
       const refund = noteV2(MARGIN, quote, (o.margin - mq) * unit, 0n, o.owner, blind(o.salt, 1n), o.label);
       add(refund, { kind: MARGIN, asset: quote, amount: (o.margin - mq) * unit, blinding: blind(o.salt, 1n), label: o.label, commitment: refund });
-      if (q > 0n)
-        openedIn.set(keyOf({ market: m.market, long: o.long, entryPx: px, paid0: paid }), {
-          call: m.id,
-          at: call?.callTime ?? Number((await desk_.getFunction("calls")(m.id)).callTime),
-        });
-      if (q > 0n)
-        tickets.push({ market: m.market, long: o.long, qty: q, entryPx: px, margin: mq, paid0: paid, bucket, gen, blinding: blind(o.salt, 0n), label: o.label, commitment: ticketNote(market, o.long, q, px, mq, paid, bucket, gen, o.owner, blind(o.salt, 0n), o.label) });
+      if (q > 0n) {
+        const commitment = ticketNote(market, o.long, q, px, mq, paid, bucket, gen, o.owner, blind(o.salt, 0n), o.label);
+        tickets.push({ market: m.market, long: o.long, qty: q, entryPx: px, margin: mq, paid0: paid, bucket, gen, blinding: blind(o.salt, 0n), label: o.label, commitment });
+        // the call it opened in, believed only once its position note is in the pool, and the first such call kept
+        const key = keyOf({ market: m.market, long: o.long, entryPx: px, paid0: paid });
+        if (at.has(commitment) && !openedIn.has(key))
+          openedIn.set(key, { call: m.id, at: call?.callTime ?? Number((await desk_.getFunction("calls")(m.id)).callTime) });
+      }
     }
     const book = new Contract(String(await desk_.getFunction("book")()), BOOK, this.rpc);
     const pd = String(await desk_.getFunction("positions")());
