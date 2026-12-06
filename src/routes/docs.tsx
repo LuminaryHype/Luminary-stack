@@ -415,8 +415,10 @@ function Docs() {
               the move.
             </li>
             <li>
-              <strong>Markets.</strong> BTC-PERP and ETH-PERP, up to 2x leverage, 1% maintenance margin. An order is at most 0.00041 BTC or
-              0.012942 ETH (about $20) with at least $5 of margin, and a call takes at most three times that per market.
+              <strong>Markets.</strong> BTC-PERP and ETH-PERP, up to 2x leverage, 1% maintenance margin. An order is at least 0.001 of the asset
+              (the circuit&apos;s smallest) and at most 0.0012 BTC (about $55) or 0.012942 ETH (about $20), with at least $5 of margin,
+              and a call takes at most three times that per market. The desk hedges at most $75 across both markets, at 5x on its
+              HyperCore margin; a call whose net it cannot hedge is abandoned and every order in it can be taken back.
             </li>
             <li>
               <strong>Placing an order.</strong> Choose long or short, a size in USD and the leverage. The page proves the order on your device

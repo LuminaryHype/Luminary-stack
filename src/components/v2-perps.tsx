@@ -186,6 +186,7 @@ interface Market {
   next: { id: number; callTime: number; live: number } | null;
   interval: number; // seconds between calls
   minOrders: number; // orders a call needs to fill
+  maxQty: bigint; // the largest order the hedge can take alone: the smaller of the order cap and the net cap
 }
 
 const usd = (v: number) =>
@@ -250,6 +251,7 @@ async function loadMarkets(): Promise<{ markets: Market[]; calls: PastCall[] }> 
       next,
       interval: Number(m.callInterval),
       minOrders: Math.max(1, Number(m.minParticipants)),
+      maxQty: BigInt(m.orderCap) && BigInt(m.orderCap) < BigInt(m.netCap) ? BigInt(m.orderCap) : BigInt(m.netCap),
     });
   }
   // listed markets only, as above
@@ -512,6 +514,9 @@ function PerpsApp() {
       // limit, so it keeps 1% more margin and can still fill up to 1% above it
       const qty = BigInt(Math.floor((size / limit) * 1e6));
       if (qty < MIN_QTY) throw new Error(`the smallest order is 0.001 of the asset: about ${usd(limit * 0.001)} here`);
+      // over the net cap, CoreDesk refuses the hedge and the call is abandoned (all reclaim): refuse it here instead
+      if (qty > m.maxQty)
+        throw new Error(`the largest order is ${Number(m.maxQty) / 1e6} ${m.coin}: about ${usd((limit * Number(m.maxQty)) / 1e6)} here`);
       const margin = BigInt(Math.ceil((size / Number(form.lev)) * (form.long ? 1 : 1.01) * 1e6));
       const limitUsd = BigInt(Math.round(limit * 1e6));
       const order = await H.openPerp(NET.desk, m.next.id, { long: form.long, qty, limitUsd, margin });
