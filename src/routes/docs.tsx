@@ -416,7 +416,7 @@ function Docs() {
             </li>
             <li>
               <strong>Markets.</strong> BTC-PERP and ETH-PERP, up to 2x leverage, 1% maintenance margin. An order is at least 0.001 of the asset
-              (the circuit&apos;s smallest) and at most 0.0012 BTC (about $55) or 0.012942 ETH (about $20), with at least $5 of margin,
+              (the circuit&apos;s smallest) and at most 0.0012 BTC (about $55) or 0.02 ETH (about $29), with at least $5 of margin,
               and a call takes at most three times that per market. The desk hedges at most $75 across both markets, at 5x on its
               HyperCore margin; a call whose net it cannot hedge is abandoned and every order in it can be taken back.
             </li>
@@ -427,8 +427,8 @@ function Docs() {
               (its liquidation bucket&apos;s edge at today&apos;s mark: it can end up to one grid step early), and the fee: Luminary
               takes none, though funding applies hourly. A ticket is an ordinary sealed order and position, closed like any other.
               Stakes a market cannot take at the current price are greyed out, since each market&apos;s order range is small for now: a
-              BTC ticket is $25 (its order range is 0.001 to 0.0012 BTC, about $47 to $56 of size), and ETH&apos;s largest order (0.012942
-              ETH, under $20 of size) is below even a $10 ticket at 2x, so ETH takes no ticket while its caps stay where they are.
+              BTC ticket is $25 (its order range is 0.001 to 0.0012 BTC, about $47 to $56 of size) and an ETH ticket $10 (0.001 to 0.02
+              ETH, up to about $29 of size).
               Custom order keeps the free size, leverage and limit below.
             </li>
             <li>
