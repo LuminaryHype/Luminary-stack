@@ -439,7 +439,9 @@ function Docs() {
             </li>
             <li>
               <strong>The call.</strong> At the call time the call is pinned at HyperCore&apos;s oracle price, or voided if the mark disagrees
-              with it by more than 1%. A call needs at least two orders, or it is voided. An order takes part if the reference meets its limit and
+              with it by more than 1%. One order is enough: the desk is the other side of what does not cross, so a lone order fills
+              against the hedge (its side and size are then the call&apos;s public net, never who placed it; HyperCore takes no hedge
+              under $10, so a lone order below that comes back unfilled). A call with no order is voided. An order takes part if the reference meets its limit and
               its leverage and liquidation distance check out. Buys and sells cross inside the pool at the reference; the net goes to HyperCore as
               one immediate-or-cancel order within 0.3% of the oracle. Everyone in the call fills at one blended price: the reference for the
               crossed part, HyperCore&apos;s fill for the hedged part. The lighter side fills in full, the heavier side pro rata to what crossed
@@ -482,8 +484,10 @@ function Docs() {
             price everyone filled at. At settlement, each new position&apos;s side and liquidation bucket, so liquidations can be enforced; a
             close order shows its position&apos;s side and bucket when placed, and a margin change its side, old and new bucket and
             whether margin went in or out (not the amount, though the bucket change narrows it). With the call&apos;s price, a bucket also tells roughly how
-            leveraged that position is (to within one grid step). Never an order&apos;s or a position&apos;s size, its margin in dollars, or its
-            owner. With few orders in a call, the net and the sides narrow down what each order was: the more orders, the less they say.
+            leveraged that position is (to within one grid step). Never an order&apos;s owner, and never its margin in dollars. Sizes are
+            hidden inside a call&apos;s net, which needs other orders to hide in: an order alone in its call is the whole net, so its side
+            and size are public (not who placed it), and with few orders the net and the sides narrow down what each was. The more
+            orders, the less they say.
           </p>
           <p>
             <strong>Who sees more.</strong> The perps keeper, run by the team, opens every sealed order with the operator key to clear the call,

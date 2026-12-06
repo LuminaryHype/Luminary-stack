@@ -3,6 +3,7 @@
 // priced and hedged on HyperCore), 2x at most, about $20 an order and $60 a call (lowered at launch to keep the owner's
 // float small), a pooled net capped under CoreDesk's notional cap, 1% maintenance, calls every 15 minutes with at least two orders (a call with one order would show it).
 // BTC's caps were raised after launch (scripts/perps-caps.ts): running this again would put them back below BTC's smallest order.
+// Both markets were set to fill a lone order after launch (minParticipants 1, scripts/perps-solo.ts): this lists them at 2.
 // Caps are in asset micro-units, so they are sized from HyperCore's current mid prices. Without `send` it prints the
 // plan and sends nothing; with `send` it also needs PERPS_LIST=1 (the owner's go-ahead). Signed by the V2 deployer
 // (V2_TINY_PRIVATE_KEY in the mainnet keys file; owner of the registry and the book). Nothing secret is printed.

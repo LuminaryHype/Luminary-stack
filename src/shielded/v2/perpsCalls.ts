@@ -1,8 +1,9 @@
 // The perps page's call history: past calls of the ticket desk (TicketDesk.sol), read from its events alone, so one log
 // query (served by our HyperEVM log index) gives the whole table. All of it is public on chain already: a call's
 // reference price, its net (buys minus sells, which Luminary hedges on HyperCore in public) and the hedge's fill. No
-// order's size or side is in it, and a listed market needs at least two orders in a call, or the call is voided (nothing
-// fills; each order can be taken back). Also the countdown to a market's next call.
+// order's size or side is in it beyond the net, which is a lone order's own side and size. A call needs the market's
+// minParticipants orders (1 on mainnet: the desk is the other side) or it is voided (nothing fills; each order can be
+// taken back). Also the countdown to a market's next call.
 import { Interface, type Log } from "ethers";
 
 export const CALL_EVENTS = new Interface([

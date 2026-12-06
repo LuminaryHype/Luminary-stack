@@ -316,8 +316,9 @@ export default function V2Perps() {
         <h1>Trade perps without showing your hand.</h1>
         <p className="muted">
           BTC and ETH perpetuals with up to 2x leverage. Your orders are sealed and proven on your
-          device, every order in a call fills at one price, and no order&apos;s or position&apos;s size is
-          ever public. Luminary hedges the net of each call on HyperCore, in public.
+          device, and every order in a call fills at one price, even when it is the only one. Luminary
+          hedges the net of each call on HyperCore, in public: an order alone in its call shows there as
+          that net, never who placed it.
         </p>
         {!LIVE && !import.meta.env.DEV ? (
           <section className="panel v2-board">
@@ -864,10 +865,11 @@ function PerpsApp() {
         </div>
         <p className="ticket-note" style={{ padding: "0 22px 12px" }}>
           <span>
-          Every order in a call fills at the same price. A call needs at least two orders; with fewer it is voided,
-          nothing fills, and you take your order back under Your order. Until two minutes before its call, an order can be
-          cancelled. Each call&apos;s net (buys minus sells) is public, hedged on HyperCore; no order&apos;s size is shown,
-          here or on chain. <a href="/docs#perps">What is public</a>.
+          Every order in a call fills at the same price. One order is enough: the desk takes the other side and hedges
+          it on HyperCore (it cannot hedge under HyperCore&apos;s $10 minimum, so a lone order below that comes back
+          unfilled). A call with no order is voided. Until two minutes before its call, an order can be cancelled. Each
+          call&apos;s net (buys minus sells) is public, hedged on HyperCore: when an order is alone in its call, that net
+          is its side and size, never who placed it. <a href="/docs#perps">What is public</a>.
           </span>
         </p>
         {!calls ? (
