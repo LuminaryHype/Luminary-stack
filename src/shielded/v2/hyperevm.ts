@@ -171,11 +171,11 @@ export const HYPEREVM = {
   CoreDesk: "0x6824eBebbda9218cF560e9baa9796e21a7d3d177",
   MarketRegistry: "0x36712BB0b206a73531825b2389d5502d22e7E77A",
   RefReader: "0x412A6dF56cb56aB0963D3a0fc02566914E67F0a0",
-  // the stock desk (HyperCore's xyz dex, HIP-3; contracts/script/DeployV2Stocks.s.sol): empty until it is deployed
-  StockTicketDesk: "",
-  StockTicketBook: "",
-  StockPositionDesk: "",
-  StockCoreDesk: "",
+  // the stock desk (HyperCore's xyz dex, HIP-3; contracts/script/DeployV2Stocks.s.sol, deployed 7 Dec 2026)
+  StockTicketDesk: "0xB1d9F88B323dF8B0ed15eF5786297e445AaE5d1e",
+  StockTicketBook: "0x70E7bCc07Fa7804Bb35F6336D8aF6dE16bbCFF8d",
+  StockPositionDesk: "0xE1660c48465EFF366C9b58D56df6BAeb0772855e",
+  StockCoreDesk: "0x8559A7098365F5F2c196f2a829B5259c1d1bC4FB",
   LaneDeskH: "0xe47A85359F83719FbfB257d70FD7e99E70E23E5E", // replaced 4 Dec 2026 (DeployLaneH): exit-signed lanes, dedicated attester
   usdc: "0xb88339CB7199b77E23DB6E890353E22632Ba630f", // Circle USDC, 6 decimals
   // the perps keeper's operator sealing keys (public halves; scripts/perps-operator-keys.ts): ticket orders are sealed to
@@ -194,7 +194,7 @@ export const INDEXED = [
   HYPEREVM.CoreDesk,
   HYPEREVM.MarketRegistry,
   HYPEREVM.LaneDeskH,
-  // the stock desk once deployed (an empty slot adds nothing, so the cursor below does not change before then)
+  // the stock desk
   HYPEREVM.StockTicketDesk,
   HYPEREVM.StockTicketBook,
   HYPEREVM.StockPositionDesk,
