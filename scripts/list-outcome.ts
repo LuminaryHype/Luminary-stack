@@ -10,8 +10,8 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { Contract, JsonRpcProvider, NonceManager, Wallet, ZeroAddress, getAddress } from "ethers";
-import { HYPEREVM } from "../src/shielded/v2/hyperevm";
+import { Contract, NonceManager, Wallet, ZeroAddress, getAddress } from "ethers";
+import { HYPEREVM, rpcFor } from "../src/shielded/v2/hyperevm";
 import { settleTimeOf } from "../src/shielded/v2/outcomeKeeper";
 
 const args = process.argv.slice(2);
@@ -38,7 +38,7 @@ if (settlesAt - Date.now() < 2 * 3_600_000) throw new Error("it settles within 2
 const book = await info({ type: "l2Book", coin: `#${outcome * 10}` });
 const [bid, ask] = [book.levels?.[0]?.[0]?.px, book.levels?.[1]?.[0]?.px];
 
-const rpc = new JsonRpcProvider(HYPEREVM.rpcUrl, 999, { staticNetwork: true });
+const rpc = rpcFor(HYPEREVM.rpcUrl, 999); // paced: waits out the public RPC's rate limits
 const M =
   "tuple(uint8 kind,uint8 refSource,address asset,address quote,address feed,uint32 coreIndex,uint88 unit,uint16 bandBps,uint32 maxAge,uint32 callInterval,uint16 maxLeverageX10,uint128 orderCap,uint128 callCap,uint128 netCap,uint8 minParticipants,bool listed)";
 const registry = new Contract(HYPEREVM.MarketRegistry, [`function setMarket(uint32,${M})`, "function marketIds() view returns (uint32[])"], rpc);

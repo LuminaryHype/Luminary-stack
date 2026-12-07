@@ -9,11 +9,11 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { Contract, JsonRpcProvider, NonceManager, Wallet, hexlify, randomBytes } from "ethers";
+import { Contract, NonceManager, Wallet, hexlify, randomBytes } from "ethers";
 import { keysFromSignature } from "../src/shielded/crypto";
 import { prove } from "../src/shielded/prove";
 import { hex, ready } from "../src/shielded/protocol";
-import { HYPEREVM } from "../src/shielded/v2/hyperevm";
+import { HYPEREVM, rpcFor } from "../src/shielded/v2/hyperevm";
 import { NOTE_KIND, noteV2 } from "../src/shielded/v2/notes";
 import { deskAccountMessage } from "../src/shielded/v2/outcomeKeeper";
 import type { OwnedNote } from "../src/shielded/v2/sdk";
@@ -29,7 +29,7 @@ const key = (n: string) => {
   if (!v) throw new Error(`${n} is not in the mainnet keys file`);
   return v;
 };
-const rpc = new JsonRpcProvider(HYPEREVM.rpcUrl, 999, { staticNetwork: true });
+const rpc = rpcFor(HYPEREVM.rpcUrl, 999); // paced: waits out the public RPC's rate limits
 const owner = new Wallet(key("V2_TINY_PRIVATE_KEY"), rpc);
 const usdc = new Contract(HYPEREVM.usdc, ["function balanceOf(address) view returns (uint256)", "function approve(address,uint256) returns (bool)"], rpc);
 const have = BigInt(await usdc.getFunction("balanceOf")(owner.address));
