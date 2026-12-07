@@ -58,6 +58,23 @@ export const OUTCOMES = new Interface([
 export const deskAccountMessage = (chainId: number, pool: string) => `Luminary V2 outcome desk account
 chain ${chainId}
 pool ${pool.toLowerCase()}`;
+/**
+ * When a HIP-4 outcome's question settles, unix seconds, from its description ("key:value|key:value", written by whoever
+ * deployed it): the one field named exactly `time`, wholly YYYYMMDD-HHMM (UTC). null when there is no such field, more
+ * than one, or it does not parse: callers refuse such an outcome (fail closed), never take it as settling later.
+ */
+export function settleTimeOf(description: string): number | null {
+  const times = description.split("|").filter((kv) => kv.startsWith("time:"));
+  if (times.length !== 1) return null;
+  const t = /^time:(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(times[0]!);
+  if (!t) return null;
+  const [y, mo, d, h, mi] = t.slice(1).map(Number) as [number, number, number, number, number];
+  const at = Date.UTC(y, mo - 1, d, h, mi);
+  const back = new Date(at);
+  // a real date only (20261332-2599 would roll over)
+  if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d || back.getUTCHours() !== h || back.getUTCMinutes() !== mi) return null;
+  return at / 1000;
+}
 const OTHER = new Interface([
   "function market(uint32) view returns (tuple(uint8 kind, uint8 refSource, address asset, address quote, address feed, uint32 coreIndex, uint88 unit, uint16 bandBps, uint32 maxAge, uint32 callInterval, uint16 maxLeverageX10, uint128 orderCap, uint128 callCap, uint128 netCap, uint8 minParticipants, bool listed))",
   "function quotes(address) view returns (address feed, uint88 unit, uint32 maxAge)",

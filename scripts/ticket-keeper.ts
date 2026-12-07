@@ -45,6 +45,7 @@ import {
   type OutcomeKeeperDeps,
   deskAccountMessage,
   scheduleOutcomeCall,
+  settleTimeOf,
   tick as outcomeTick,
 } from "../src/shielded/v2/outcomeKeeper";
 
@@ -363,9 +364,10 @@ async function outcomePass(k: OutcomeKeeperDeps) {
     if (BigInt(m.kind) !== 4n || !m.listed || r.resolved || r.proposedAt !== 0n || description === undefined) continue;
     const every = Number(m.callInterval);
     const at = (Math.floor((now + 60) / every) + 1) * every;
-    const t = /time:(\d{8})-(\d{4})/.exec(description);
-    const settles = t ? Date.UTC(+t[1]!.slice(0, 4), +t[1]!.slice(4, 6) - 1, +t[1]!.slice(6), +t[2]!.slice(0, 2), +t[2]!.slice(2)) / 1000 : Infinity;
-    if (at > settles - 900) continue; // no call in the last 15 minutes before the question settles
+    // no call in the last 15 minutes before the question settles; no settle time read cleanly, no call (fail closed)
+    const settles = settleTimeOf(description);
+    if (settles === null || at > settles - 900) continue;
+    if ((await k.settled(outcome)) !== null) continue; // HyperCore settled it already: only the resolution is left
     console.log(`  outcomes market ${id}: scheduled call ${await scheduleOutcomeCall(k, id, at)} at ${new Date(at * 1000).toISOString()}`);
   }
   const r = await outcomeTick(k);

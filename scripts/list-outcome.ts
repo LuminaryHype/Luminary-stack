@@ -1,6 +1,6 @@
 // bun scripts/list-outcome.ts <outcome> [market id] [send]: lists a HIP-4 outcome on HyperEVM mainnet's OutcomeDesk for
 // V2 Private Outcomes. Reads the outcome from Hyperliquid (outcomeMeta: quoted in USDC, not settled, its settle time
-// when the question gives one) and lists it as an Outcome market in the MarketRegistry (priced off HyperCore, calls every
+// which it must give: one time field, YYYYMMDD-HHMM) and lists it as an Outcome market in the MarketRegistry (priced off HyperCore, calls every
 // 15 minutes, at least two orders: the desk's quotes make a lone order fill), then on the desk: the outcome, 100,000
 // action-17 wei a share, HyperCore's 0.14% settle fee, and its YES / NO spot tokens (100,000,000 + 10 · outcome + side).
 // The market's asset is the YES token's system address (an identifier: no EVM token is held). The market id defaults to
@@ -12,6 +12,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { Contract, JsonRpcProvider, NonceManager, Wallet, ZeroAddress, getAddress } from "ethers";
 import { HYPEREVM } from "../src/shielded/v2/hyperevm";
+import { settleTimeOf } from "../src/shielded/v2/outcomeKeeper";
 
 const args = process.argv.slice(2);
 const send = args.includes("send");
@@ -29,9 +30,11 @@ const o = ((await info({ type: "outcomeMeta" })).outcomes as { outcome: number; 
 );
 if (!o) throw new Error(`outcome ${outcome} is not open on HyperCore (settled, or no such outcome)`);
 if (o.quoteToken !== "USDC") throw new Error(`outcome ${outcome} is quoted in ${o.quoteToken}: the desk takes USDC only`);
-const t = /time:(\d{8})-(\d{4})/.exec(o.description);
-const settlesAt = t ? Date.UTC(+t[1]!.slice(0, 4), +t[1]!.slice(4, 6) - 1, +t[1]!.slice(6), +t[2]!.slice(0, 2), +t[2]!.slice(2)) : null;
-if (settlesAt !== null && settlesAt - Date.now() < 2 * 3_600_000) throw new Error("it settles within 2 hours: pick a later one");
+// the keeper stops a market's calls 15 minutes before its settle time, so an outcome without one it can read is refused
+const settles = settleTimeOf(o.description);
+if (settles === null) throw new Error(`outcome ${outcome} has no settle time the keeper can read (one time:YYYYMMDD-HHMM field): not listed`);
+const settlesAt = settles * 1000;
+if (settlesAt - Date.now() < 2 * 3_600_000) throw new Error("it settles within 2 hours: pick a later one");
 const book = await info({ type: "l2Book", coin: `#${outcome * 10}` });
 const [bid, ask] = [book.levels?.[0]?.[0]?.px, book.levels?.[1]?.[0]?.px];
 
@@ -46,7 +49,7 @@ const [yes, no] = [100_000_000n + 10n * BigInt(outcome), 100_000_001n + 10n * Bi
 const asset = getAddress("0x20" + yes.toString(16).padStart(38, "0"));
 const market = [4, 1, asset, HYPEREVM.usdc, ZeroAddress, 0, 1, 100, 60, CALL_INTERVAL, 0, 0, 0, 0, 2, true];
 console.log(
-  `outcome ${outcome} as market ${id}: ${o.description}\n  settles ${settlesAt ? new Date(settlesAt).toISOString() : "when its question settles"}; YES book ${bid ?? "-"} / ${ask ?? "-"}; tokens ${yes} / ${no}; calls every ${CALL_INTERVAL / 60} min`,
+  `outcome ${outcome} as market ${id}: ${o.description}\n  settles ${new Date(settlesAt).toISOString()}; YES book ${bid ?? "-"} / ${ask ?? "-"}; tokens ${yes} / ${no}; calls every ${CALL_INTERVAL / 60} min`,
 );
 if (!bid || !ask) console.log("  the YES book is one-sided now: the desk does not quote until it has both sides");
 
