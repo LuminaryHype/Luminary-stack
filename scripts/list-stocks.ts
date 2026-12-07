@@ -15,8 +15,8 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { AbiCoder, Contract, JsonRpcProvider, NonceManager, Wallet, ZeroAddress, formatUnits } from "ethers";
-import { HYPEREVM } from "../src/shielded/v2/hyperevm";
+import { AbiCoder, Contract, NonceManager, Wallet, ZeroAddress, formatUnits } from "ethers";
+import { HYPEREVM, rpcFor } from "../src/shielded/v2/hyperevm";
 
 const LAUNCH = [
   { id: 203, coin: "NVDA", stepPct: 0.005 },
@@ -35,7 +35,7 @@ const M =
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the Hyperliquid info API's JSON
 const info = async (body: object): Promise<any> =>
   (await fetch("https://api.hyperliquid.xyz/info", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
-const rpc = new JsonRpcProvider(HYPEREVM.rpcUrl, 999, { staticNetwork: true });
+const rpc = rpcFor(HYPEREVM.rpcUrl, 999); // paced: retries rate limits and "invalid block height"
 const signer = (name: string) => {
   const key = readFileSync(join(homedir(), ".luminary-mainnet", "keys.env"), "utf8")
     .split(/\r?\n/)
