@@ -81,6 +81,18 @@ const info = async (body: object) =>
   (await fetch("https://api.hyperliquid.xyz/info", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
 const sideAsk = (m: Market, side: 0 | 1) => (!m.yes ? null : side === 0 ? m.yes.ask : 1 - m.yes.bid);
 const sideBid = (m: Market, side: 0 | 1) => (!m.yes ? null : side === 0 ? m.yes.bid : 1 - m.yes.ask);
+/** HyperCore's templated question in words: "template:binaryPrice" with "perp:xyz:SKHX|threshold:937.61|time:20261208-0630"
+ *  reads "SKHX above $937.61 at 06:30 UTC, 8 Dec?"; an unknown template shows as it comes. */
+const questionOf = (name: string, description: string) => {
+  const f = Object.fromEntries(description.split("|").map((kv) => [kv.slice(0, kv.indexOf(":")), kv.slice(kv.indexOf(":") + 1)]));
+  const t = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(f.time ?? "");
+  const when = t ? new Date(Date.UTC(+t[1]!, +t[2]! - 1, +t[3]!, +t[4]!, +t[5]!)) : null;
+  const at = when ? `${when.toISOString().slice(11, 16)} UTC, ${when.toLocaleDateString("en", { day: "numeric", month: "short", timeZone: "UTC" })}` : "";
+  const coin = (f.perp ?? "").split(":").pop();
+  if (name === "template:binaryPrice" && coin && f.threshold && at) return `${coin} above $${f.threshold} at ${at}?`;
+  if (name === "template:priceTouch" && coin && f.target && at) return `${coin} touches $${f.target} before ${at}?`;
+  return description || name;
+};
 const inMin = (t: number) => {
   const s = t - Math.floor(Date.now() / 1000);
   return s <= 0 ? "now" : s < 3600 ? `in ${Math.ceil(s / 60)} min` : `in ${(s / 3600).toFixed(1)} h`;
@@ -130,7 +142,7 @@ async function loadMarkets(): Promise<Market[]> {
       return {
         id,
         outcome,
-        question: q ? q.description || q.name : NET.local ? `Local test market ${id} (outcome ${outcome})` : `Outcome ${outcome}`,
+        question: q ? questionOf(q.name, q.description) : NET.local ? `Local test market ${id} (outcome ${outcome})` : `Outcome ${outcome}`,
         yes,
         next,
         resolved: r.resolved ? { pay: [BigInt(r.pay[0]), BigInt(r.pay[1])] as [bigint, bigint] } : null,

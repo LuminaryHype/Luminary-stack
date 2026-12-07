@@ -50,7 +50,14 @@ export const OUTCOMES = new Interface([
   "function pool() view returns (address)",
   "function registry() view returns (address)",
   "function usdc() view returns (address)",
+  "function scheduler(address) view returns (bool)",
+  "function keeper() view returns (address)",
+  "function owner() view returns (address)",
 ]);
+/** What the keeper signs to derive the desk's own shielded account (the quoter): its key never leaves the keeper's machine. */
+export const deskAccountMessage = (chainId: number, pool: string) => `Luminary V2 outcome desk account
+chain ${chainId}
+pool ${pool.toLowerCase()}`;
 const OTHER = new Interface([
   "function market(uint32) view returns (tuple(uint8 kind, uint8 refSource, address asset, address quote, address feed, uint32 coreIndex, uint88 unit, uint16 bandBps, uint32 maxAge, uint32 callInterval, uint16 maxLeverageX10, uint128 orderCap, uint128 callCap, uint128 netCap, uint8 minParticipants, bool listed))",
   "function quotes(address) view returns (address feed, uint88 unit, uint32 maxAge)",

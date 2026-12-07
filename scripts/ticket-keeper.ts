@@ -14,12 +14,18 @@
 //   Funding: the current hourly rate of the market's perp (metaAndAssetCtxs), in millionths.
 // Desks: the crypto desk (TicketDesk, CoreDesk on HyperCore's main dex) and, once deployed, the stock desk (StockTicketDesk,
 // StockCoreDesk on the xyz dex, HIP-3), one after the other in each pass with the same signer (one nonce sequence).
+// Outcomes: once HYPEREVM.OutcomeDesk is set, the same pass also runs V2 Private Outcomes (src/shielded/v2/outcomeKeeper.ts
+// `tick`, the same signer, which must be the desk's scheduler and keeper): a call collecting for every listed outcome until
+// 15 minutes before its question's settle time, the desk's quotes (HyperCore's YES book, l2Book), settlement (outcome_cross
+// shards proven in WSL) and the resolution (Hyperliquid's settledOutcome). The desk's own shielded account (the quoter)
+// is derived from the signer's signature; its notes are kept in ~/.luminary-v2/outcome-desk.json, which
+// scripts/outcome-desk-fund.ts starts (without it the desk does not quote, and a lone order does not fill).
 // Addresses come from src/shielded/v2/hyperevm.ts. Nothing secret is printed.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { Contract, JsonRpcProvider, NonceManager, Wallet } from "ethers";
-import { proveTicketShards } from "../circuits_v2/prove-shards";
+import { proveOutcomeShards, proveTicketShards } from "../circuits_v2/prove-shards";
 import { keysFromSignature } from "../src/shielded/crypto";
 import { prove } from "../src/shielded/prove";
 import { ready } from "../src/shielded/protocol";
@@ -33,6 +39,14 @@ import {
   scheduleTicketCall,
   tick,
 } from "../src/shielded/v2/ticketKeeper";
+import {
+  type DeskQuoter,
+  OUTCOMES,
+  type OutcomeKeeperDeps,
+  deskAccountMessage,
+  scheduleOutcomeCall,
+  tick as outcomeTick,
+} from "../src/shielded/v2/outcomeKeeper";
 
 if (process.env.PERPS_LIVE !== "1") {
   console.error(
@@ -198,6 +212,12 @@ const registry = new Contract(
   provider,
 );
 
+const DESK_FILE = join(homedir(), ".luminary-v2", "outcome-desk.json");
+const QUOTE_QTY = 20n; // shares the desk quotes on each side of a call: the most a lone order fills
+const big = (_: string, v: unknown) => (typeof v === "bigint" ? `${v}n` : v);
+const unbig = (_: string, v: unknown) => (typeof v === "string" && /^-?\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v);
+const outcomes = HYPEREVM.OutcomeDesk ? await outcomeSetup() : null;
+
 console.log(
   `ticket keeper on HyperEVM, ${DESKS.map((d) => `${d.name} TicketDesk ${d.tickets}`).join(", ")}, signer ${me}; operator view key ${operator.viewPub}, ML-KEM key ${pqKeys(operator.viewPriv).publicKey.slice(0, 18)}…`,
 );
@@ -207,6 +227,7 @@ for (;;) {
     await Promise.race([
       (async () => {
         for (const r of runs) await pass(r.d, r.k);
+        if (outcomes) await outcomePass(outcomes);
       })(),
       new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error("pass took over 15 min: abandoned")), PASS_LIMIT_MS),
@@ -267,4 +288,87 @@ async function pass(d: DeskSet, k: TicketKeeperDeps) {
     console.log(
       `  ${new Date().toISOString()} ${d.name} ${busy.map(([n, v]) => `${n} ${Array.isArray(v) ? v.length : v}`).join(", ")}`,
     );
+}
+
+// --- V2 Private Outcomes -------------------------------------------------------------------------------------------
+
+async function outcomeSetup(): Promise<OutcomeKeeperDeps> {
+  const D = new Contract(HYPEREVM.OutcomeDesk, OUTCOMES, provider);
+  if (!(await D.getFunction("scheduler")(me)) || (await D.getFunction("keeper")()) !== me)
+    throw new Error(`${me} is not the OutcomeDesk's scheduler and keeper: grant those roles first`);
+  if ((await D.getFunction("owner")()) === me) throw new Error("the keeper must not own the OutcomeDesk");
+  let quoter: DeskQuoter | undefined;
+  if (existsSync(DESK_FILE)) {
+    const saved = JSON.parse(readFileSync(DESK_FILE, "utf8"), unbig) as Pick<DeskQuoter, "notes" | "orders">;
+    quoter = {
+      keys: keysFromSignature(await signer.signMessage(deskAccountMessage(HYPEREVM.chainId, HYPEREVM.PoolV2H))),
+      notes: saved.notes,
+      orders: saved.orders,
+      qty: QUOTE_QTY,
+      save: async () => writeFileSync(DESK_FILE, JSON.stringify({ notes: quoter!.notes, orders: quoter!.orders }, big, 1)),
+    };
+  } else console.warn(`  outcomes: no ${DESK_FILE} (scripts/outcome-desk-fund.ts): the desk does not quote`);
+  const base = deps(DESKS[0]!);
+  return {
+    rpcUrl: RPC,
+    desk: HYPEREVM.OutcomeDesk,
+    fromBlock: HYPEREVM.deployBlock,
+    since: 0,
+    send: base.send,
+    prove: base.prove,
+    proveShards: proveOutcomeShards,
+    operator,
+    // HyperCore's YES book of the outcome (coin #10 · outcome), micro-USD
+    book: async (o) => {
+      const l = (await info({ type: "l2Book", coin: `#${o * 10}` })).levels as { px: string }[][] | undefined;
+      const [bid, ask] = [l?.[0]?.[0]?.px, l?.[1]?.[0]?.px];
+      return bid && ask ? { bid: micro(bid), ask: micro(ask) } : null;
+    },
+    // what a YES share settled to (Hyperliquid's settledOutcome: null until it settles), micro-USD
+    settled: async (o) => {
+      const s = await info({ type: "settledOutcome", outcome: o });
+      return s?.settleFraction === undefined ? null : micro(String(s.settleFraction));
+    },
+    quoter,
+    log: (m) => console.warn(`  ${new Date().toISOString()} outcomes ${m}`),
+  };
+}
+
+/** One pass on the OutcomeDesk: a collecting call for every listed, open outcome that lacks one, then the keeper's jobs. */
+async function outcomePass(k: OutcomeKeeperDeps) {
+  const D = new Contract(k.desk, OUTCOMES, provider);
+  const now = (await provider.getBlock("latest"))!.timestamp;
+  const collecting = new Set<number>();
+  let firstOpen = Infinity;
+  let last = k.since! - 1;
+  for (const l of await logsOf(provider, k.desk, [OUTCOMES.getEvent("CallScheduled")!.topicHash], HYPEREVM.deployBlock)) {
+    const id = Number(OUTCOMES.parseLog(l)!.args.id);
+    if (id < k.since!) continue;
+    last = Math.max(last, id);
+    const c = await D.getFunction("calls")(id);
+    if (!c.settled && !c.voided) firstOpen = Math.min(firstOpen, id);
+    if (c.pinnedAt === 0n && !c.voided && Number(c.callTime) > now) collecting.add(Number(c.market));
+  }
+  k.since = Number.isFinite(firstOpen) ? firstOpen : last + 1;
+  const open = new Map(
+    ((await info({ type: "outcomeMeta" })).outcomes as { outcome: number; description: string }[]).map((o) => [o.outcome, o.description]),
+  );
+  for (const l of await logsOf(provider, k.desk, [OUTCOMES.getEvent("OutcomeSet")!.topicHash], HYPEREVM.deployBlock)) {
+    const e = OUTCOMES.parseLog(l)!;
+    const [id, outcome] = [Number(e.args.market), Number(e.args.outcome)];
+    if (collecting.has(id)) continue;
+    const m = await registry.getFunction("market")(id);
+    const r = await D.getFunction("resolutions")(id);
+    const description = open.get(outcome);
+    if (BigInt(m.kind) !== 4n || !m.listed || r.resolved || r.proposedAt !== 0n || description === undefined) continue;
+    const every = Number(m.callInterval);
+    const at = (Math.floor((now + 60) / every) + 1) * every;
+    const t = /time:(\d{8})-(\d{4})/.exec(description);
+    const settles = t ? Date.UTC(+t[1]!.slice(0, 4), +t[1]!.slice(4, 6) - 1, +t[1]!.slice(6), +t[2]!.slice(0, 2), +t[2]!.slice(2)) / 1000 : Infinity;
+    if (at > settles - 900) continue; // no call in the last 15 minutes before the question settles
+    console.log(`  outcomes market ${id}: scheduled call ${await scheduleOutcomeCall(k, id, at)} at ${new Date(at * 1000).toISOString()}`);
+  }
+  const r = await outcomeTick(k);
+  const busy = Object.entries(r).filter(([, v]) => v.length);
+  if (busy.length) console.log(`  ${new Date().toISOString()} outcomes ${busy.map(([n, v]) => `${n} ${v.length}`).join(", ")}`);
 }
