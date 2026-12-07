@@ -8,7 +8,7 @@ import {MarketRegistry} from "../../src/v2/MarketRegistry.sol";
 import {OutcomeDesk} from "../../src/v2/OutcomeDesk.sol";
 import {PoolV2} from "../../src/v2/PoolV2.sol";
 import {HonkVerifier as OutcomeCrossHonk} from "../../src/v2/verifiers/OutcomeCrossVerifier.sol";
-import {HyperCoreSim} from "./CoreDesk.t.sol";
+import {HyperCoreSim, MockDepositWallet} from "./CoreDesk.t.sol";
 import {Recorder, Token} from "./PoolV2.t.sol";
 
 /// Outcome calls end to end with real OutcomeCrossProofs (circuits_v2/outcome.fixture.ts): 70 YES and NO buys and sells
@@ -19,7 +19,9 @@ contract OutcomeFlowTest is HyperCoreSim {
     string constant DIR = "test/v2/fixtures/";
     uint32 constant MKT = 7;
     uint32 constant HIP4_OUTCOME = 5915;
-    uint64 constant SHARE_WEI = 1e8;
+    uint64 constant SHARE_WEI = 1e5; // a share in action 17 and in the spot balance precompile (mainnet, 6 Dec 2026)
+    uint64 constant YES_TOKEN = 100_000_000 + 10 * uint64(HIP4_OUTCOME);
+    uint64 constant NO_TOKEN = YES_TOKEN + 1;
     address constant USDC = address(0x7e8);
     address constant GUARDIAN = address(0xa11ce);
     address constant KEEPER = address(0xb0b);
@@ -28,6 +30,7 @@ contract OutcomeFlowTest is HyperCoreSim {
     MarketRegistry registry;
     OutcomeDesk desk;
     Recorder rec;
+    MockDepositWallet wallet;
     string fx;
     uint256 id;
 
@@ -54,15 +57,26 @@ contract OutcomeFlowTest is HyperCoreSim {
         pool = new PoolV2(address(this), PoolV2.Verifiers(rec, rec, rec, rec, rec, rec), registry, IPrintRegistry(address(new PrintRegistry())));
         pool.setQuote(USDC, address(0xfeed), 1, 1 hours);
         pool.setFee(bytes32(uint256(424242)), 5);
+        wallet = new MockDepositWallet(USDC); // HyperCore's USDC link: what the desk bridges in lands here
+        _set(HyperCore.TOKEN_INFO, abi.encode(uint64(0)), abi.encode(HyperCore.TokenInfo("USDC", new uint64[](0), 0, address(0), address(wallet), 8, 8, -2)));
+    }
+
+    /// The desk's HyperCore balances as the spot balance precompile reads them: USDC (8 decimals) and both sides' shares.
+    function _core(uint64 usdcWei, uint64 yesWei, uint64 noWei) internal {
+        _set(HyperCore.SPOT_BALANCE, abi.encode(address(desk), uint64(0)), abi.encode(HyperCore.SpotBalance(usdcWei, 0, 0)));
+        _set(HyperCore.SPOT_BALANCE, abi.encode(address(desk), YES_TOKEN), abi.encode(HyperCore.SpotBalance(yesWei, 0, 0)));
+        _set(HyperCore.SPOT_BALANCE, abi.encode(address(desk), NO_TOKEN), abi.encode(HyperCore.SpotBalance(noWei, 0, 0)));
     }
 
     function _wire(IProofVerifier cross) internal {
-        desk = new OutcomeDesk(address(this), pool, OutcomeDesk.Verifiers(rec, cross, rec, rec));
+        desk = new OutcomeDesk(address(this), pool, USDC, OutcomeDesk.Verifiers(rec, cross, rec, rec));
         pool.setModule(address(desk), true);
         desk.setScheduler(address(this), true);
         desk.setFee(10);
         desk.setOutcome(MKT, HIP4_OUTCOME, SHARE_WEI, 10);
         desk.setRoles(GUARDIAN, KEEPER);
+        desk.setCoreTokens(MKT, YES_TOKEN, NO_TOKEN);
+        _core(1_000e8, 0, 0); // a $1,000 float
     }
 
     function _place(uint256 count, bytes32[] memory commitments) internal returns (uint64 callTime) {
@@ -130,7 +144,9 @@ contract OutcomeFlowTest is HyperCoreSim {
         emit log_named_uint("settle gas, 70 outcome orders", gas - gasleft());
 
         assertEq(k.totals[4] - k.totals[5], sets * 1e6, "paid less received is exactly the sets");
-        assertEq(Token(USDC).balanceOf(address(desk)), sets * 1e6, "the sets' quote left the pool for the desk");
+        assertEq(wallet.lastFrom(), address(desk), "the desk bridged the sets' quote to HyperCore");
+        assertEq(wallet.lastAmount(), sets * 1e6, "exactly the sets' quote, refilling the float the split spends");
+        assertEq(wallet.lastDex(), type(uint32).max, "to its spot balance");
         assertEq(desk.outstanding(MKT, 0), sets, "YES shares behind notes");
         assertEq(desk.outstanding(MKT, 1), sets, "NO shares behind notes: one of each per set");
         assertEq(writer.data(writer.count() - 1), _outcomeAction(HyperCore.SPLIT_OUTCOME, uint64(sets * SHARE_WEI)), "split on HyperCore");
@@ -162,17 +178,19 @@ contract OutcomeFlowTest is HyperCoreSim {
         _wire(IProofVerifier(address(rec)));
         Token(USDC).mint(address(pool), 10e6);
         _settleRecorded([uint256(4), 0, 4, 0, 4e6, 0]); // 4 YES and 4 NO bought: 4 sets split
-        assertEq(Token(USDC).balanceOf(address(desk)), 4e6);
+        assertEq(Token(USDC).balanceOf(address(desk)), 0, "the sets' quote went on to HyperCore");
         _place(1, new bytes32[](0));
         vm.warp(block.timestamp + 300);
         desk.pin(id);
         OutcomeDesk.Clearing memory k;
         k.totals = [uint256(0), 3, 0, 3, 0, 3e6]; // 3 YES and 3 NO sold: 3 sets merged, $3 to the sellers
-        vm.prank(address(desk));
-        Token(USDC).transfer(address(0xdead), 4e6); // the buffer went to HyperCore meanwhile
-        vm.expectRevert(OutcomeDesk.BufferShort.selector);
+        _core(1_000e8, 4 * SHARE_WEI, 2 * SHARE_WEI); // a split not delivered in full: too few NO shares
+        vm.expectRevert(OutcomeDesk.SharesShort.selector);
         desk.settle(id, k, new OutcomeDesk.Shard[](1), new bytes[](1), "");
-        Token(USDC).mint(address(desk), 3e6);
+        _core(1_000e8, 4 * SHARE_WEI, 4 * SHARE_WEI);
+        vm.expectRevert(OutcomeDesk.BufferShort.selector); // the merge's USDC lands on HyperCore, the sellers are paid here
+        desk.settle(id, k, new OutcomeDesk.Shard[](1), new bytes[](1), "");
+        Token(USDC).mint(address(desk), 3e6); // the keeper moved HyperCore USDC to the buffer (toEvm)
         uint256 inPool = Token(USDC).balanceOf(address(pool));
         desk.settle(id, k, new OutcomeDesk.Shard[](1), new bytes[](1), "");
         assertEq(Token(USDC).balanceOf(address(pool)), inPool + 3e6, "the sellers' quote came into the pool");
@@ -255,5 +273,57 @@ contract OutcomeFlowTest is HyperCoreSim {
         vm.prank(address(0xbad));
         vm.expectRevert(OutcomeDesk.NotOwner.selector);
         desk.setRoles(address(1), address(2));
+    }
+
+    function test_a_split_waits_for_a_float_that_covers_it() public {
+        _wire(IProofVerifier(address(rec)));
+        Token(USDC).mint(address(pool), 10e6);
+        _core(3e8, 0, 0); // $3 on HyperCore: not enough for 4 sets
+        _place(1, new bytes32[](0));
+        vm.warp(block.timestamp + 300);
+        desk.pin(id);
+        OutcomeDesk.Clearing memory k;
+        k.totals = [uint256(4), 0, 4, 0, 4e6, 0];
+        uint256 actions = writer.count();
+        vm.expectRevert(OutcomeDesk.FloatShort.selector);
+        desk.settle(id, k, new OutcomeDesk.Shard[](1), new bytes[](1), "");
+        assertEq(writer.count(), actions, "no split sent");
+        _core(4e8, 0, 0); // the keeper topped the float up: the same call settles
+        desk.settle(id, k, new OutcomeDesk.Shard[](1), new bytes[](1), "");
+        assertEq(writer.data(writer.count() - 1), _outcomeAction(HyperCore.SPLIT_OUTCOME, 4 * SHARE_WEI));
+    }
+
+    function test_the_keeper_moves_the_float_between_hyperevm_and_hypercore() public {
+        _wire(IProofVerifier(address(rec)));
+        Token(USDC).mint(address(desk), 50e6);
+        vm.expectRevert(OutcomeDesk.NotKeeper.selector);
+        desk.toCore(20e6);
+        vm.expectRevert(OutcomeDesk.NotKeeper.selector);
+        desk.toEvm(20e6);
+        vm.prank(KEEPER);
+        desk.toCore(20e6);
+        assertEq(wallet.lastAmount(), 20e6, "bridged to HyperCore");
+        assertEq(Token(USDC).balanceOf(address(desk)), 30e6);
+        vm.prank(KEEPER);
+        desk.toEvm(7e6);
+        bytes memory sent = abi.encodePacked(
+            uint8(1), uint24(13), abi.encode(HyperCore.systemAddress(0), address(0), type(uint32).max, type(uint32).max, uint64(0), uint64(7e8))
+        );
+        assertEq(writer.data(writer.count() - 1), sent, "HyperCore USDC to the desk's HyperEVM address, 8 decimals");
+    }
+
+    function test_only_usdc_markets_with_their_share_tokens_take_calls() public {
+        desk = new OutcomeDesk(address(this), pool, address(0xbeef), OutcomeDesk.Verifiers(rec, rec, rec, rec));
+        vm.expectRevert(OutcomeDesk.BadMarket.selector);
+        desk.setOutcome(MKT, HIP4_OUTCOME, SHARE_WEI, 14); // quoted in USDC, not this desk's quote
+        desk = new OutcomeDesk(address(this), pool, USDC, OutcomeDesk.Verifiers(rec, rec, rec, rec));
+        pool.setModule(address(desk), true);
+        desk.setScheduler(address(this), true);
+        desk.setOutcome(MKT, HIP4_OUTCOME, SHARE_WEI, 14);
+        uint64 at = uint64(block.timestamp + 300);
+        vm.expectRevert(OutcomeDesk.BadCall.selector);
+        desk.schedule(MKT, at); // its HyperCore share tokens are not set: nothing could be checked
+        desk.setCoreTokens(MKT, YES_TOKEN, NO_TOKEN);
+        desk.schedule(MKT, at);
     }
 }

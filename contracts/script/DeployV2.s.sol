@@ -247,6 +247,7 @@ contract DeployV2 is Script {
         o.outcomes = new OutcomeDesk(
             me,
             o.poolH,
+            o.usdc,
             OutcomeDesk.Verifiers(
                 IProofVerifier(address(new OutcomeOrderHonk())),
                 IProofVerifier(address(new OutcomeCrossHonk())),

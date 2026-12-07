@@ -19,8 +19,14 @@ import {PoolV2} from "./PoolV2.sol";
 ///                proposes the fraction; after RESOLVE_DELAY, if the owner or guardian did not veto it, anyone finalizes:
 ///                what a share of each side pays (less HyperCore's settlement fee) is fixed and the whole liability moves
 ///                into the pool; OutcomeClaimProof then turns each Outcome note into a margin note.
-/// HyperCore actions are not read back here yet: `coreHeld` lets anyone compare the desk's HyperCore shares with the
-/// notes outstanding once the outcome token indices are confirmed on testnet (v2.md M9 open items).
+/// Every quote is USDC. Split and merge happen on HyperCore, against the desk's HyperCore balances: a split spends the
+/// desk's HyperCore USDC (its float), so settle splits only when the float covers the sets, and sends the buyers' quote
+/// from the pool to HyperCore in the same transaction to refill it; a merge needs the desk to hold both sides' shares
+/// there (it reads them first), and its USDC (less HyperCore's fee) lands on HyperCore, which the keeper moves back to
+/// this desk's HyperEVM buffer (toEvm), as it does the payout of a settled market before finalizing it. Confirmed on
+/// mainnet (scripts/hip4-probe.ts, 6-7 Dec 2026): a share is 100,000 wei both in action 17 and in the spot balance
+/// precompile, YES and NO sit at spot tokens 100,000,000 + 10 · outcome + side, a merge and a settled share keep 0.14%.
+/// `coreHeld` lets anyone compare the desk's HyperCore shares with the notes outstanding.
 contract OutcomeDesk {
     struct Verifiers {
         IProofVerifier order;
@@ -83,6 +89,8 @@ contract OutcomeDesk {
     uint16 public constant MAX_FEE_BPS = 100;
     uint16 public constant MAX_SETTLE_FEE_BPS = 500;
     uint256 internal constant ONE = 1e6;
+    uint64 public constant CORE_USDC = 0; // USDC's HyperCore token index
+    uint64 internal constant CORE_WEI_PER_UNIT = 100; // HyperCore USDC has 8 decimals, the quote 6
     uint256 internal constant BPS = 10_000;
     uint256 internal constant FIELD = 21888242871839275222246405745257275088548364400416034343698204186575808495617;
 
@@ -92,6 +100,7 @@ contract OutcomeDesk {
     IProofVerifier public immutable crossVerifier;
     IProofVerifier public immutable reclaimVerifier;
     IProofVerifier public immutable claimVerifier;
+    address public immutable usdc; // every outcome market's quote, linked to HyperCore's USDC (CORE_USDC)
 
     address public owner;
     address public pendingOwner;
@@ -124,6 +133,8 @@ contract OutcomeDesk {
     event SchedulerSet(address indexed account, bool allowed);
     event RolesSet(address guardian, address keeper);
     event FeeSet(uint16 feeBps);
+    event MovedToCore(uint256 amount);
+    event MovedToEvm(uint256 amount);
     event OwnershipTransferStarted(address indexed from, address indexed to);
     event OwnershipTransferred(address indexed from, address indexed to);
 
@@ -138,6 +149,8 @@ contract OutcomeDesk {
     error MarketNotListed();
     error NotCollecting();
     error NotPinned();
+    error FloatShort(); // the desk's HyperCore USDC does not cover a split: the keeper tops it up (toCore), then settles
+    error SharesShort(); // the desk does not hold both sides' shares a merge needs on HyperCore
     error AlreadySettled();
     error Voided();
     error TooEarly();
@@ -157,11 +170,12 @@ contract OutcomeDesk {
     error NotInField();
     error TransferFailed();
 
-    constructor(address owner_, PoolV2 pool_, Verifiers memory v) {
+    constructor(address owner_, PoolV2 pool_, address usdc_, Verifiers memory v) {
         if (
-            owner_ == address(0) || address(pool_) == address(0) || address(v.order) == address(0) || address(v.cross) == address(0)
-                || address(v.reclaim) == address(0) || address(v.claim) == address(0)
+            owner_ == address(0) || address(pool_) == address(0) || usdc_ == address(0) || address(v.order) == address(0)
+                || address(v.cross) == address(0) || address(v.reclaim) == address(0) || address(v.claim) == address(0)
         ) revert ZeroAddress();
+        usdc = usdc_;
         owner = owner_;
         pool = pool_;
         registry = pool_.registry();
@@ -184,7 +198,8 @@ contract OutcomeDesk {
         MarketRegistry.Market memory m = registry.market(market);
         if (!m.listed) revert MarketNotListed();
         (, uint88 unit,) = pool.quotes(m.quote);
-        if (m.kind != MarketRegistry.Kind.Outcome || !_outcomes[market].set || unit == 0 || callTime <= block.timestamp) revert BadCall();
+        Outcome storage o = _outcomes[market];
+        if (m.kind != MarketRegistry.Kind.Outcome || !o.set || o.coreToken[0] == 0 || unit == 0 || callTime <= block.timestamp) revert BadCall();
         if (_resolutions[market].proposedAt != 0 || _resolutions[market].resolved) revert Resolving();
         id = _calls.length;
         Call storage c = _calls.push();
@@ -307,12 +322,18 @@ contract OutcomeDesk {
         if (t[4] >= t[5]) {
             uint256 made = (t[4] - t[5]) / ONE;
             if (made != 0) {
-                pool.moduleWithdraw(quote, address(this), (t[4] - t[5]) * unit);
+                // the float as of this block's start must cover the split by itself; the quote bridged here refills it
+                if (HyperCore.spotBalance(address(this), CORE_USDC) < made * ONE * CORE_WEI_PER_UNIT) revert FloatShort();
+                uint256 amount = (t[4] - t[5]) * unit;
+                pool.moduleWithdraw(quote, address(this), amount);
+                HyperCore.bridgeIn(quote, CORE_USDC, amount);
                 HyperCore.outcomeOp(HyperCore.SPLIT_OUTCOME, o.outcome, uint64(made * o.shareWei));
             }
             sets = int256(made);
         } else {
             uint256 merged = (t[5] - t[4]) / ONE;
+            uint64 need = uint64(merged * o.shareWei);
+            if (HyperCore.spotBalance(address(this), o.coreToken[0]) < need || HyperCore.spotBalance(address(this), o.coreToken[1]) < need) revert SharesShort();
             HyperCore.outcomeOp(HyperCore.MERGE_OUTCOME, o.outcome, uint64(merged * o.shareWei));
             uint256 owed = (t[5] - t[4]) * unit;
             if (_balance(quote) < owed) revert BufferShort();
@@ -438,11 +459,30 @@ contract OutcomeDesk {
         return (HyperCore.spotBalance(address(this), o.coreToken[0]), HyperCore.spotBalance(address(this), o.coreToken[1]));
     }
 
+    // --- keeper: the HyperCore float ----------------------------------------
+
+    /// @notice Keeper: send `amount` (6-decimal) of this desk's HyperEVM USDC to its HyperCore spot balance (the float
+    /// splits spend). It lands a block later.
+    function toCore(uint256 amount) external {
+        if (msg.sender != keeper) revert NotKeeper();
+        HyperCore.bridgeIn(usdc, CORE_USDC, amount);
+        emit MovedToCore(amount);
+    }
+
+    /// @notice Keeper: move `amount` (6-decimal) of this desk's HyperCore USDC back to its HyperEVM buffer: merges and
+    /// settled markets pay out there, sellers and claims are paid here. It lands a block later.
+    function toEvm(uint256 amount) external {
+        if (msg.sender != keeper) revert NotKeeper();
+        HyperCore.sendAsset(HyperCore.systemAddress(CORE_USDC), CORE_USDC, uint64(amount * CORE_WEI_PER_UNIT));
+        emit MovedToEvm(amount);
+    }
+
     // --- owner ---------------------------------------------------------------
 
     /// The HIP-4 outcome behind an Outcome market, set once.
     function setOutcome(uint32 market, uint32 outcome, uint64 shareWei, uint16 settleFeeBps) external onlyOwner {
-        if (registry.market(market).kind != MarketRegistry.Kind.Outcome || shareWei == 0 || settleFeeBps > MAX_SETTLE_FEE_BPS) revert BadMarket();
+        MarketRegistry.Market memory m = registry.market(market);
+        if (m.kind != MarketRegistry.Kind.Outcome || m.quote != usdc || shareWei == 0 || settleFeeBps > MAX_SETTLE_FEE_BPS) revert BadMarket();
         Outcome storage o = _outcomes[market];
         if (o.set) revert AlreadySet();
         o.outcome = outcome;
