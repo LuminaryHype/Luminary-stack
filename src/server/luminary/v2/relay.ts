@@ -2,7 +2,8 @@
 // only when it deposits. On Elysium (V2 spot) three pool calls qualify: transact (a private transfer or a withdrawal),
 // placeOrder and reclaim. On HyperEVM (V2 private perps) also the perps calls: TicketDesk's placeOrder, reclaim and
 // abandon (a call nobody settled in time, so its orders can be taken back),
-// PositionDesk's claim and adjustMargin, and the lane's laneOut, complete and refund. None of them depends on who sends
+// PositionDesk's claim and adjustMargin, OutcomeDesk's placeOrder, reclaim, abandon and claim (Private Outcomes, once
+// deployed), and the lane's laneOut, complete and refund. None of them depends on who sends
 // it. Each must carry no relayer fee (Luminary pays the gas; the proof then binds no relayer), must pass a simulation
 // before anything is sent, and is sent once (keyed by its target and calldata, which also counts against a daily budget,
 // V2_RELAY_DAILY, default 300). Deposits stay with the wallet: their tokens come from it.
@@ -33,6 +34,12 @@ const POSITION = new Interface([
   "function claim(uint32 market, tuple(bytes32 root, bytes32 nullifier, bytes32 payoutNote, bool side, uint128 bucket, uint32 gen, uint256 payout, uint256 released) k, bytes proof)",
   "function adjustMargin(uint32 market, tuple(bytes32 root, bytes32 nullifier, bytes32 marginNullifier, bytes32 newPosition, bytes32 marginOut, bool add, bool side, uint128 oldBucket, uint32 oldGen, uint128 newBucket, uint32 newGen, uint64 refPx, bytes32 aspRoot) g, bytes proof)",
 ]);
+const OUTCOME = new Interface([
+  "function placeOrder(uint256 id, tuple(bytes32 root, bytes32 nullifier, bytes32 change, bytes32 commitment, bytes32 aspRoot) p, bytes proof, bytes sealedOrder)",
+  "function reclaim(uint256 id, uint256 slot, bytes32 orderNullifier, bytes32 refund, bytes proof)",
+  "function abandon(uint256 id)",
+  "function claim(uint32 market, bytes32 root, bytes32 nullifier, bytes32 payout, bytes proof)",
+]);
 const LANE = new Interface([
   "function laneOut(tuple(bytes32 root, bytes32 aspRoot, bytes32[2] nullifiers, bytes32[2] outputs, uint8 kind, address asset, uint256 amount, uint256 destChain, address destDesk, address destAsset, address exit) o, bytes proof)",
   "function complete(tuple(uint256 srcChain, address srcDesk, address srcAsset, uint256 id, uint256 destChain, address destDesk, address destAsset, uint8 kind, uint256 amount, address exit) l, bytes32 commitment, bytes depositProof, bytes exitSig)",
@@ -57,6 +64,8 @@ export const TARGETS: Record<RelayNet, Record<string, Interface>> = {
     [HYPEREVM.LaneDeskH]: LANE,
     // the stock desk, once deployed (contracts/script/DeployV2Stocks.s.sol)
     ...(HYPEREVM.StockTicketDesk ? { [HYPEREVM.StockTicketDesk]: TICKET, [HYPEREVM.StockPositionDesk]: POSITION } : {}),
+    // Private Outcomes, once deployed: orders, take-backs, abandoning a call nobody settled, claims
+    ...(HYPEREVM.OutcomeDesk ? { [HYPEREVM.OutcomeDesk]: OUTCOME } : {}),
   },
 };
 

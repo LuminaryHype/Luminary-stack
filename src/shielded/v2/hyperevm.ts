@@ -176,6 +176,8 @@ export const HYPEREVM = {
   StockTicketBook: "0x70E7bCc07Fa7804Bb35F6336D8aF6dE16bbCFF8d",
   StockPositionDesk: "0xE1660c48465EFF366C9b58D56df6BAeb0772855e",
   StockCoreDesk: "0x8559A7098365F5F2c196f2a829B5259c1d1bC4FB",
+  // Private Outcomes (OutcomeDesk, HIP-4): empty until deployed; the page, the relayer and the log index pick it up then
+  OutcomeDesk: "" as string,
   LaneDeskH: "0xe47A85359F83719FbfB257d70FD7e99E70E23E5E", // replaced 4 Dec 2026 (DeployLaneH): exit-signed lanes, dedicated attester
   usdc: "0xb88339CB7199b77E23DB6E890353E22632Ba630f", // Circle USDC, 6 decimals
   // the perps keeper's operator sealing keys (public halves; scripts/perps-operator-keys.ts): ticket orders are sealed to
@@ -199,6 +201,8 @@ export const INDEXED = [
   HYPEREVM.StockTicketBook,
   HYPEREVM.StockPositionDesk,
   HYPEREVM.StockCoreDesk,
+  // Private Outcomes (empty until deployed: the set, and so the cursor, is unchanged until then)
+  HYPEREVM.OutcomeDesk,
 ].filter(Boolean);
 const WATCHED = new Set(INDEXED.map((a) => a.toLowerCase()));
 /** The index's cursor: named after the contract set, so a changed set is indexed again from the deploy block. */

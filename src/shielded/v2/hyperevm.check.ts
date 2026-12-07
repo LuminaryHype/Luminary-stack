@@ -12,7 +12,7 @@ if (!existsSync(path)) {
   const m = JSON.parse(readFileSync(path, "utf8")) as Record<string, string | number>;
   let n = 0;
   for (const [k, v] of Object.entries(HYPEREVM)) {
-    if (k === "rpcUrl") continue;
+    if (k === "rpcUrl" || v === "") continue; // not deployed yet: an empty entry trusts nothing
     assert.ok(k in m, `${k} is not in the manifest`);
     assert.equal(
       String(v).toLowerCase(),

@@ -14,7 +14,7 @@ import { DEPOSIT_DOMAIN } from "../ledger";
 import { DEPTH, aspLeaf, blind, hex, nullifier, orderNullifier, pathOf, rootOf } from "../protocol";
 import { transactContext } from "./claim";
 import type { SealedOrder } from "./keeper";
-import { NOTE_KIND, noteV2, orderV2 } from "./notes";
+import { NOTE_KIND, noteV2, orderV2, outcomeAsset, outcomeNote } from "./notes";
 import { laneHash } from "./lane";
 import { closeOrder, commitTicketOrder, ticketNote, type TicketOrder } from "./ticketNotes";
 import { checkPqKey, openAny, parseAnyAddress, pqAddress, pqKeys, resultKey, sealPQ } from "./pq";
@@ -94,6 +94,54 @@ const REF = new Interface(["function price(uint32) view returns (uint256 px, boo
 const MARGIN = NOTE_KIND.Margin;
 /** The claim's payout note is blinded from the position's own blinding, so the account finds it again after a claim. */
 const CLAIM_BLIND = 7n;
+/** OutcomeDesk (V2 Private Outcomes): what the account reads and sends. */
+const OUTCOMES = new Interface([
+  "event OrderResting(uint256 indexed id, uint256 slot, bytes32 commitment, bytes sealedOrder)",
+  "event CallSettled(uint256 indexed id, uint256 pStar, uint256 crossedQty, int256 sets, uint256[6] totals, bytes notes)",
+  "event OrderReclaimed(uint256 indexed id, uint256 slot, bytes32 commitment, bool cancelled)",
+  "function calls(uint256) view returns (tuple(uint32 market, uint64 callTime, uint64 pinnedAt, uint16 feeBps, uint16 live, bool settled, bool voided))",
+  "function resolutions(uint32) view returns (tuple(uint64 proposedAt, uint32 fraction, bool resolved, uint128[2] pay))",
+  "function minAmount(uint256) view returns (uint128)",
+  "function registry() view returns (address)",
+  "function placeOrder(uint256 id, tuple(bytes32 root, bytes32 nullifier, bytes32 change, bytes32 commitment, bytes32 aspRoot) p, bytes proof, bytes sealedOrder)",
+  "function reclaim(uint256 id, uint256 slot, bytes32 orderNullifier, bytes32 refund, bytes proof)",
+  "function abandon(uint256 id)",
+  "function claim(uint32 market, bytes32 root, bytes32 nullifier, bytes32 payout, bytes proof)",
+]);
+const OUTCOME = NOTE_KIND.Outcome;
+const ONE_USD = 1_000_000n;
+
+/** One of this account's outcome orders, found from its own sealed copy. */
+export interface OutcomeOrderLive {
+  id: number;
+  slot: number;
+  market: number;
+  side: 0 | 1; // YES, NO
+  buy: boolean;
+  qty: bigint; // shares
+  limitUsd: bigint; // micro-USD a share of its side
+  lock: bigint; // quote micro-units (buy) or shares (sell)
+  salt: bigint;
+  label: bigint;
+  commitment: bigint;
+  status: "resting" | "settled" | "voided" | "cancelled" | "reclaimed";
+  filled: bigint | null; // shares, once the keeper's sealed result is confirmed by its note in the pool
+  price: bigint | null; // the call's price for this side
+  call: { settled: boolean; voided: boolean; pinnedAt: number; callTime: number } | null;
+}
+/** Outcome shares this account holds (an unspent Outcome note). */
+export interface OutcomeHolding {
+  market: number;
+  side: 0 | 1;
+  shares: bigint;
+  blinding: bigint;
+  label: bigint;
+  commitment: bigint;
+  index: number;
+  inTree: boolean;
+}
+type OutcomeJson = { owner: string; salt: string; label: string; side: 0 | 1; buy: boolean; qty: string; hasLimit: boolean; limitUsd: string; lock: string; viewPub: string };
+
 /** A margin change's new position and margin note are blinded from the old position's blinding, and its amount is in
  *  whole cents, so a sync finds them again from the public MarginAdjusted event (side, old and new bucket). */
 const ADJ_BLIND = 8n;
@@ -578,6 +626,8 @@ export class V2LiveAccount {
   perpHistory: PerpHistory[] = [];
   /** Every accrual of funding on the desk, oldest first (syncPerps; public): see fundingHistory. */
   funding: FundingEvent[] = [];
+  outcomeOrders: OutcomeOrderLive[] = [];
+  holdings: OutcomeHolding[] = [];
 
   /**
    * Reads this account's perps from TicketDesk `desk` (call after sync): its resting orders (from its own sealed copy),
@@ -1015,6 +1065,231 @@ export class V2LiveAccount {
       bucket: x.bucket, gen: x.gen, salt: x.salt, market, quote_token: BigInt(quote), quote_unit: unit, commitment: o.commitment, spent, refund, close: x.close,
     });
     return this.d.send(desk, TICKETS.encodeFunctionData("reclaim", [o.id, o.slot, hex(spent), hex(refund), proof]));
+  }
+
+  /** An outcome market's quote token and the pool's unit for it. */
+  private async outcomeQuote(desk: string, market: number) {
+    const reg = new Contract(await new Contract(desk, OUTCOMES, this.rpc).getFunction("registry")(), REGISTRY, this.rpc);
+    const quote = String((await reg.getFunction("market")(market)).quote);
+    return { quote, unit: BigInt((await this.pool().getFunction("quotes")(quote)).unit) };
+  }
+
+  /**
+   * Reads this account's outcome orders and shares from OutcomeDesk `desk` (after `sync`): each order from its own
+   * sealed copy, what it filled from the keeper's sealed result (believed only once the note it implies is in the pool),
+   * its change, what came back from a take-back, and the margin a claim paid. Margin notes found join `notes`.
+   */
+  async syncOutcomes(desk: string, fromBlock = this.d.fromBlock ?? 0) {
+    const head = await this.rpc.getBlockNumber();
+    const logs: Awaited<ReturnType<JsonRpcProvider["getLogs"]>> = [];
+    for (let from = fromBlock; from <= head; from += LOG_CHUNK)
+      logs.push(...(await getLogsPaced(this.rpc, { address: desk, fromBlock: from, toBlock: Math.min(head, from + LOG_CHUNK - 1) })));
+    const at = new Map(this.queued.map((c, i) => [c, i]));
+    const d = new Contract(desk, OUTCOMES, this.rpc);
+    const mine = new Map<bigint, { id: number; slot: number; market: number; change: bigint; j: OutcomeJson }>();
+    const results = new Map<number, string[]>();
+    const reclaimed = new Map<bigint, boolean>();
+    for (const l of logs) {
+      const e = (() => { try { return OUTCOMES.parseLog(l); } catch { return null; } })();
+      if (!e) continue;
+      // anything that does not decode, open and check out is skipped, never allowed to stop the sync
+      try {
+        if (e.name === "OrderResting") {
+          for (const s of abi.decode(["bytes[]"], e.args.sealedOrder)[0] as string[]) {
+            const plain = await openAny(s, { viewPriv: this.keys.viewPriv, pqSecret: this.pq.secretKey }).catch(() => null);
+            if (!plain) continue;
+            const j = JSON.parse(plain) as OutcomeJson & { id: string; market: string; change: string };
+            if (j.id !== String(e.args.id) || BigInt(j.owner) !== this.keys.owner) continue;
+            const side = j.side === 1 ? 1 : 0;
+            if (orderV2(OUTCOME, this.keys.owner, outcomeAsset(BigInt(j.market), side), j.buy, BigInt(j.qty), j.hasLimit, BigInt(j.limitUsd), false, 0n, BigInt(j.lock), BigInt(j.salt), BigInt(j.label)) !== BigInt(e.args.commitment)) continue;
+            mine.set(BigInt(e.args.commitment), { id: Number(e.args.id), slot: Number(e.args.slot), market: Number(j.market), change: BigInt(j.change), j });
+          }
+        } else if (e.name === "CallSettled") {
+          results.set(Number(e.args.id), (abi.decode(["bytes[]"], e.args.notes)[0] as string[]) ?? []);
+        } else if (e.name === "OrderReclaimed") {
+          reclaimed.set(BigInt(e.args.commitment), Boolean(e.args.cancelled));
+        }
+      } catch {
+        continue;
+      }
+    }
+    const quotes = new Map<number, { quote: string; unit: bigint }>();
+    const quoteOf = async (m: number) => quotes.get(m) ?? (quotes.set(m, await this.outcomeQuote(desk, m)), quotes.get(m)!);
+    const margins: Omit<LiveNote, "spent" | "inTree" | "index">[] = [];
+    const shares: Omit<OutcomeHolding, "inTree" | "index">[] = [];
+    const owner = this.keys.owner;
+    const addMargin = async (m: number, amount: bigint, b: bigint, label: bigint) => {
+      const { quote, unit } = await quoteOf(m);
+      const commitment = noteV2(MARGIN, BigInt(quote), amount * unit, 0n, owner, b, label);
+      margins.push({ kind: MARGIN, asset: BigInt(quote), amount: amount * unit, blinding: b, label, commitment });
+      return commitment;
+    };
+    const addShares = (m: number, side: 0 | 1, n: bigint, b: bigint, label: bigint) => {
+      const commitment = outcomeNote(BigInt(m), side, n, owner, b, label);
+      shares.push({ market: m, side, shares: n, blinding: b, label, commitment });
+      return commitment;
+    };
+    this.outcomeOrders = [];
+    for (const [commitment, m] of mine) {
+      const j = m.j;
+      const [salt, label, side, qty, lock] = [BigInt(j.salt), BigInt(j.label), (j.side === 1 ? 1 : 0) as 0 | 1, BigInt(j.qty), BigInt(j.lock)];
+      // the placement's change: quote left in the spent margin note, or shares left in the spent outcome note
+      if (j.buy) {
+        const { unit } = await quoteOf(m.market);
+        if (m.change > 0n) await addMargin(m.market, m.change / unit, blind(salt, 4n), label);
+      } else if (m.change > 0n) addShares(m.market, side, m.change, blind(salt, 4n), label);
+      const c = await d.getFunction("calls")(m.id);
+      const call = { settled: Boolean(c.settled), voided: Boolean(c.voided), pinnedAt: Number(c.pinnedAt), callTime: Number(c.callTime) };
+      const entry: OutcomeOrderLive = {
+        id: m.id, slot: m.slot, market: m.market, side, buy: j.buy, qty, limitUsd: BigInt(j.limitUsd), lock, salt, label, commitment,
+        status: reclaimed.has(commitment) ? (reclaimed.get(commitment) ? "cancelled" : "reclaimed") : call.settled ? "settled" : call.voided ? "voided" : "resting",
+        filled: null, price: null, call,
+      };
+      this.outcomeOrders.push(entry);
+      if (reclaimed.has(commitment)) {
+        if (j.buy) await addMargin(m.market, lock, blind(salt, 3n), label);
+        else addShares(m.market, side, lock, blind(salt, 3n), label);
+        continue;
+      }
+      const sealed = results.get(m.id)?.[m.slot];
+      if (!sealed || sealed === "0x") continue;
+      const plain = await openAny(sealed, { viewPriv: this.keys.viewPriv, pqSecret: this.pq.secretKey }).catch(() => null);
+      if (!plain) continue;
+      let q: bigint, p: bigint;
+      try {
+        const r = JSON.parse(plain) as { q: string; p: string };
+        [q, p] = [BigInt(r.q), BigInt(r.p)];
+      } catch {
+        continue;
+      }
+      if (q > (j.buy ? qty : lock) || p > ONE_USD) continue; // a wrong result, ignored
+      const price = side === 0 ? p : ONE_USD - p;
+      const value = q * price;
+      const fee = (value * BigInt(c.feeBps) + 9_999n) / 10_000n;
+      if (j.buy && value + fee > lock) continue;
+      const implied = j.buy
+        ? [addShares(m.market, side, q, blind(salt, 0n), label), await addMargin(m.market, lock - value - fee, blind(salt, 1n), label)]
+        : [await addMargin(m.market, value - fee, blind(salt, 0n), label), addShares(m.market, side, lock - q, blind(salt, 1n), label)];
+      if (implied.some((x) => at.has(x))) [entry.filled, entry.price] = [q, price];
+    }
+    // shares in the pool and unspent are held; a claimed note's payout (blinded from it) is margin
+    const spent = async (c: bigint, i: number) => Boolean(await this.pool().getFunction("spent")(hex(nullifier(this.keys.secret, c, BigInt(i)))));
+    const pay = new Map<number, bigint[] | null>();
+    this.holdings = [];
+    for (const h of shares) {
+      const i = at.get(h.commitment);
+      if (i === undefined || h.shares === 0n || this.holdings.some((x) => x.commitment === h.commitment)) continue;
+      if (!(await spent(h.commitment, i))) {
+        this.holdings.push({ ...h, index: i, inTree: i < this.leaves.length });
+        continue;
+      }
+      if (!pay.has(h.market)) {
+        const r = await d.getFunction("resolutions")(h.market);
+        pay.set(h.market, r.resolved ? [BigInt(r.pay[0]), BigInt(r.pay[1])] : null);
+      }
+      const p = pay.get(h.market);
+      if (p) await addMargin(h.market, h.shares * p[h.side]!, blind(h.blinding, CLAIM_BLIND), h.label);
+    }
+    for (const n of margins) {
+      const i = at.get(n.commitment);
+      if (i === undefined || n.amount === 0n || this.notes.some((x) => x.commitment === n.commitment)) continue;
+      if (!(await spent(n.commitment, i))) this.notes.push({ ...n, index: i, inTree: i < this.leaves.length, spent: false });
+    }
+    this.notes.sort((a, b) => a.index - b.index);
+    this.outcomeOrders.sort((a, b) => b.id - a.id || a.slot - b.slot);
+    return this;
+  }
+
+  /**
+   * Places an outcome order in collecting call `id` of OutcomeDesk `desk`: a buy of `qty` shares of `side` at no more than
+   * `limitUsd` a share, locking `lock` quote micro-units from one margin note; or a sell of `qty` shares from one Outcome
+   * note at no less than `limitUsd`. Side and direction stay private (outcome_order). Returns the order's commitment.
+   */
+  async placeOutcome(desk: string, id: number, o: { side: 0 | 1; buy: boolean; qty: bigint; limitUsd: bigint; lock?: bigint }) {
+    const d = new Contract(desk, OUTCOMES, this.rpc);
+    const market = Number((await d.getFunction("calls")(id)).market);
+    const { quote, unit } = await this.outcomeQuote(desk, market);
+    const lock = o.buy ? o.lock! : o.qty;
+    const salt = randomField();
+    let n: { amount: bigint; blinding: bigint; label: bigint; commitment: bigint; index: number };
+    let change: bigint;
+    let left: bigint;
+    if (o.buy) {
+      const note = this.notes.filter((x) => x.kind === MARGIN && x.asset === BigInt(quote) && x.inTree && !x.spent && x.amount >= lock * unit).sort((a, b) => (a.amount < b.amount ? -1 : 1))[0];
+      if (!note) throw new Error("not enough margin in one note: add margin first, or wait for the next tree append");
+      n = note;
+      left = note.amount - lock * unit;
+      change = noteV2(MARGIN, BigInt(quote), left, 0n, this.keys.owner, blind(salt, 4n), note.label);
+    } else {
+      const h = this.holdings.filter((x) => x.market === market && x.side === o.side && x.inTree && x.shares >= o.qty).sort((a, b) => (a.shares < b.shares ? -1 : 1))[0];
+      if (!h) throw new Error("not enough of these shares in one note, or they are not in the tree yet");
+      n = { amount: h.shares, blinding: h.blinding, label: h.label, commitment: h.commitment, index: h.index };
+      left = h.shares - o.qty;
+      change = outcomeNote(BigInt(market), o.side, left, this.keys.owner, blind(salt, 4n), h.label);
+    }
+    const commitment = orderV2(OUTCOME, this.keys.owner, outcomeAsset(BigInt(market), o.side), o.buy, o.qty, true, o.limitUsd, false, 0n, lock, salt, n.label);
+    const spent = nullifier(this.keys.secret, n.commitment, BigInt(n.index));
+    const asp = await this.asp(n.label);
+    const root = rootOf(this.leaves);
+    const proof = await this.d.prove("outcome_order", {
+      secret: this.keys.secret, label: n.label, blinding: n.blinding, leaf_index: BigInt(n.index), path: pathOf(this.leaves, n.index), note_amount: n.amount,
+      change_blinding: blind(salt, 4n), side: BigInt(o.side), buy: o.buy, qty: o.qty, has_limit: true, limit: o.limitUsd, lock, salt,
+      asp_index: asp?.index ?? 0n, asp_path: asp?.path ?? Array<bigint>(DEPTH).fill(0n), root, spent, change, commitment, market: BigInt(market),
+      quote_token: BigInt(quote), quote_unit: unit, asp_root: asp?.root ?? 0n,
+      min_amount: [BigInt(await d.getFunction("minAmount")(0)), BigInt(await d.getFunction("minAmount")(1))],
+    });
+    const j: OutcomeJson = {
+      owner: this.keys.owner.toString(), salt: salt.toString(), label: n.label.toString(), side: o.side, buy: o.buy, qty: o.qty.toString(), hasLimit: true,
+      limitUsd: o.limitUsd.toString(), lock: lock.toString(), viewPub: this.keys.viewPub,
+    };
+    const own = JSON.stringify({ ...j, id: String(id), market: String(market), change: left.toString() });
+    const sealed = abi.encode(["bytes[]"], [
+      this.d.operatorPqPub
+        ? [await sealPQ(this.d.operatorViewPub, this.d.operatorPqPub, JSON.stringify(j)), await sealPQ(this.keys.viewPub, this.pq.publicKey, own)]
+        : [await seal(this.d.operatorViewPub, JSON.stringify(j)), await seal(this.keys.viewPub, own)],
+    ]);
+    const placement = { root: hex(root), nullifier: hex(spent), change: hex(change), commitment: hex(commitment), aspRoot: hex(asp?.root ?? 0n) };
+    await this.d.send(desk, OUTCOMES.encodeFunctionData("placeOrder", [id, placement, proof, sealed]));
+    return commitment;
+  }
+
+  /** Takes outcome order `o` back (outcome_reclaim, relayed): a cancel while its call collects, or once it was voided. */
+  async takeBackOutcome(desk: string, o: OutcomeOrderLive) {
+    const d = new Contract(desk, OUTCOMES, this.rpc);
+    const c = await d.getFunction("calls")(o.id);
+    const now = (await this.rpc.getBlock("latest"))!.timestamp;
+    const how = takeBack({ settled: Boolean(c.settled), voided: Boolean(c.voided), pinnedAt: Number(c.pinnedAt), callTime: Number(c.callTime) }, now);
+    if (!how) throw new Error(c.settled ? "this call is settled: nothing to take back" : "this call is being settled: wait for its result");
+    if (how === "abandon") await this.d.send(desk, OUTCOMES.encodeFunctionData("abandon", [o.id]));
+    const { quote, unit } = await this.outcomeQuote(desk, o.market);
+    const market = BigInt(o.market);
+    const back = blind(o.salt, 3n);
+    const refund = o.buy ? noteV2(MARGIN, BigInt(quote), o.lock * unit, 0n, this.keys.owner, back, o.label) : outcomeNote(market, o.side, o.lock, this.keys.owner, back, o.label);
+    const spent = orderNullifier(this.keys.secret, o.commitment);
+    const proof = await this.d.prove("outcome_reclaim", {
+      secret: this.keys.secret, label: o.label, side: BigInt(o.side), buy: o.buy, qty: o.qty, has_limit: true, limit: o.limitUsd, lock: o.lock, salt: o.salt,
+      market, quote_token: BigInt(quote), quote_unit: unit, commitment: o.commitment, spent, refund,
+    });
+    return this.d.send(desk, OUTCOMES.encodeFunctionData("reclaim", [o.id, o.slot, hex(spent), hex(refund), proof]));
+  }
+
+  /** Claims shares `h` of a resolved market (outcome_claim, relayed): they become a margin note of what they pay. */
+  async claimOutcome(desk: string, h: OutcomeHolding) {
+    if (!h.inTree) throw new Error("these shares are not in the tree yet: try again in a minute");
+    const d = new Contract(desk, OUTCOMES, this.rpc);
+    const r = await d.getFunction("resolutions")(h.market);
+    if (!r.resolved) throw new Error("this market is not resolved yet");
+    const pay = [BigInt(r.pay[0]), BigInt(r.pay[1])];
+    const { quote, unit } = await this.outcomeQuote(desk, h.market);
+    const out = blind(h.blinding, CLAIM_BLIND);
+    const payout = noteV2(MARGIN, BigInt(quote), h.shares * pay[h.side]! * unit, 0n, this.keys.owner, out, h.label);
+    const spent = nullifier(this.keys.secret, h.commitment, BigInt(h.index));
+    const root = rootOf(this.leaves);
+    const proof = await this.d.prove("outcome_claim", {
+      secret: this.keys.secret, label: h.label, blinding: h.blinding, leaf_index: BigInt(h.index), path: pathOf(this.leaves, h.index), side: BigInt(h.side),
+      shares: h.shares, out_blinding: out, root, spent, payout, market: BigInt(h.market), quote_token: BigInt(quote), quote_unit: unit, pay,
+    });
+    return this.d.send(desk, OUTCOMES.encodeFunctionData("claim", [h.market, hex(root), hex(spent), hex(payout), proof]));
   }
 
   /** A note of exactly `amount` (of `kind`), or null: what a lane-out spends whole. */

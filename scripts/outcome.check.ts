@@ -1,37 +1,36 @@
 // bun scripts/outcome.check.ts [rpc]: V2 Private Outcomes through the outcome keeper (src/shielded/v2/outcomeKeeper.ts) on
 // the local chain, real proofs throughout (outcome_order with bb.js, outcome_cross shards with bb natively). HyperCore is
 // the Foundry suite's simulation (scripts/perps-local.ts installs it): the HIP-4 outcome's YES book at 0.55 / 0.60, the
-// desk's spot balances, and Circle's USDC deposit wallet. One user alone buys 20 YES up to $0.70. The keeper:
+// desk's spot balances, and Circle's USDC deposit wallet. One user alone, through the app's own account (V2LiveAccount:
+// placeOutcome, syncOutcomes, takeBackOutcome, claimOutcome, as /v2/outcomes runs them), buys 20 YES up to $0.70, places
+// and takes back a sell, and claims after the resolution. The keeper:
 //   - does not quote a call nobody else is in;
 //   - quotes the user's call (the desk's own shielded account: YES at the bid, NO at 1 − the ask);
 //   - pins it, finds the float short of the split, tops it up from the buffer (toCore), then settles: the lone buy fills
 //     at the ask against the desk's NO buy, 20 complete sets split on HyperCore from the quote bridged in;
-//   - books the desk's NO shares and margin left; the user rebuilds its notes from its sealed result;
+//   - books the desk's NO shares and margin left; the account finds its fill from its sealed result;
 //   - proposes the resolution once HyperCore settled YES, moves the payout to the buffer (toEvm) after the veto window,
 //     and finalizes: the pool gets exactly what the YES notes are owed.
 // Needs anvil with contracts/script/DeployV2.s.sol deployed and `forge build` (the simulation's artifacts).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Contract, Interface, ZeroAddress, hexlify, randomBytes } from "ethers";
-import { KEY_MESSAGE, type ShieldedKeys, keysFromSignature } from "../src/shielded/crypto";
+import { KEY_MESSAGE, keysFromSignature } from "../src/shielded/crypto";
 import { hex } from "../src/shielded/protocol";
-import { appendQueued, logsOf } from "../src/shielded/v2/keeper";
+import { appendQueued } from "../src/shielded/v2/keeper";
 import { NOTE_KIND, noteV2 } from "../src/shielded/v2/notes";
-import { type OutcomeOrder, outcomeOrder, outcomeOutputs } from "../src/shielded/v2/outcomeClear";
 import {
   type DeskQuoter,
   type OutcomeKeeperDeps,
-  type OutcomeResult,
   OUTCOMES,
   pinDue,
   quoteDue,
   resolveDue,
   scheduleOutcomeCall,
-  sealOutcomeOrder,
   settlePinned,
 } from "../src/shielded/v2/outcomeKeeper";
-import { openAny } from "../src/shielded/v2/pq";
 import { type OwnedNote, V2Account } from "../src/shielded/v2/sdk";
+import { V2LiveAccount } from "../src/shielded/v2/account";
 import { proveOutcomeShards } from "../circuits_v2/prove-shards";
 import { perpsLocal } from "./perps-local";
 
@@ -94,11 +93,19 @@ async function account(amounts: bigint[]) {
   return { keys, notes };
 }
 const deskAcct = await account([40_000_000n, 40_000_000n]);
-const user = await account([50_000_000n]);
+// the user: the app's own account (V2LiveAccount), as /v2/outcomes runs it
+const uw0 = await L.wallet(50_000_000n);
+const user = new V2LiveAccount(keysFromSignature(await uw0.w.signMessage(KEY_MESSAGE)), uw0.w.address, {
+  rpcUrl: "http://127.0.0.1:8545", chainId: 31337, pool: POOL, fromBlock: 0, send: uw0.send, prove: L.prove,
+  operatorViewPub: operator.viewPub, operatorPqPub: operatorPq,
+});
+await user.deposit(BigInt(USDC), 50_000_000n, BigInt(NOTE_KIND.Margin));
 const tree = L.tree;
 await appendQueued(tree);
-const leaves = await L.leaves();
-for (const n of user.notes) n.leaf = leaves.indexOf(new V2Account(user.keys.secret, leaves, []).commitmentOf(n));
+const sync = async () => (await user.sync()).syncOutcomes(DESK, 0);
+const margin = () => user.notes.filter((n) => n.kind === BigInt(NOTE_KIND.Margin) && !n.spent).reduce((a, n) => a + n.amount, 0n);
+await sync();
+assert.equal(margin(), 50_000_000n);
 
 // --- the keeper
 let bookNow: { bid: bigint; ask: bigint } | null = { bid: 550_000n, ask: 600_000n };
@@ -131,13 +138,10 @@ assert.ok((await desk.getFunction("calls")(idle)).voided, "an empty call voids")
 const callTime = (await L.now()) + 600;
 const id = await scheduleOutcomeCall(k, MKT, callTime);
 k.since = id;
-const minAmount: [bigint, bigint] = [BigInt(await desk.getFunction("minAmount")(0)), BigInt(await desk.getFunction("minAmount")(1))];
-const salt = randomField();
-const lock = (20n * 700_000n * 10_010n) / 10_000n + 1n;
-const uw = new V2Account(user.keys.secret, leaves, user.notes).outcomeOrder({ market: BigInt(MKT), side: 0, buy: true, qty: 20n, limitUsd: 700_000n, lock, salt, quoteToken: BigInt(USDC), quoteUnit: 1n, minAmount });
-const mine: OutcomeOrder = { owner: user.keys.owner, salt, label: user.notes[0]!.label, side: 0, buy: true, qty: 20n, hasLimit: true, limitUsd: 700_000n, lock };
-assert.equal(outcomeOrder(mine, BigInt(MKT)), uw.commitment);
-await send(DESK, OUTCOMES.encodeFunctionData("placeOrder", [id, [hex(uw.inputs.root as bigint), hex(uw.spent), hex(uw.change), hex(uw.commitment), hex(0n)], await L.prove("outcome_order", uw.inputs), await sealOutcomeOrder(mine, user.keys, { viewPub: operator.viewPub, pq: operatorPq })]));
+const lock = (20n * 700_000n * 10_010n + 9_999n) / 10_000n; // 20 shares at $0.70 and the 0.1% fee: $14.014
+const placed = await user.placeOutcome(DESK, id, { side: 0, buy: true, qty: 20n, limitUsd: 700_000n, lock });
+await sync();
+assert.deepEqual(user.outcomeOrders.map((o) => [o.commitment, o.status]), [[placed, "resting"]], "the account finds its order");
 assert.deepEqual(await quoteDue(k), [], "no quote before the lead");
 await L.warp(callTime - 60 - (await L.now()));
 const quoted = await quoteDue(k);
@@ -166,20 +170,30 @@ assert.equal(act.sender, DESK);
 assert.equal(act.data, "0x01000011" + abi.encode(["uint8", "uint32", "uint32", "uint64"], [0, 0, OUTCOME, 20n * SHARE_WEI]).slice(2), "action 17: split 20 sets");
 await appendQueued(tree);
 
-// the user rebuilds its notes from its sealed result; the desk's are booked
+// the account rebuilds its fill from its sealed result; the desk's notes are booked by the keeper
 const inTree = new Set(await L.leaves());
-const [log] = (await logsOf(L.provider, DESK, [OUTCOMES.getEvent("CallSettled")!.topicHash, abi.encode(["uint256"], [id])])).slice(-1);
-const [perSlot] = abi.decode(["bytes[]"], OUTCOMES.parseLog(log!)!.args.notes) as unknown as [string[]];
-const slot = ((await desk.getFunction("orderList")(id)) as string[]).map(BigInt).indexOf(uw.commitment);
-const res = JSON.parse((await openAny(perSlot[slot]!, { viewPriv: user.keys.viewPriv }))!) as OutcomeResult;
-assert.deepEqual([res.q, res.p], ["20", "600000"]);
-const back = outcomeOutputs(mine, { market: BigInt(MKT), quoteToken: BigInt(USDC), quoteUnit: 1n, feeBps: 10n }, 20n, 600_000n);
-assert.ok(inTree.has(back.fill) && inTree.has(back.residual), "the user's 20 YES and its change are in the tree");
+await sync();
+const [o1] = user.outcomeOrders;
+assert.deepEqual([o1?.status, o1?.filled, o1?.price], ["settled", 20n, 600_000n], "filled 20 at $0.60");
+const held = () => user.holdings.filter((h) => h.market === MKT).map((h) => [h.side, h.shares]);
+assert.deepEqual(held(), [[0, 20n]], "the account holds 20 YES");
+assert.equal(margin(), 50_000_000n - 12_012_000n, "$12 for the shares and $0.012 fee; the rest of the lock came back");
 const deskV = new V2Account(deskAcct.keys.secret, [], []);
 const no = quoter.notes.find((n) => n.kind === "Outcome");
 assert.deepEqual([no?.aux, no?.amount], [1n, 20n], "the desk holds the 20 NO");
 for (const n of quoter.notes.filter((n) => !n.spent)) assert.ok(inTree.has(deskV.commitmentOf(n)), `the desk's ${n.kind} note is in the tree`);
 assert.deepEqual(await Promise.all([0, 1].map(async (i) => BigInt(await desk.getFunction("outstanding")(MKT, i)))), [20n, 20n]);
+
+// a sell of 5 YES into another call, taken back before it: the shares come back
+const sellCall = await scheduleOutcomeCall(k, MKT, (await L.now()) + 600);
+await user.placeOutcome(DESK, sellCall, { side: 0, buy: false, qty: 5n, limitUsd: 500_000n });
+await sync();
+assert.deepEqual(held(), [[0, 15n]], "15 left while 5 rest in the sell");
+await user.takeBackOutcome(DESK, user.outcomeOrders.find((o) => o.id === sellCall)!);
+await appendQueued(tree);
+await sync();
+assert.equal(user.outcomeOrders.find((o) => o.id === sellCall)?.status, "cancelled");
+assert.deepEqual(held().map(String).sort(), ["0,15", "0,5"], "the 5 came back");
 
 // resolution: HyperCore settled YES
 assert.deepEqual((await resolveDue(k)).filter((x) => x.market === MKT), [], "nothing before HyperCore settles");
@@ -209,5 +223,12 @@ for (let pass = 0; ; pass++) {
     break;
   }
 }
-console.log(`outcome.check: ok (a lone YES buy filled at $0.60 against the desk's quote, 20 sets split, resolved YES, $${Number(owed) / 1e6} to the pool)`);
+// the account claims its 20 YES: $19.972 of margin
+for (const h of user.holdings.filter((h) => h.market === MKT)) await user.claimOutcome(DESK, h);
+await appendQueued(tree);
+const m0 = margin();
+await sync();
+assert.deepEqual(held(), [], "claimed");
+assert.equal(margin(), m0 + owed, "paid as margin");
+console.log(`outcome.check: ok (a lone YES buy filled at $0.60 against the desk's quote, 20 sets split, resolved YES, $${Number(owed) / 1e6} to the pool; the account found its order, its fill, its shares, a sell it took back, and its claim)`);
 process.exit(0);

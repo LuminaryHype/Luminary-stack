@@ -31,6 +31,7 @@ import { Route as AuctionIdRouteImport } from './routes/auction.$id'
 import { Route as LegalPrivacyRouteImport } from './routes/legal/privacy'
 import { Route as LegalRisksRouteImport } from './routes/legal/risks'
 import { Route as LegalTermsRouteImport } from './routes/legal/terms'
+import { Route as V2OutcomesRouteImport } from './routes/v2_.outcomes'
 import { Route as V2PerpsRouteImport } from './routes/v2_.perps'
 import { Route as ApiCronCalendarRouteImport } from './routes/api/cron/calendar'
 import { Route as ApiCronHevmIndexRouteImport } from './routes/api/cron/hevm-index'
@@ -158,6 +159,11 @@ const LegalTermsRoute = LegalTermsRouteImport.update({
   path: '/legal/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const V2OutcomesRoute = V2OutcomesRouteImport.update({
+  id: '/v2_/outcomes',
+  path: '/v2/outcomes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const V2PerpsRoute = V2PerpsRouteImport.update({
   id: '/v2_/perps',
   path: '/v2/perps',
@@ -262,6 +268,7 @@ export interface FileRoutesByFullPath {
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risks': typeof LegalRisksRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/v2/outcomes': typeof V2OutcomesRoute
   '/v2/perps': typeof V2PerpsRoute
   '/api/cron/calendar': typeof ApiCronCalendarRoute
   '/api/cron/hevm-index': typeof ApiCronHevmIndexRoute
@@ -302,6 +309,7 @@ export interface FileRoutesByTo {
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risks': typeof LegalRisksRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/v2/outcomes': typeof V2OutcomesRoute
   '/v2/perps': typeof V2PerpsRoute
   '/api/cron/calendar': typeof ApiCronCalendarRoute
   '/api/cron/hevm-index': typeof ApiCronHevmIndexRoute
@@ -343,6 +351,7 @@ export interface FileRoutesById {
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risks': typeof LegalRisksRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/v2_/outcomes': typeof V2OutcomesRoute
   '/v2_/perps': typeof V2PerpsRoute
   '/api/cron/calendar': typeof ApiCronCalendarRoute
   '/api/cron/hevm-index': typeof ApiCronHevmIndexRoute
@@ -385,6 +394,7 @@ export interface FileRouteTypes {
     | '/legal/privacy'
     | '/legal/risks'
     | '/legal/terms'
+    | '/v2/outcomes'
     | '/v2/perps'
     | '/api/cron/calendar'
     | '/api/cron/hevm-index'
@@ -425,6 +435,7 @@ export interface FileRouteTypes {
     | '/legal/privacy'
     | '/legal/risks'
     | '/legal/terms'
+    | '/v2/outcomes'
     | '/v2/perps'
     | '/api/cron/calendar'
     | '/api/cron/hevm-index'
@@ -465,6 +476,7 @@ export interface FileRouteTypes {
     | '/legal/privacy'
     | '/legal/risks'
     | '/legal/terms'
+    | '/v2_/outcomes'
     | '/v2_/perps'
     | '/api/cron/calendar'
     | '/api/cron/hevm-index'
@@ -506,6 +518,7 @@ export interface RootRouteChildren {
   LegalPrivacyRoute: typeof LegalPrivacyRoute
   LegalRisksRoute: typeof LegalRisksRoute
   LegalTermsRoute: typeof LegalTermsRoute
+  V2OutcomesRoute: typeof V2OutcomesRoute
   V2PerpsRoute: typeof V2PerpsRoute
   ApiCronCalendarRoute: typeof ApiCronCalendarRoute
   ApiCronHevmIndexRoute: typeof ApiCronHevmIndexRoute
@@ -680,6 +693,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LegalTermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v2_/outcomes': {
+      id: '/v2_/outcomes'
+      path: '/v2/outcomes'
+      fullPath: '/v2/outcomes'
+      preLoaderRoute: typeof V2OutcomesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v2_/perps': {
       id: '/v2_/perps'
       path: '/v2/perps'
@@ -818,6 +838,7 @@ const rootRouteChildren: RootRouteChildren = {
   LegalPrivacyRoute: LegalPrivacyRoute,
   LegalRisksRoute: LegalRisksRoute,
   LegalTermsRoute: LegalTermsRoute,
+  V2OutcomesRoute: V2OutcomesRoute,
   V2PerpsRoute: V2PerpsRoute,
   ApiCronCalendarRoute: ApiCronCalendarRoute,
   ApiCronHevmIndexRoute: ApiCronHevmIndexRoute,
