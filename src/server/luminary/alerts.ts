@@ -55,7 +55,7 @@ interface AlertState {
   lowGasSent?: boolean;
 }
 
-async function post(lines: string[]) {
+export async function post(lines: string[]) {
   if (lines.length === 0) return false;
   const text = `Luminary alert\n${lines.join("\n")}`;
   console.error(text);
