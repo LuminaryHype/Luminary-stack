@@ -289,7 +289,7 @@ contract CoreDeskTest is HyperCoreSim {
         registry.setMarket(PERP, m);
 
         usdc = new Token();
-        desk = new CoreDesk(owner, registry, address(usdc), 0);
+        desk = new CoreDesk(owner, registry, address(usdc), 0, 0);
         vm.startPrank(owner);
         desk.setPool(pool, true);
         desk.setKeeper(keeper);
@@ -621,5 +621,104 @@ contract CoreDeskTest is HyperCoreSim {
         vm.prank(guardian);
         vm.expectRevert(CoreDesk.NotOwner.selector);
         desk.setKeeper(guardian);
+    }
+}
+
+/// A desk on a builder dex (HIP-3 xyz, dex 1: the stock perps): reads by 10,000 · dex + index, orders by 100,000 + that,
+/// caps on that dex's account, margin moved between spot and that dex, and no market of another dex.
+contract CoreDeskStockTest is HyperCoreSim {
+    MarketRegistry registry;
+    CoreDesk desk;
+    address owner = makeAddr("timelock");
+    address pool = makeAddr("pool");
+    address keeper = makeAddr("keeper");
+    uint32 constant NVDA_MARKET = 203;
+    uint32 constant BTC_MARKET = 201;
+    uint32 constant NVDA = 10_002; // xyz:NVDA as the precompiles read it
+    uint64 constant PX = 140e6; // $140
+
+    function _list(uint32 id, uint32 coreIndex) internal {
+        MarketRegistry.Market memory m;
+        m.kind = MarketRegistry.Kind.Ticket;
+        m.refSource = MarketRegistry.RefSource.HyperCore;
+        m.quote = address(0x7e8);
+        m.coreIndex = coreIndex;
+        m.unit = 1;
+        m.bandBps = 100;
+        m.maxAge = 60;
+        m.callInterval = 900;
+        m.maxLeverageX10 = 20;
+        m.netCap = 10e6; // 10 shares
+        m.listed = true;
+        vm.prank(owner);
+        registry.setMarket(id, m);
+    }
+
+    function setUp() public {
+        _install();
+        registry = new MarketRegistry(owner, owner);
+        _list(NVDA_MARKET, NVDA);
+        _list(BTC_MARKET, BTC);
+        desk = new CoreDesk(owner, registry, address(new Token()), 0, 1);
+        vm.startPrank(owner);
+        desk.setPool(pool, true);
+        desk.setKeeper(keeper);
+        desk.setLimits(30, 30, 30 seconds, 1_000e6); // $1,000
+        vm.stopPrank();
+        _set(HyperCore.PERP_ASSET_INFO, abi.encode(NVDA), abi.encode(HyperCore.PerpAssetInfo("xyz:NVDA", 10, 3, 10, false)));
+        _prices(NVDA, 140_000, 140_000); // $140, 3 size decimals
+        _exists(address(desk), true);
+        _position(address(desk), NVDA, 0);
+        _set(HyperCore.MARGIN_SUMMARY, abi.encode(uint32(1), address(desk)), abi.encode(HyperCore.MarginSummary(100e6, 0, 0, 100e6)));
+    }
+
+    function test_orders_the_builder_dex_asset_and_reads_the_position_back() public {
+        vm.prank(pool);
+        uint256 id = desk.openIntent(9, NVDA_MARKET, 76_000, PX); // buy 0.076 NVDA
+        assertEq(
+            writer.data(0),
+            abi.encodePacked(uint8(1), uint24(1), abi.encode(uint32(110_002), true, uint64(PX) * 100, uint64(76_000) * 100, false, uint8(3), uint128(id + 1)))
+        );
+        _position(address(desk), NVDA, 76); // 0.076, raw at 3 decimals
+        skip(30 seconds);
+        vm.prank(keeper);
+        desk.confirm(id, 76_000, PX);
+        assertEq(desk.expectedSzi(NVDA), 76);
+    }
+
+    function test_caps_use_the_builder_dex_account() public {
+        // $100 on xyz at 3x carries $300: 2.2 NVDA ($308) is over it
+        vm.prank(pool);
+        vm.expectRevert(CoreDesk.OverCap.selector);
+        desk.openIntent(9, NVDA_MARKET, 2_200_000, PX);
+        vm.prank(pool);
+        desk.openIntent(9, NVDA_MARKET, 2_100_000, PX); // $294
+    }
+
+    function test_only_markets_of_its_own_dex() public {
+        _asset(BTC, BTC_SZ);
+        _prices(BTC, 600_000, 600_000);
+        vm.prank(pool);
+        vm.expectRevert(CoreDesk.BadMarket.selector);
+        desk.openIntent(9, BTC_MARKET, 1e6, 60_000e6);
+    }
+
+    function test_margin_moves_between_spot_and_the_builder_dex() public {
+        vm.prank(keeper);
+        desk.moveMargin(40e6);
+        assertEq(
+            writer.data(0),
+            abi.encodePacked(uint8(1), uint24(13), abi.encode(address(desk), address(0), type(uint32).max, uint32(1), uint64(0), uint64(40e6) * 100))
+        );
+        vm.prank(keeper);
+        desk.moveMargin(-30e6);
+        assertEq(
+            writer.data(1),
+            abi.encodePacked(uint8(1), uint24(13), abi.encode(address(desk), address(0), uint32(1), type(uint32).max, uint64(0), uint64(30e6) * 100))
+        );
+        _set(HyperCore.MARGIN_SUMMARY, abi.encode(uint32(1), address(desk)), abi.encode(HyperCore.MarginSummary(100e6, 0, 240e6, 100e6)));
+        vm.prank(keeper);
+        vm.expectRevert(CoreDesk.OverCap.selector); // $240 of positions needs $80 at 3x
+        desk.moveMargin(-20_000_001);
     }
 }

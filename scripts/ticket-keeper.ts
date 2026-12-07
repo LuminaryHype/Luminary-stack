@@ -12,6 +12,8 @@
 //   its public halves are printed: the app must seal ticket orders to exactly these.
 //   Fills: Hyperliquid's info API (orderStatus by the intent's cloid = intent id + 1, then userFillsByTime for that oid).
 //   Funding: the current hourly rate of the market's perp (metaAndAssetCtxs), in millionths.
+// Desks: the crypto desk (TicketDesk, CoreDesk on HyperCore's main dex) and, once deployed, the stock desk (StockTicketDesk,
+// StockCoreDesk on the xyz dex, HIP-3), one after the other in each pass with the same signer (one nonce sequence).
 // Addresses come from src/shielded/v2/hyperevm.ts. Nothing secret is printed.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -72,43 +74,30 @@ pool ${HYPEREVM.PoolV2H.toLowerCase()}`),
 );
 const sender = new NonceManager(signer);
 
-const T = new Contract(
-  HYPEREVM.TicketDesk,
-  [
-    ...TICKETS.fragments,
-    "function scheduler(address) view returns (bool)",
-    "function fundingKeeper() view returns (address)",
-  ],
-  provider,
-);
-const desk = new Contract(
-  HYPEREVM.CoreDesk,
-  ["function keeper() view returns (address)"],
-  provider,
-);
-const missing = [
-  !(await T.getFunction("scheduler")(me)) && "TicketDesk scheduler",
-  (await T.getFunction("fundingKeeper")()) !== me && "TicketDesk funding keeper",
-  (await desk.getFunction("keeper")()) !== me && "CoreDesk keeper",
-].filter(Boolean);
-if (missing.length)
-  throw new Error(`${me} is not: ${missing.join(", ")}: grant those roles to the keeper first`);
-const owners = [
-  await new Contract(
-    HYPEREVM.TicketDesk,
-    ["function owner() view returns (address)"],
-    provider,
-  ).getFunction("owner")(),
-  await new Contract(
-    HYPEREVM.CoreDesk,
-    ["function owner() view returns (address)"],
-    provider,
-  ).getFunction("owner")(),
+/** A perps desk the keeper runs: its TicketDesk, CoreDesk (the HyperCore account that hedges) and TicketBook. */
+type DeskSet = { name: string; tickets: string; core: string; book: string };
+const DESKS: DeskSet[] = [
+  { name: "crypto", tickets: HYPEREVM.TicketDesk, core: HYPEREVM.CoreDesk, book: HYPEREVM.TicketBook },
+  ...(HYPEREVM.StockTicketDesk
+    ? [{ name: "stocks", tickets: HYPEREVM.StockTicketDesk, core: HYPEREVM.StockCoreDesk, book: HYPEREVM.StockTicketBook }]
+    : []),
 ];
-if (owners.includes(me))
-  throw new Error(
-    "the keeper must not be the owner of TicketDesk or CoreDesk: use a dedicated key",
+for (const d of DESKS) {
+  const T = new Contract(
+    d.tickets,
+    ["function scheduler(address) view returns (bool)", "function fundingKeeper() view returns (address)", "function owner() view returns (address)"],
+    provider,
   );
+  const core = new Contract(d.core, ["function keeper() view returns (address)", "function owner() view returns (address)"], provider);
+  const missing = [
+    !(await T.getFunction("scheduler")(me)) && "TicketDesk scheduler",
+    (await T.getFunction("fundingKeeper")()) !== me && "TicketDesk funding keeper",
+    (await core.getFunction("keeper")()) !== me && "CoreDesk keeper",
+  ].filter(Boolean);
+  if (missing.length) throw new Error(`${me} is not the ${d.name} desk's: ${missing.join(", ")}: grant those roles to the keeper first`);
+  if ([await T.getFunction("owner")(), await core.getFunction("owner")()].includes(me))
+    throw new Error(`the keeper must not own the ${d.name} desk's TicketDesk or CoreDesk: use a dedicated key`);
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the Hyperliquid info API's JSON
 const info = async (body: object): Promise<any> => {
@@ -127,11 +116,11 @@ const micro = (s: string) => {
   return BigInt(w! + f.padEnd(6, "0"));
 };
 
-/** What HyperCore filled of CoreDesk intent `t` (its order's cloid is id + 1); null while unknown or still open. */
-async function fills(t: Intent) {
+/** What HyperCore filled of intent `t` of CoreDesk `core` (its order's cloid is id + 1); null while unknown or open. */
+async function fills(core: string, t: Intent) {
   const st = await info({
     type: "orderStatus",
-    user: HYPEREVM.CoreDesk,
+    user: core,
     oid: "0x" + (BigInt(t.id) + 1n).toString(16).padStart(32, "0"),
   });
   if (st.status !== "order") {
@@ -143,7 +132,7 @@ async function fills(t: Intent) {
   const mine = (
     (await info({
       type: "userFillsByTime",
-      user: HYPEREVM.CoreDesk,
+      user: core,
       startTime: (Number(t.openedAt) - 60) * 1000,
     })) as { oid: number; px: string; sz: string }[]
   ).filter((f) => f.oid === oid);
@@ -155,18 +144,20 @@ async function fills(t: Intent) {
   return { filled: buy ? qty : -qty, avgPx: buy ? (notional + qty - 1n) / qty : notional / qty };
 }
 
-/** The perp's current hourly funding rate, in millionths (> 0: longs pay). */
+const dexNames: (string | null)[] = (await info({ type: "perpDexs" })).map((d: { name: string } | null) => d?.name ?? null);
+/** The perp's current hourly funding rate, in millionths (> 0: longs pay). A builder dex's perp is 10,000 · dex + index. */
 async function fundingRate(m: { coreIndex: number }) {
-  const [, ctxs] = await info({ type: "metaAndAssetCtxs" });
-  const rate = Number(ctxs[m.coreIndex]?.funding);
+  const dex = Math.floor(m.coreIndex / 10_000);
+  const [, ctxs] = await info(dex ? { type: "metaAndAssetCtxs", dex: dexNames[dex] } : { type: "metaAndAssetCtxs" });
+  const rate = Number(ctxs[m.coreIndex % 10_000]?.funding);
   if (!Number.isFinite(rate)) throw new Error(`no funding for perp ${m.coreIndex}`);
   return BigInt(Math.round(rate * 1e6));
 }
 
 const circuits: Record<string, unknown> = {};
-const k: TicketKeeperDeps = {
+const deps = (d: DeskSet): TicketKeeperDeps => ({
   rpcUrl: RPC,
-  tickets: HYPEREVM.TicketDesk,
+  tickets: d.tickets,
   fromBlock: HYPEREVM.deployBlock,
   since: 0,
   send: async (to, data) => {
@@ -190,10 +181,11 @@ const k: TicketKeeperDeps = {
   },
   proveShards: proveTicketShards,
   operator,
-  fills,
+  fills: (t) => fills(d.core, t),
   fundingRate,
-  log: (m) => console.warn(`  ${new Date().toISOString()} ${m}`),
-};
+  log: (m) => console.warn(`  ${new Date().toISOString()} ${d.name} ${m}`),
+});
+const runs = DESKS.map((d) => ({ d, k: deps(d) }));
 
 const MARKET =
   "tuple(uint8 kind, uint8 refSource, address asset, address quote, address feed, uint32 coreIndex, uint88 unit, uint16 bandBps, uint32 maxAge, uint32 callInterval, uint16 maxLeverageX10, uint128 orderCap, uint128 callCap, uint128 netCap, uint8 minParticipants, bool listed)";
@@ -205,20 +197,17 @@ const registry = new Contract(
   ],
   provider,
 );
-const book = new Contract(
-  HYPEREVM.TicketBook,
-  ["function stepOf(uint32) view returns (uint128)"],
-  provider,
-);
 
 console.log(
-  `ticket keeper on HyperEVM, TicketDesk ${HYPEREVM.TicketDesk}, signer ${me}; operator view key ${operator.viewPub}, ML-KEM key ${pqKeys(operator.viewPriv).publicKey.slice(0, 18)}…`,
+  `ticket keeper on HyperEVM, ${DESKS.map((d) => `${d.name} TicketDesk ${d.tickets}`).join(", ")}, signer ${me}; operator view key ${operator.viewPub}, ML-KEM key ${pqKeys(operator.viewPriv).publicKey.slice(0, 18)}…`,
 );
 const PASS_LIMIT_MS = 15 * 60_000;
 for (;;) {
   try {
     await Promise.race([
-      pass(),
+      (async () => {
+        for (const r of runs) await pass(r.d, r.k);
+      })(),
       new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error("pass took over 15 min: abandoned")), PASS_LIMIT_MS),
       ),
@@ -234,15 +223,17 @@ for (;;) {
   await new Promise((r) => setTimeout(r, 15_000));
 }
 
-/** One pass: a collecting call for every listed perps market that lacks one, then the keeper's jobs. */
-async function pass() {
+/** One pass on desk `d`: a collecting call for every listed market of its book that lacks one, then the keeper's jobs. */
+async function pass(d: DeskSet, k: TicketKeeperDeps) {
+  const T = new Contract(d.tickets, TICKETS.fragments, provider);
+  const book = new Contract(d.book, ["function stepOf(uint32) view returns (uint128)"], provider);
   const now = (await provider.getBlock("latest"))!.timestamp;
   const collecting = new Set<number>();
   let firstOpen = Infinity;
   let last = k.since! - 1;
   for (const l of await logsOf(
     provider,
-    HYPEREVM.TicketDesk,
+    d.tickets,
     [TICKETS.getEvent("CallScheduled")!.topicHash],
     HYPEREVM.deployBlock,
   )) {
@@ -267,13 +258,13 @@ async function pass() {
     const every = Number(m.callInterval);
     const at = (Math.floor((now + 60) / every) + 1) * every; // the next interval boundary at least a minute away
     console.log(
-      `  market ${id}: scheduled call ${await scheduleTicketCall(k, id, at)} at ${new Date(at * 1000).toISOString()}`,
+      `  ${d.name} market ${id}: scheduled call ${await scheduleTicketCall(k, id, at)} at ${new Date(at * 1000).toISOString()}`,
     );
   }
   const r = await tick(k);
   const busy = Object.entries(r).filter(([, v]) => (Array.isArray(v) ? v.length : v));
   if (busy.length)
     console.log(
-      `  ${new Date().toISOString()} ${busy.map(([n, v]) => `${n} ${Array.isArray(v) ? v.length : v}`).join(", ")}`,
+      `  ${new Date().toISOString()} ${d.name} ${busy.map(([n, v]) => `${n} ${Array.isArray(v) ? v.length : v}`).join(", ")}`,
     );
 }

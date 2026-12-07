@@ -65,8 +65,13 @@ const local = deployments["../../contracts/deployments/31337-v2.json"];
 const localOp = deployments["../../contracts/deployments/31337-v2-operator.json"];
 const elysium = deployments["../../contracts/deployments/99901-v2.json"];
 
+/** Which desk this page runs: the crypto desk (BTC, ETH on HyperCore's main dex), or with ?m=stocks the stock desk
+ * (xyz:NVDA, xyz:TSLA on HyperCore's xyz dex, HIP-3: DeployV2Stocks.s.sol). Both share the pool and the notes; each
+ * shows its own markets, calls and positions. Switching reloads the page. */
+const STOCKS = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("m") === "stocks";
+const STOCKS_LIVE = Boolean((import.meta.env.DEV && local?.StockTicketDesk) || HYPEREVM.StockTicketDesk);
 /** Where the perps run: the local chain on the dev server, HyperEVM mainnet otherwise. */
-const NET =
+const NET0 =
   import.meta.env.DEV && local
     ? {
         local: true,
@@ -112,6 +117,15 @@ const NET =
         operatorPqE: elysium?.["operatorPqPub"],
         fromBlock: HYPEREVM.deployBlock,
       };
+const NET = STOCKS
+  ? {
+      ...NET0,
+      desk: NET0.local ? local!.StockTicketDesk! : HYPEREVM.StockTicketDesk,
+      book: NET0.local ? local!.StockTicketBook! : HYPEREVM.StockTicketBook,
+    }
+  : NET0;
+/** HyperCore's mids of the dex this desk hedges on (the stock desk's names are "xyz:NVDA"). */
+const midsBody = STOCKS ? { type: "allMids", dex: "xyz" } : { type: "allMids" };
 
 const REGISTRY = new Interface([
   "function marketIds() view returns (uint32[])",
@@ -179,7 +193,8 @@ const BOOK = new Interface([
 
 interface Market {
   id: number;
-  coin: string;
+  coin: string; // the name shown ("NVDA")
+  hl: string; // HyperCore's name, the mids' key ("xyz:NVDA")
   maxLevX10: number;
   mmBps: bigint;
   step: bigint; // the liquidation grid's step, micro-USD (TicketBook.stepOf)
@@ -214,7 +229,7 @@ async function loadMarkets(): Promise<{ markets: Market[]; calls: PastCall[] }> 
   const book = new Contract(NET.book, BOOK, rpc);
   const [meta, mids] = NET.local
     ? [null, null]
-    : await Promise.all([info({ type: "meta" }), info({ type: "allMids" })]);
+    : await Promise.all([info(STOCKS ? { type: "meta", dex: "xyz" } : { type: "meta" }), info(midsBody)]);
   const now = Math.floor(Date.now() / 1000);
   // the calls of the last 50,000 blocks, about 14 hours (on HyperEVM, from our server's log index): their events give the
   // call history; the scheduled ones, the next call of each market
@@ -232,7 +247,10 @@ async function loadMarkets(): Promise<{ markets: Market[]; calls: PastCall[] }> 
   for (const id of (await reg.getFunction("marketIds")()) as bigint[]) {
     const m = await reg.getFunction("market")(id);
     if (![1, 2].includes(Number(m.kind)) || !m.listed) continue; // listed Perp and Ticket markets
-    const coin = meta ? (meta.universe[Number(m.coreIndex)]?.name as string) : `#${m.coreIndex}`;
+    const step = BigInt(await book.getFunction("stepOf")(id));
+    if (step === 0n) continue; // a market of the other desk: only this desk's book has its grid
+    const hl = meta ? (meta.universe[Number(m.coreIndex) % 10_000]?.name as string) : `#${m.coreIndex}`;
+    const coin = hl.replace(/^xyz:/, "");
     let next: Market["next"] = null;
     let lastCall: number | null = null;
     for (const l of scheduled) {
@@ -247,12 +265,13 @@ async function loadMarkets(): Promise<{ markets: Market[]; calls: PastCall[] }> 
     out.push({
       id: Number(id),
       coin,
+      hl,
       maxLevX10: Number(m.maxLeverageX10),
       mmBps: BigInt(await book.getFunction("mmOf")(id)),
-      step: BigInt(await book.getFunction("stepOf")(id)),
+      step,
       listed: Boolean(m.listed),
       mark: mids
-        ? Number(mids[coin])
+        ? Number(mids[hl])
         : await new Contract(NET.ref, REF, rpc)
             .getFunction("price")(id)
             .then((r) => (r.ok ? Number(r.px) / 1e6 : null))
@@ -327,8 +346,21 @@ export default function V2Perps() {
       <section className="section-wrap stats-page">
         <p className="eyebrow orange">LUMINARY V2 · PRIVATE PERPS ON HYPEREVM</p>
         <h1>Trade perps without showing your hand.</h1>
+        {STOCKS_LIVE && (
+          <nav aria-label="Markets" style={{ display: "flex", gap: 8, margin: "4px 0 14px" }}>
+            {/* each desk is its own page load: the page's desk is chosen once, when it loads */}
+            <Button variant={STOCKS ? "outline" : "default"} onClick={() => STOCKS && window.location.assign("/v2/perps")}>
+              Crypto
+            </Button>
+            <Button variant={STOCKS ? "default" : "outline"} onClick={() => !STOCKS && window.location.assign("/v2/perps?m=stocks")}>
+              Stocks
+            </Button>
+          </nav>
+        )}
         <p className="muted">
-          BTC and ETH perpetuals with up to 2x leverage. Your orders are sealed and proven on your
+          {STOCKS
+            ? "NVDA and TSLA perpetuals (HyperCore's xyz stock perps, open around the clock) with up to 2x leverage."
+            : "BTC and ETH perpetuals with up to 2x leverage."} Your orders are sealed and proven on your
           device, and every order in a call fills at one price, even when it is the only one. Luminary
           hedges the net of each call on HyperCore, in public: an order alone in its call shows there as
           that net, never who placed it.
@@ -391,7 +423,7 @@ function PerpsApp() {
     if (NET.local) return;
     let live = true;
     const t = () =>
-      info({ type: "allMids" })
+      info(midsBody)
         .then((m: Record<string, string>) => {
           if (live) setMids(Object.fromEntries(Object.entries(m).map(([k, v]) => [k, Number(v)])));
         })
@@ -403,7 +435,7 @@ function PerpsApp() {
       clearInterval(i);
     };
   }, []);
-  const markOf = (x?: Market) => (x ? (mids[x.coin] ?? x.mark) : null);
+  const markOf = (x?: Market) => (x ? (mids[x.hl] ?? x.mark) : null);
   // the countdown's clock, a second at a time
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
   useEffect(() => {

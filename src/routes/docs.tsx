@@ -534,6 +534,14 @@ function Docs() {
                   ["RefReader", HYPEREVM.RefReader, "HyperCore's oracle price, checked against the mark"],
                   ["MarketRegistry (HyperEVM)", HYPEREVM.MarketRegistry, "the perps markets and their caps"],
                   ["LaneDesk (HyperEVM)", HYPEREVM.LaneDeskH, "margin to and from Elysium"],
+                  ...(HYPEREVM.StockTicketDesk
+                    ? ([
+                        ["Stock TicketDesk", HYPEREVM.StockTicketDesk, "calls on stock perps (HyperCore's xyz dex)"],
+                        ["Stock TicketBook", HYPEREVM.StockTicketBook, "the stock desk's liquidation buckets"],
+                        ["Stock PositionDesk", HYPEREVM.StockPositionDesk, "the stock desk's claims and margin changes"],
+                        ["Stock CoreDesk", HYPEREVM.StockCoreDesk, "the HyperCore account that hedges stock calls on xyz"],
+                      ] as const)
+                    : []),
                 ] as const
               ).map(([name, address, role]) => (
                 <tr key={name}>

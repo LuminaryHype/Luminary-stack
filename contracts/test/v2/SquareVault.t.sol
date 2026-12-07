@@ -57,7 +57,7 @@ contract SquareVaultTest is HyperCoreSim {
         registry.setMarket(SQ, m);
         ref = new RefReader(registry, 100);
         usdc = new Token();
-        desk = new CoreDesk(owner, registry, address(usdc), 0);
+        desk = new CoreDesk(owner, registry, address(usdc), 0, 0);
         reserve = new Reserve(owner, address(usdc));
         vault = new SquareVault(owner, registry, ref, desk, reserve);
         vm.startPrank(owner);

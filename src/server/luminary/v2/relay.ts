@@ -55,6 +55,8 @@ export const TARGETS: Record<RelayNet, Record<string, Interface>> = {
     [HYPEREVM.TicketDesk]: TICKET,
     [HYPEREVM.PositionDesk]: POSITION,
     [HYPEREVM.LaneDeskH]: LANE,
+    // the stock desk, once deployed (contracts/script/DeployV2Stocks.s.sol)
+    ...(HYPEREVM.StockTicketDesk ? { [HYPEREVM.StockTicketDesk]: TICKET, [HYPEREVM.StockPositionDesk]: POSITION } : {}),
   },
 };
 

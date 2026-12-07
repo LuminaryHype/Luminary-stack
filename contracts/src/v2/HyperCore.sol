@@ -132,6 +132,11 @@ library HyperCore {
         return abi.decode(_must(MARGIN_SUMMARY, abi.encode(uint32(0), user)), (MarginSummary));
     }
 
+    /// The account summary of `user` on perp dex `dex` (0 main; a builder dex keeps its own margin).
+    function marginSummaryOn(uint32 dex, address user) internal view returns (MarginSummary memory) {
+        return abi.decode(_must(MARGIN_SUMMARY, abi.encode(dex, user)), (MarginSummary));
+    }
+
     function spotBalance(address user, uint64 token) internal view returns (uint64) {
         return abi.decode(_must(SPOT_BALANCE, abi.encode(user, token)), (SpotBalance)).total;
     }

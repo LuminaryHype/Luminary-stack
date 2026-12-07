@@ -21,6 +21,9 @@ import {MarketRegistry} from "./MarketRegistry.sol";
 /// USDC moves only between the desk's own accounts and the pool's settlement buffer (the module): `toCore` (HyperEVM →
 /// the desk's HyperCore spot balance), `toEvm` (back), `refill` (HyperEVM → the module's buffer), `moveMargin` (spot ↔
 /// perp). The keeper runs them; none of them can send value anywhere else.
+/// Each desk hedges on one perp dex, fixed at deployment: 0, HyperCore's main dex (BTC, ETH), or a builder dex (HIP-3;
+/// 1 = xyz, the stock perps). A builder dex keeps its own margin, so caps and margin moves use that dex's account, and
+/// its perps are read as 10,000 · dex + index but ordered as 100,000 + that (checked live on 999, 7 Dec 2026).
 contract CoreDesk {
     enum Status {
         None,
@@ -52,6 +55,7 @@ contract CoreDesk {
     MarketRegistry public immutable registry;
     address public immutable usdc; // the HyperEVM token linked to HyperCore's USDC
     uint64 public immutable usdcToken; // HyperCore's USDC token index
+    uint32 public immutable dex; // the perp dex this desk hedges on: 0 main, else a builder dex (1 = xyz)
     /// HyperEVM USDC has 6 decimals, HyperCore's 8: one EVM unit is 100 Core wei.
     uint64 internal constant CORE_WEI_PER_UNIT = 100;
 
@@ -120,12 +124,13 @@ contract CoreDesk {
         _;
     }
 
-    constructor(address owner_, MarketRegistry registry_, address usdc_, uint64 usdcToken_) {
+    constructor(address owner_, MarketRegistry registry_, address usdc_, uint64 usdcToken_, uint32 dex_) {
         if (owner_ == address(0) || address(registry_) == address(0) || usdc_ == address(0)) revert ZeroAddress();
         owner = owner_;
         registry = registry_;
         usdc = usdc_;
         usdcToken = usdcToken_;
+        dex = dex_;
         emit OwnershipTransferred(address(0), owner_);
     }
 
@@ -142,7 +147,7 @@ contract CoreDesk {
         _intents.push(t);
         openIntentOf[t.perp] = id + 1;
         uint256 abs = size < 0 ? uint256(-size) : uint256(size);
-        HyperCore.limitOrder(t.perp, size > 0, t.limitPx * 100, uint64(abs * 100), reduceOnly || reduces, uint128(id + 1));
+        HyperCore.limitOrder(HyperCore.perpAsset(t.perp), size > 0, t.limitPx * 100, uint64(abs * 100), reduceOnly || reduces, uint128(id + 1));
         emit IntentOpened(id, callId, market, size, t.limitPx);
     }
 
@@ -151,7 +156,7 @@ contract CoreDesk {
     function _plan(uint32 market, int256 size, uint64 limitPx) private view returns (Intent memory t, bool reduces) {
         MarketRegistry.Market memory m = registry.market(market);
         bool leveraged = m.kind == MarketRegistry.Kind.Perp || m.kind == MarketRegistry.Kind.Ticket || m.kind == MarketRegistry.Kind.Square;
-        if (!leveraged || !m.listed || m.refSource != MarketRegistry.RefSource.HyperCore) revert BadMarket();
+        if (!leveraged || !m.listed || m.refSource != MarketRegistry.RefSource.HyperCore || m.coreIndex / 10_000 != dex) revert BadMarket();
 
         t.market = market;
         t.perp = m.coreIndex;
@@ -190,7 +195,7 @@ contract CoreDesk {
     function _checkCaps(uint128 netCap, int256 next, uint256 abs, uint256 px) private view {
         uint256 after_ = next < 0 ? uint256(-next) : uint256(next);
         if (after_ > netCap) revert OverCap();
-        HyperCore.MarginSummary memory s = HyperCore.marginSummary(address(this));
+        HyperCore.MarginSummary memory s = HyperCore.marginSummaryOn(dex, address(this));
         uint256 notional = uint256(s.ntlPos) + abs * px / 1e6;
         if (notional > notionalCap || s.accountValue <= 0) revert OverCap();
         if (notional * 10 > uint256(int256(s.accountValue)) * maxLeverageX10) revert OverCap();
@@ -232,19 +237,26 @@ contract CoreDesk {
         emit Reconciled(market, drift);
     }
 
-    /// @notice Pool or keeper: move `usd` micro-USD from spot to perp margin (> 0) or back (< 0). Taking margin out must
-    /// leave the account within the leverage cap.
+    /// @notice Pool or keeper: move `usd` micro-USD from spot to this desk's perp dex margin (> 0) or back (< 0). Taking
+    /// margin out must leave the account within the leverage cap.
     function moveMargin(int256 usd) external {
         if (!isPool[msg.sender] && msg.sender != keeper) revert NotKeeper();
         if (usd == 0) revert BadSize();
         uint256 amount = usd < 0 ? uint256(-usd) : uint256(usd);
         if (amount > type(uint64).max) revert BadSize();
         if (usd < 0) {
-            HyperCore.MarginSummary memory s = HyperCore.marginSummary(address(this));
+            HyperCore.MarginSummary memory s = HyperCore.marginSummaryOn(dex, address(this));
             int256 left = int256(s.accountValue) - int256(amount);
             if (left < 0 || uint256(s.ntlPos) * 10 > uint256(left) * maxLeverageX10) revert OverCap();
         }
-        HyperCore.usdClassTransfer(uint64(amount), usd > 0);
+        if (dex == 0) {
+            HyperCore.usdClassTransfer(uint64(amount), usd > 0);
+        } else {
+            if (amount > type(uint64).max / CORE_WEI_PER_UNIT) revert BadSize();
+            uint64 wei_ = uint64(amount) * CORE_WEI_PER_UNIT; // 6-decimal USD -> 8-decimal Core wei
+            if (usd > 0) HyperCore.moveBetweenDexes(HyperCore.SPOT_DEX, dex, usdcToken, wei_);
+            else HyperCore.moveBetweenDexes(dex, HyperCore.SPOT_DEX, usdcToken, wei_);
+        }
         emit MarginMoved(usd);
     }
 

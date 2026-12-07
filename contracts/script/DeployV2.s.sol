@@ -175,7 +175,7 @@ contract DeployV2 is Script {
         o.poolH.setMaxOrders(192); // a 4-shard settlement (32.6M gas) is over HyperEVM's 30M big blocks: 3 shards fit
         o.poolE = _pool(o.registry, me, o.usdc, feed); // stands in for Elysium's pool where Elysium has no testnet
         o.ref = new RefReader(o.registry, 100);
-        o.core = new CoreDesk(me, o.registry, o.usdc, uint64(vm.envOr("V2_USDC_CORE", uint256(0))));
+        o.core = new CoreDesk(me, o.registry, o.usdc, uint64(vm.envOr("V2_USDC_CORE", uint256(0))), 0);
         o.core.setKeeper(me);
         o.core.setGuardian(me);
         o.core.setLimits(30, 30, 30 seconds, NOTIONAL_CAP);

@@ -171,6 +171,11 @@ export const HYPEREVM = {
   CoreDesk: "0x6824eBebbda9218cF560e9baa9796e21a7d3d177",
   MarketRegistry: "0x36712BB0b206a73531825b2389d5502d22e7E77A",
   RefReader: "0x412A6dF56cb56aB0963D3a0fc02566914E67F0a0",
+  // the stock desk (HyperCore's xyz dex, HIP-3; contracts/script/DeployV2Stocks.s.sol): empty until it is deployed
+  StockTicketDesk: "",
+  StockTicketBook: "",
+  StockPositionDesk: "",
+  StockCoreDesk: "",
   LaneDeskH: "0xe47A85359F83719FbfB257d70FD7e99E70E23E5E", // replaced 4 Dec 2026 (DeployLaneH): exit-signed lanes, dedicated attester
   usdc: "0xb88339CB7199b77E23DB6E890353E22632Ba630f", // Circle USDC, 6 decimals
   // the perps keeper's operator sealing keys (public halves; scripts/perps-operator-keys.ts): ticket orders are sealed to
@@ -189,7 +194,12 @@ export const INDEXED = [
   HYPEREVM.CoreDesk,
   HYPEREVM.MarketRegistry,
   HYPEREVM.LaneDeskH,
-] as const;
+  // the stock desk once deployed (an empty slot adds nothing, so the cursor below does not change before then)
+  HYPEREVM.StockTicketDesk,
+  HYPEREVM.StockTicketBook,
+  HYPEREVM.StockPositionDesk,
+  HYPEREVM.StockCoreDesk,
+].filter(Boolean);
 const WATCHED = new Set(INDEXED.map((a) => a.toLowerCase()));
 /** The index's cursor: named after the contract set, so a changed set is indexed again from the deploy block. */
 export const INDEX_CURSOR = `hevm_logs_${id(INDEXED.join()).slice(2, 10)}`;

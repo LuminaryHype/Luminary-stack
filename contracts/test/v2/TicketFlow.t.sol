@@ -69,7 +69,7 @@ contract TicketFlowTest is HyperCoreSim {
         book = new TicketBook(address(this), registry, ref);
         book.setStep(TICKET, 300e6, 0);
         deployCodeTo("PoolV2.t.sol:Token", "", USDC);
-        desk = new CoreDesk(address(this), registry, USDC, 0);
+        desk = new CoreDesk(address(this), registry, USDC, 0, 0);
         clearRecorder = new Recorder();
     }
 

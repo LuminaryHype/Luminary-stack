@@ -58,7 +58,7 @@ contract SquareFlowTest is HyperCoreSim {
         pool = new PoolV2(address(this), PoolV2.Verifiers(any, any, any, any, any, any), registry, IPrintRegistry(address(new PrintRegistry())));
         pool.setQuote(USDC, address(0xfeed), 1, 1 hours);
         RefReader ref = new RefReader(registry, 100);
-        desk = new CoreDesk(address(this), registry, USDC, 0);
+        desk = new CoreDesk(address(this), registry, USDC, 0, 0);
         vault = new SquareVault(address(this), registry, ref, desk, new Reserve(address(this), USDC));
         vault.setSquare(SQ, 60_000e6, 17.5 days, 100_000_000e6, 300);
         clearRecorder = new Recorder();

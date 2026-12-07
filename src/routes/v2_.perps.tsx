@@ -4,6 +4,7 @@ import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
 // on the dev server it runs against the local chain.
 export const Route = createFileRoute("/v2_/perps")({
   component: lazyRouteComponent(() => import("@/components/v2-perps")),
+  ssr: false, // the page picks its desk from the address (?m=stocks) when it loads, in the browser
   head: () => ({
     meta: [
       { title: "Private perps · Luminary V2" },
