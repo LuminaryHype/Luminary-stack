@@ -31,9 +31,12 @@ export async function newestCall(t: Contract): Promise<number | null> {
       },
     );
   if (!(await has(0))) return null;
+  let lo = 0; // has(lo)
   let hi = 1;
-  while (await has(hi)) hi *= 2;
-  let lo = hi / 2; // has(lo), !has(hi)
+  while (await has(hi)) {
+    lo = hi;
+    hi *= 2;
+  } // has(lo), !has(hi)
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
     if (await has(mid)) lo = mid;
@@ -44,7 +47,7 @@ export async function newestCall(t: Contract): Promise<number | null> {
 
 export async function watchPerpsKeeper() {
   const chain = rpcFor(HYPEREVM.rpcUrl, HYPEREVM.chainId);
-  const now = (await chain.getBlock("latest"))!.timestamp;
+  const now = Math.floor(Date.now() / 1000); // the server's clock: a stalled chain must not hide an outage
   const newest: Record<string, number | null> = {};
   for (const [name, address] of Object.entries(DESKS)) newest[name] = await newestCall(new Contract(address, CALLS, chain));
   const dark = darkDesks(newest, now);
