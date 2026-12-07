@@ -337,7 +337,9 @@ switch (step) {
     console.log(`holding ${JSON.stringify(show(before))}; waiting for HyperCore to settle (checks every minute, Ctrl-C is safe)`);
     const t0 = Date.now();
     let s = before;
-    while (s.yes !== 0n || s.no !== 0n) {
+    // settled = the shares are gone AND USDC came in: a read that comes back all zero (USDC too) is a failed read, not a
+    // payout (on 7 Dec one passed T8 five hours before the market settled)
+    while (s.yes !== 0n || s.no !== 0n || s.usdc <= before.usdc) {
       await sleep(60_000);
       s = await snap(who);
     }
