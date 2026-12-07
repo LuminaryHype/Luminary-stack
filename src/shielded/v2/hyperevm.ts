@@ -205,5 +205,11 @@ export const INDEXED = [
   HYPEREVM.OutcomeDesk,
 ].filter(Boolean);
 const WATCHED = new Set(INDEXED.map((a) => a.toLowerCase()));
-/** The index's cursor: named after the contract set, so a changed set is indexed again from the deploy block. */
+/**
+ * The index's cursor: named after the contract set, so a changed set is indexed again from the deploy block. That takes
+ * hours at the public RPC's pace, and until then the keepers and browsers read the gap from the RPC themselves and get
+ * rate-limited (7 Dec 2026: the keeper stalled 25 minutes). When the change only adds a new contract, start the new
+ * cursor where nothing is missing instead (the logs are stored once, not per cursor): before the deploy, with the old
+ * cursor past the new contract's creation block, `select lum_set_cursor('<new cursor>', <creation block> - 1)`.
+ */
 export const INDEX_CURSOR = `hevm_logs_${id(INDEXED.join()).slice(2, 10)}`;
