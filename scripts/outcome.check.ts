@@ -110,7 +110,7 @@ assert.equal(margin(), 50_000_000n);
 // --- the keeper
 let bookNow: { bid: bigint; ask: bigint } | null = { bid: 550_000n, ask: 600_000n };
 let settledAt: bigint | null = null;
-const quoter: DeskQuoter = { keys: deskAcct.keys, notes: deskAcct.notes, orders: [], qty: 25n };
+const quoter: DeskQuoter = { keys: deskAcct.keys, notes: deskAcct.notes, orders: [], qty: 15n }; // under the $10 minimum buy on both sides at this book: each side tops up (YES 19 shares, NO 25)
 const k: OutcomeKeeperDeps = {
   rpcUrl: "http://127.0.0.1:8545",
   desk: DESK,
@@ -146,6 +146,7 @@ assert.deepEqual(await quoteDue(k), [], "no quote before the lead");
 await L.warp(callTime - 60 - (await L.now()));
 const quoted = await quoteDue(k);
 assert.deepEqual(quoted, [{ id, bid: 550_000n, ask: 600_000n, sides: [0, 1] }], "the desk quotes both sides");
+assert.deepEqual(quoter.orders.filter((o) => o.id === id).map((o) => o.order.qty), [19n, 25n], "each side sized up to the $10 minimum buy");
 assert.equal(Number((await desk.getFunction("calls")(id)).live), 3);
 assert.deepEqual(await quoteDue(k), [], "once a call");
 

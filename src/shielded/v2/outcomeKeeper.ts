@@ -114,7 +114,7 @@ export interface DeskQuoter {
   keys: ShieldedKeys;
   notes: OwnedNote[]; // leaf −1: not found in the tree yet
   orders: { id: number; order: OutcomeOrder; booked?: boolean }[];
-  qty: bigint; // shares on each side: each side spends its own margin note, so fund the account with two deposits
+  qty: bigint; // shares on each side (more on a side too cheap for the minimum buy): each side spends its own margin note, so fund the account with two deposits
   leadS?: number; // quotes go in this long before a call's time
   save?: () => Promise<void>;
 }
@@ -322,19 +322,21 @@ export async function quoteDue(k: OutcomeKeeperDeps) {
     for (const n of qd.notes) if (n.leaf < 0) n.leaf = leaves.indexOf(new V2Account(qd.keys.secret, leaves, []).commitmentOf(n));
     const placed: number[] = [];
     for (const [side, limit] of [[0, book.bid], [1, ONE - book.ask]] as const) {
-      const lock = (qd.qty * limit * (BPS + call.feeBps) + BPS - 1n) / BPS;
+      // qty shares, or as many more as the desk's minimum buy needs at this price (a cheap side would fall under it)
+      const qty = qd.qty * limit >= minBuy ? qd.qty : (minBuy + limit - 1n) / limit;
+      const lock = (qty * limit * (BPS + call.feeBps) + BPS - 1n) / BPS;
       if (lock < minBuy) continue;
       const acct = new V2Account(qd.keys.secret, leaves, qd.notes.filter((n) => n.leaf >= 0));
       const salt = BigInt(hexlify(randomBytes(31)));
       let w;
       try {
-        w = acct.outcomeOrder({ market: call.market, side, buy: true, qty: qd.qty, limitUsd: limit, lock, salt, quoteToken: call.quoteToken, quoteUnit: call.quoteUnit, minAmount: [minBuy, BigInt(await x.D.getFunction("minAmount")(1))] });
+        w = acct.outcomeOrder({ market: call.market, side, buy: true, qty, limitUsd: limit, lock, salt, quoteToken: call.quoteToken, quoteUnit: call.quoteUnit, minAmount: [minBuy, BigInt(await x.D.getFunction("minAmount")(1))] });
       } catch (e) {
         say(k, `quote ${id}: side ${side}: ${(e as Error).message}`);
         continue;
       }
       const spent = acct.pick("Margin", call.quoteToken, lock * call.quoteUnit);
-      const order: OutcomeOrder = { owner: acct.owner, salt, label: spent.label, side, buy: true, qty: qd.qty, hasLimit: true, limitUsd: limit, lock };
+      const order: OutcomeOrder = { owner: acct.owner, salt, label: spent.label, side, buy: true, qty, hasLimit: true, limitUsd: limit, lock };
       const proof = await k.prove("outcome_order", w.inputs);
       const placement = [hex(w.inputs.root as bigint), hex(w.spent), hex(w.change), hex(w.commitment), hex(0n)];
       await k.send(k.desk, OUTCOMES.encodeFunctionData("placeOrder", [id, placement, proof, await sealOutcomeOrder(order, qd.keys, operator)]));
