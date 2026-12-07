@@ -1,8 +1,8 @@
 // PERPS_LIVE=1 bun scripts/ticket-keeper.ts [rpc]: the V2 perps keeper on HyperEVM mainnet (999), unattended. Every
 // 15 s one pass (src/shielded/v2/ticketKeeper.ts `tick`): append the pool's queue, liquidate crossed buckets, accrue
 // funding hourly, pin due calls, hedge their net on CoreDesk, confirm the fills, settle (ticket_clear_v2 shards proven
-// with bb natively in WSL), abandon calls past TicketDesk's deadline; and keep one call of every listed perps market
-// collecting, at the market's next call interval. Refuses to start without PERPS_LIVE=1: it sends real transactions and
+// with bb natively in WSL), abandon calls past TicketDesk's deadline; and keep a call of every listed perps market
+// collecting, on the market's call interval, with the next one already scheduled (nextCallAt). Refuses to start without PERPS_LIVE=1: it sends real transactions and
 // real HyperCore orders.
 //   Signer: PERPS_KEEPER_KEY (a dedicated key, never the owner's), from the env or the mainnet keys file. It must be
 //   TicketDesk's scheduler and funding keeper and CoreDesk's keeper; the roles are checked at start. Settlements need
@@ -15,8 +15,8 @@
 // Desks: the crypto desk (TicketDesk, CoreDesk on HyperCore's main dex) and, once deployed, the stock desk (StockTicketDesk,
 // StockCoreDesk on the xyz dex, HIP-3), one after the other in each pass with the same signer (one nonce sequence).
 // Outcomes: once HYPEREVM.OutcomeDesk is set, the same pass also runs V2 Private Outcomes (src/shielded/v2/outcomeKeeper.ts
-// `tick`, the same signer, which must be the desk's scheduler and keeper): a call collecting for every listed outcome until
-// 15 minutes before its question's settle time, the desk's quotes (HyperCore's YES book, l2Book), settlement (outcome_cross
+// `tick`, the same signer, which must be the desk's scheduler and keeper): a call collecting for every listed outcome, and
+// the next one scheduled, until 15 minutes before its question's settle time, the desk's quotes (HyperCore's YES book, l2Book), settlement (outcome_cross
 // shards proven in WSL) and the resolution (Hyperliquid's settledOutcome). The desk's own shielded account (the quoter)
 // is derived from the signer's signature; its notes are kept in ~/.luminary-v2/outcome-desk.json, which
 // scripts/outcome-desk-fund.ts starts (without it the desk does not quote, and a lone order does not fill).
@@ -45,6 +45,7 @@ import {
   type OutcomeKeeperDeps,
   deskAccountMessage,
   scheduleOutcomeCall,
+  nextCallAt,
   settleTimeOf,
   tick as outcomeTick,
 } from "../src/shielded/v2/outcomeKeeper";
@@ -245,12 +246,12 @@ for (;;) {
   await new Promise((r) => setTimeout(r, 15_000));
 }
 
-/** One pass on desk `d`: a collecting call for every listed market of its book that lacks one, then the keeper's jobs. */
+/** One pass on desk `d`: a call collecting and the next one scheduled for every listed market of its book, then the keeper's jobs. */
 async function pass(d: DeskSet, k: TicketKeeperDeps) {
   const T = new Contract(d.tickets, TICKETS.fragments, provider);
   const book = new Contract(d.book, ["function stepOf(uint32) view returns (uint128)"], provider);
   const now = (await provider.getBlock("latest"))!.timestamp;
-  const collecting = new Set<number>();
+  const ahead = new Map<number, number>(); // market → its last future call not yet pinned
   let firstOpen = Infinity;
   let last = k.since! - 1;
   for (const l of await logsOf(
@@ -265,20 +266,19 @@ async function pass(d: DeskSet, k: TicketKeeperDeps) {
     const c = await T.getFunction("calls")(id);
     if (!c.settled && !c.voided) firstOpen = Math.min(firstOpen, id);
     if (c.pinnedAt === 0n && !c.voided && Number(c.callTime) > now)
-      collecting.add(Number(c.market));
+      ahead.set(Number(c.market), Math.max(ahead.get(Number(c.market)) ?? 0, Number(c.callTime)));
   }
   k.since = Number.isFinite(firstOpen) ? firstOpen : last + 1; // earlier calls are finished
   for (const id of ((await registry.getFunction("marketIds")()) as bigint[]).map(Number)) {
     const m = await registry.getFunction("market")(id);
     if (
-      collecting.has(id) ||
       ![1n, 2n].includes(BigInt(m.kind)) ||
       !m.listed ||
       BigInt(await book.getFunction("stepOf")(id)) === 0n
     )
       continue;
-    const every = Number(m.callInterval);
-    const at = (Math.floor((now + 60) / every) + 1) * every; // the next interval boundary at least a minute away
+    const at = nextCallAt(now, Number(m.callInterval), ahead.get(id)); // one call kept ahead of the collecting one
+    if (at === null) continue;
     console.log(
       `  ${d.name} market ${id}: scheduled call ${await scheduleTicketCall(k, id, at)} at ${new Date(at * 1000).toISOString()}`,
     );
@@ -335,11 +335,11 @@ async function outcomeSetup(): Promise<OutcomeKeeperDeps> {
   };
 }
 
-/** One pass on the OutcomeDesk: a collecting call for every listed, open outcome that lacks one, then the keeper's jobs. */
+/** One pass on the OutcomeDesk: a call collecting and the next one scheduled for every listed, open outcome, then the keeper's jobs. */
 async function outcomePass(k: OutcomeKeeperDeps) {
   const D = new Contract(k.desk, OUTCOMES, provider);
   const now = (await provider.getBlock("latest"))!.timestamp;
-  const collecting = new Set<number>();
+  const ahead = new Map<number, number>(); // market → its last future call not yet pinned
   let firstOpen = Infinity;
   let last = k.since! - 1;
   for (const l of await logsOf(provider, k.desk, [OUTCOMES.getEvent("CallScheduled")!.topicHash], HYPEREVM.deployBlock)) {
@@ -348,7 +348,7 @@ async function outcomePass(k: OutcomeKeeperDeps) {
     last = Math.max(last, id);
     const c = await D.getFunction("calls")(id);
     if (!c.settled && !c.voided) firstOpen = Math.min(firstOpen, id);
-    if (c.pinnedAt === 0n && !c.voided && Number(c.callTime) > now) collecting.add(Number(c.market));
+    if (c.pinnedAt === 0n && !c.voided && Number(c.callTime) > now) ahead.set(Number(c.market), Math.max(ahead.get(Number(c.market)) ?? 0, Number(c.callTime)));
   }
   k.since = Number.isFinite(firstOpen) ? firstOpen : last + 1;
   const open = new Map(
@@ -357,13 +357,12 @@ async function outcomePass(k: OutcomeKeeperDeps) {
   for (const l of await logsOf(provider, k.desk, [OUTCOMES.getEvent("OutcomeSet")!.topicHash], HYPEREVM.deployBlock)) {
     const e = OUTCOMES.parseLog(l)!;
     const [id, outcome] = [Number(e.args.market), Number(e.args.outcome)];
-    if (collecting.has(id)) continue;
     const m = await registry.getFunction("market")(id);
     const r = await D.getFunction("resolutions")(id);
     const description = open.get(outcome);
     if (BigInt(m.kind) !== 4n || !m.listed || r.resolved || r.proposedAt !== 0n || description === undefined) continue;
-    const every = Number(m.callInterval);
-    const at = (Math.floor((now + 60) / every) + 1) * every;
+    const at = nextCallAt(now, Number(m.callInterval), ahead.get(id)); // one call kept ahead of the collecting one
+    if (at === null) continue;
     // no call in the last 15 minutes before the question settles; no settle time read cleanly, no call (fail closed)
     const settles = settleTimeOf(description);
     if (settles === null || at > settles - 900) continue;

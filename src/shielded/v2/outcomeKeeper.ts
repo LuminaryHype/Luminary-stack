@@ -59,6 +59,17 @@ export const deskAccountMessage = (chainId: number, pool: string) => `Luminary V
 chain ${chainId}
 pool ${pool.toLowerCase()}`;
 /**
+ * When a market's keeper schedules its next call (unix seconds), or null when it need not yet: calls fall on the market's
+ * interval boundaries, and one is kept ahead of the collecting call, so a new call is open before the current one's time
+ * (no gap with nothing to order into while the keeper's other passes run). `latest`: the market's last future call not
+ * yet pinned, if any. With none, the next boundary at least a minute away.
+ */
+export function nextCallAt(now: number, every: number, latest?: number): number | null {
+  if (latest === undefined) return (Math.floor((now + 60) / every) + 1) * every;
+  return latest - now > every ? null : latest + every;
+}
+
+/**
  * When a HIP-4 outcome's question settles, unix seconds, from its description ("key:value|key:value", written by whoever
  * deployed it): the one field named exactly `time`, wholly YYYYMMDD-HHMM (UTC). null when there is no such field, more
  * than one, or it does not parse: callers refuse such an outcome (fail closed), never take it as settling later.
