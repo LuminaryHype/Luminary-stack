@@ -9,7 +9,7 @@ import { HYPEREVM, rpcFor } from "@/shielded/v2/hyperevm";
 import { rpc } from "../db";
 import { post } from "../alerts";
 
-export const DARK_AFTER_S = 30 * 60; // two call intervals
+export const STALE_AFTER_S = 30 * 60; // two call intervals
 const DESKS: Record<string, string> = Object.fromEntries(
   Object.entries({ crypto: HYPEREVM.TicketDesk, stocks: HYPEREVM.StockTicketDesk }).filter(([, a]) => a),
 );
@@ -17,7 +17,7 @@ const CALLS = ["function calls(uint256) view returns (tuple(uint32 market,uint64
 
 /** Desks to report: `dark` names those whose newest call (unix seconds, null = none ever) is too old. */
 export function darkDesks(newest: Record<string, number | null>, now: number) {
-  return Object.keys(newest).filter((d) => newest[d] === null || newest[d]! < now - DARK_AFTER_S).sort();
+  return Object.keys(newest).filter((d) => newest[d] === null || newest[d]! < now - STALE_AFTER_S).sort();
 }
 
 /** The newest call's time: TicketDesk keeps calls in an array with no length getter, and calls(id) reverts past its end. */

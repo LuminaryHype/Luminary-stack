@@ -100,6 +100,19 @@ const stateInputs = (s: State) => ({
   out: s.out,
 });
 
+/**
+ * What an order that filled `q` shares in a call cleared at YES price `pStar` gets: a buy its shares (fill) and the quote
+ * left (residual), a sell its quote less the fee (fill) and the shares left (residual). Owners rebuild their notes with it.
+ */
+export function outcomeOutputs(o: OutcomeOrder, c: Pick<OutcomeCall, "market" | "quoteToken" | "quoteUnit" | "feeBps">, q: bigint, pStar: bigint) {
+  const value = q * (o.side === 0 ? pStar : ONE - pStar);
+  const fee = ceilDiv(value * c.feeBps, BPS);
+  const m = (amount: bigint, b: bigint) => noteV2(NOTE_KIND.Margin, c.quoteToken, amount * c.quoteUnit, 0n, o.owner, b, o.label);
+  return o.buy
+    ? { value, fee, fill: outcomeNote(c.market, o.side, q, o.owner, blind(o.salt, 0n), o.label), residual: m(o.lock - value - fee, blind(o.salt, 1n)) }
+    : { value, fee, fill: m(value - fee, blind(o.salt, 0n)), residual: outcomeNote(c.market, o.side, o.lock - q, o.owner, blind(o.salt, 1n), o.label) };
+}
+
 /** Clears `slots` as one outcome call: p*, every order's fill, and each shard's circuit inputs. */
 export function clearOutcomeCall(slots: (OutcomeOrder | null)[], c: OutcomeCall) {
   const count = Math.max(1, Math.ceil(slots.length / SHARD));
@@ -187,23 +200,11 @@ export function clearOutcomeCall(slots: (OutcomeOrder | null)[], c: OutcomeCall)
         continue;
       }
       const q = filled[i]!;
-      const sidePrice = o.side === 0 ? price : ONE - price;
-      const value = q * sidePrice;
-      const fee = ceilDiv(value * c.feeBps, BPS);
+      const { value, fee, fill, residual } = outcomeOutputs(o, c, q, price);
       next.feeSum += fee;
-      let fill: bigint;
-      let residual: bigint;
-      if (o.buy) {
-        next.paid += value;
-        next.out[o.side * 2]! += q;
-        fill = outcomeNote(c.market, o.side, q, o.owner, blind(o.salt, 0n), o.label);
-        residual = margin(c, o.lock - value - fee, o.owner, blind(o.salt, 1n), o.label);
-      } else {
-        next.received += value;
-        next.out[o.side * 2 + 1]! += q;
-        fill = margin(c, value - fee, o.owner, blind(o.salt, 0n), o.label);
-        residual = outcomeNote(c.market, o.side, o.lock - q, o.owner, blind(o.salt, 1n), o.label);
-      }
+      if (o.buy) next.paid += value;
+      else next.received += value;
+      next.out[o.side * 2 + (o.buy ? 0 : 1)]! += q;
       const commitment = outcomeOrder(o, c.market);
       ins.commitments.push(commitment);
       ins.fills.push(fill);

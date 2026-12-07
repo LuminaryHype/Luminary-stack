@@ -107,7 +107,9 @@ export async function perpsLocal(rpc = "http://127.0.0.1:8545") {
   const send = fromWallet(new NonceManager(hd(0))); // owns everything; scheduler, funding keeper and CoreDesk keeper
   const operator = keysFromSignature(await hd(2).signMessage(KEY_MESSAGE)); // as scripts/keeper-v2.ts on the local chain
   const operatorPq = pqKeys(operator.viewPriv).publicKey;
-  const now = async () => (await provider.getBlock("latest"))!.timestamp;
+  // straight to the node: getBlock("latest") may answer from ethers' 250 ms request cache, a block behind after a warp
+  const now = async () =>
+    Number((await provider.send("eth_getBlockByNumber", ["latest", false])).timestamp);
   const warp = async (s: number) => {
     // from the last block's time (a burst of blocks runs ahead of the clock evm_increaseTime counts from)
     await provider.send("evm_setNextBlockTimestamp", [(await now()) + s]);
