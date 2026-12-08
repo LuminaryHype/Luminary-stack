@@ -513,7 +513,10 @@ function Docs() {
           </p>
           <p>
             <strong>Who controls it.</strong> As with V2 spot, the HyperEVM pool, the perps contracts, the hedging desk and the lane are owned by
-            a 48-hour timelock that only the 2-of-3 Safe can use (since 9 December 2026); a team key can still halt a market at once. Winners are paid from the pool&apos;s settlement buffer, which the hedging desk refills from the
+            a 48-hour timelock that only the 2-of-3 Safe can use (since 9 December 2026); a team key can still halt a market at once. The market
+            registry and the outcome desk are owned by OutcomeAdmin (<code>0xaCDE57Af3198F378cf95842a7572E9BB613789C0</code>), which that
+            timelock runs: through it, one team key (the daily outcome lister) can list one new outcome market a day without the delay, always
+            with the same fixed settings, and cannot change a market once it is listed. Winners are paid from the pool&apos;s settlement buffer, which the hedging desk refills from the
             hedge&apos;s gains; a settlement waits until the buffer holds what it pays. A net smaller than one HyperCore lot is not hedged and
             stays with the pool.
           </p>

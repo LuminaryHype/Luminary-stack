@@ -1,12 +1,15 @@
 // Monitoring (every 5 minutes, from the nav job): posts an alert to ALERT_WEBHOOK_URL when the Safe queues, executes or
-// cancels anything on the timelock (48 hours before it can take effect), when the timelock's roles or delay or the
+// cancels anything on a timelock (48 hours before it can take effect: V1's, and V2's on Elysium and HyperEVM, where
+// OutcomeAdmin's lister changing is reported too), when the timelock's roles or delay or the
 // Safe's signers or threshold change, when an admin power is used on the pool, gate or desk, when a large amount leaves
 // the pool, when the operator wallet runs low on gas, when an auction holding orders is voided (a stale price, a
 // halted or re-scaled token, or nobody settled it), or when a worker step has stalled. The runbook for each alert is
 // in SECURITY.md. Without ALERT_WEBHOOK_URL it only logs.
 import { assetOf } from "@/lib/luminary-config";
 import { unitOf } from "@/shielded/protocol";
+import { HYPEREVM, rpcFor } from "@/shielded/v2/hyperevm";
 import { Interface, formatEther } from "ethers";
+import V2E from "../../../contracts/deployments/99901-v2.json";
 import { provider, relayProvider } from "./chain";
 import { rpc } from "./db";
 import { deployment, operator, pool } from "./pool/contract";
@@ -42,6 +45,9 @@ const GOVERNANCE = new Interface([
   "event ChangedGuard(address indexed guard)",
   "event EnabledModule(address indexed module)",
 ]);
+const GOV_TOPICS: string[] = [];
+GOVERNANCE.forEachEvent((ev) => GOV_TOPICS.push(ev.topicHash));
+const LISTER = new Interface(["event ListerSet(address lister)"]); // OutcomeAdmin: who lists outcomes without the timelock
 const VOIDED = new Interface(["event AuctionVoided(uint256 indexed id)"]);
 const OUTFLOW = new Interface(["event Transacted(bytes32 indexed nullifier0, bytes32 indexed nullifier1, address indexed asset, address to, uint256 released, address relayer, uint256 fee, bytes memo)"]);
 
@@ -49,9 +55,12 @@ const LOW_GAS_WEI = 20_000_000_000_000_000n; // 0.02 HYPE on Elysium: a few days
 const LOW_RELAY_GAS_WEI = 5_000_000_000_000_000n; // 0.005 HYPE on HyperEVM: a few days of price relays
 const LARGE_OUTFLOW_UNITS = 10n ** 6n * 10_000n; // 10,000 tokens of a 6-decimal asset; 18-decimal assets scale below
 const MAX_RANGE = 49_000; // under the RPC's 50,000-block eth_getLogs limit
+const H_RANGE = 9_999; // HyperEVM: about 2.8 hours of blocks, read in pieces of H_PIECE (the public RPC's limit)
+const H_PIECE = 1_000;
 
 interface AlertState {
   block: number;
+  hblock?: number; // HyperEVM: the V2 timelock, Safe and OutcomeAdmin
   lowGasSent?: boolean;
 }
 
@@ -84,15 +93,8 @@ export async function watchAlerts() {
       const e = ADMIN.parseLog(l);
       if (e) lines.push(`admin: ${e.name}(${e.args.map(String).join(", ")}) on ${l.address} in tx ${l.transactionHash}`);
     }
-    const govTopics: string[] = [];
-    GOVERNANCE.forEachEvent((ev) => govTopics.push(ev.topicHash));
-    const gov = await p.getLogs({ address: [d.owner, d.safe], fromBlock: from, toBlock: head, topics: [govTopics] });
-    for (const l of gov) {
-      const e = GOVERNANCE.parseLog(l);
-      if (!e) continue;
-      const what = e.name === "CallScheduled" ? `${e.name}: ${e.args[2]} call ${String(e.args[4]).slice(0, 10)}, executable in ${Number(e.args[6]) / 3600} h` : `${e.name}(${e.args.map(String).join(", ")})`;
-      lines.push(`governance: ${what} on ${l.address} in tx ${l.transactionHash}`);
-    }
+    const gov = await p.getLogs({ address: [d.owner, d.safe, V2E.Timelock], fromBlock: from, toBlock: head, topics: [GOV_TOPICS] });
+    for (const l of gov) governance(l, lines, "Elysium");
     const outs = await p.getLogs({ address: d.AuctionPool, fromBlock: from, toBlock: head, topics: [OUTFLOW.getEvent("Transacted")!.topicHash] });
     for (const l of outs) {
       const e = OUTFLOW.parseLog(l)!;
@@ -110,6 +112,31 @@ export async function watchAlerts() {
       const a = await pool().getFunction("auctions")(id);
       if (Number(a.live) > 0) lines.push(`auction #${id} voided with ${a.live} orders (stale price, halted or re-scaled token, or not settled in time) in tx ${l.transactionHash}`);
     }
+  }
+
+  // HyperEVM: V2's timelock, the Safe there and OutcomeAdmin, through the paced provider (the public RPC rate-limits). A
+  // failed read keeps its cursor and is retried next run; a range the job fell behind on is named, not skipped silently.
+  let hblock = state.hblock;
+  try {
+    const hp = rpcFor(HYPEREVM.rpcUrl, 999);
+    const hhead = await hp.getBlockNumber();
+    const hfrom = Math.max((state.hblock ?? hhead - 1) + 1, hhead - H_RANGE);
+    if (state.hblock !== undefined && hfrom > state.hblock + 1) {
+      lines.push(`governance: HyperEVM blocks ${state.hblock + 1} to ${hfrom - 1} were not checked (the job fell behind): look at ${HYPEREVM.Timelock} and ${HYPEREVM.OutcomeAdmin} on the explorer`);
+    }
+    const topics = [...GOV_TOPICS, LISTER.getEvent("ListerSet")!.topicHash];
+    for (let a = hfrom; a <= hhead; a += H_PIECE) {
+      const range = { fromBlock: a, toBlock: Math.min(hhead, a + H_PIECE - 1) };
+      const hlogs = await hp.getLogs({ address: [HYPEREVM.Timelock, HYPEREVM.Safe, HYPEREVM.OutcomeAdmin], ...range, topics: [topics] });
+      for (const l of hlogs) {
+        const e = LISTER.parseLog(l);
+        if (e) lines.push(`governance: OutcomeAdmin lister set to ${e.args[0]} on HyperEVM in tx ${l.transactionHash}`);
+        else governance(l, lines, "HyperEVM");
+      }
+    }
+    hblock = hhead;
+  } catch (e) {
+    console.error("HyperEVM governance read failed, retried next run", String(e));
   }
 
   const [wei, relayWei] = await Promise.all([p.getBalance(operator().address), relayProvider().getBalance(operator().address)]);
@@ -131,7 +158,14 @@ export async function watchAlerts() {
   const sent = await post(lines).catch((e) => (console.error("alert webhook failed", String(e)), false));
   // a webhook that failed keeps the cursor where it was, so the same alerts go out again next run
   const delivered = sent || lines.length === 0 || !process.env["ALERT_WEBHOOK_URL"]?.trim();
-  const next: AlertState = delivered ? { block: head, lowGasSent: low } : state;
+  const next: AlertState = delivered ? { block: head, hblock, lowGasSent: low } : state;
   await rpc("lum_pool_put_state", { p_name: "alerts", p_value: next });
   return { alerts: lines.length, sent, from, to: head };
+}
+
+function governance(l: { address: string; transactionHash: string; topics: readonly string[]; data: string }, lines: string[], chain: string) {
+  const e = GOVERNANCE.parseLog(l);
+  if (!e) return;
+  const what = e.name === "CallScheduled" ? `${e.name}: ${e.args[2]} call ${String(e.args[4]).slice(0, 10)}, executable in ${Number(e.args[6]) / 3600} h` : `${e.name}(${e.args.map(String).join(", ")})`;
+  lines.push(`governance: ${what} on ${l.address} (${chain}) in tx ${l.transactionHash}`);
 }

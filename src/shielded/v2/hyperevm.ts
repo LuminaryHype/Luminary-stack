@@ -181,6 +181,10 @@ export const HYPEREVM = {
   // owner of MarketRegistry and OutcomeDesk since the hand-off to the Safe (contracts/script/HandOverV2.s.sol, 9 Dec 2026);
   // the timelock (48 h) does anything through it, its lister only lists a new weekly outcome (scripts/list-outcome.ts)
   OutcomeAdmin: "0xaCDE57Af3198F378cf95842a7572E9BB613789C0",
+  // V2's owner since 9 Dec 2026: a 48-hour TimelockController whose only proposer, canceller and executor is the 2-of-3
+  // Safe (V1's, same address on both chains); the alert job reports everything queued on it
+  Timelock: "0x584E30d298d3772A54c436f9e5bE7c4a5dac56f4",
+  Safe: "0x6Cc54Bb49D9f26b2968A09F2019021D77381EA97",
   LaneDeskH: "0xe47A85359F83719FbfB257d70FD7e99E70E23E5E", // replaced 4 Dec 2026 (DeployLaneH): exit-signed lanes, dedicated attester
   usdc: "0xb88339CB7199b77E23DB6E890353E22632Ba630f", // Circle USDC, 6 decimals
   // the perps keeper's operator sealing keys (public halves; scripts/perps-operator-keys.ts): ticket orders are sealed to
