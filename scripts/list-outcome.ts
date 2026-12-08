@@ -5,8 +5,9 @@
 // action-17 wei a share, HyperCore's 0.14% settle fee, and its YES / NO spot tokens (100,000,000 + 10 · outcome + side).
 // The market's asset is the YES token's system address (an identifier: no EVM token is held). The market id defaults to
 // the next free one from 401. Without `send` it prints the plan and sends nothing; with `send` it also needs
-// OUTCOMES_LIST=1 (the owner's go-ahead). Signed by the V2 deployer (V2_TINY_PRIVATE_KEY in the mainnet keys file; owner
-// of the registry and the desk). Nothing secret is printed. `bun scripts/hip4-probe.ts markets` lists candidates.
+// OUTCOMES_LIST=1 (the owner's go-ahead). Signed by the V2 deployer (V2_TINY_PRIVATE_KEY in the mainnet keys file): the
+// owner of the registry and the desk until the hand-off, then the lister of OutcomeAdmin (HYPEREVM.OutcomeAdmin), which
+// assigns the id and fixes the same settings on chain. Nothing secret is printed. `bun scripts/hip4-probe.ts markets` lists candidates.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -70,6 +71,13 @@ const desk = new Contract(
   w,
 );
 const gas = { gasLimit: 1_000_000n };
+if (HYPEREVM.OutcomeAdmin) {
+  if (idArg) throw new Error("OutcomeAdmin assigns the market id: leave it out");
+  const admin = new Contract(HYPEREVM.OutcomeAdmin, ["function list(uint32) returns (uint32)"], w);
+  await (await admin.getFunction("list")(outcome, gas)).wait(1, 300_000);
+  console.log(`listed outcome ${outcome} through OutcomeAdmin as market ${id}: the keeper schedules its calls from its next pass`);
+  process.exit(0);
+}
 await (await registry.connect(w).getFunction("setMarket")(id, market, gas)).wait(1, 300_000);
 if (!(await desk.getFunction("outcomes")(id)).set) await (await desk.getFunction("setOutcome")(id, outcome, SHARE_WEI, SETTLE_FEE_BPS, gas)).wait(1, 300_000);
 await (await desk.getFunction("setCoreTokens")(id, yes, no, gas)).wait(1, 300_000);

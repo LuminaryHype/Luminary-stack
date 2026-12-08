@@ -178,6 +178,9 @@ export const HYPEREVM = {
   StockCoreDesk: "0x8559A7098365F5F2c196f2a829B5259c1d1bC4FB",
   // Private Outcomes (OutcomeDesk, HIP-4): deployed 7 Dec 2026 (DeployV2Outcomes.s.sol), replacing the 3 Dec desk
   OutcomeDesk: "0xC5634bD0Ab5C3752b50e8610dA795b7395A41f42",
+  // owner of MarketRegistry and OutcomeDesk once V2 is handed to the Safe (contracts/script/HandOverV2.s.sol); its lister
+  // can only list a new weekly outcome (scripts/list-outcome.ts). Empty until then.
+  OutcomeAdmin: "",
   LaneDeskH: "0xe47A85359F83719FbfB257d70FD7e99E70E23E5E", // replaced 4 Dec 2026 (DeployLaneH): exit-signed lanes, dedicated attester
   usdc: "0xb88339CB7199b77E23DB6E890353E22632Ba630f", // Circle USDC, 6 decimals
   // the perps keeper's operator sealing keys (public halves; scripts/perps-operator-keys.ts): ticket orders are sealed to
