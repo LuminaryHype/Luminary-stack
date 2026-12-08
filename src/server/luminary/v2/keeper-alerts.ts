@@ -6,6 +6,8 @@
 //     15 minutes before it settles), and proposes HyperCore's result once it has settled.
 //   outcome listings: a listed question settling more than a day ahead, which the daily lister (scripts/outcome-lister.ts)
 //     keeps by listing next week's two days before the open one settles.
+//   lanes: the lane keeper (scripts/lane-keeper.ts, the same PC) attests every lane sent between Elysium and HyperEVM on
+//     the other side within a minute or two, so a lane still unattested after 15 minutes means no working lane keeper.
 //   spot desk (Elysium): the spot keeper (scripts/keeper-v2.ts) keeps a call of every listed market collecting, each at
 //     the next full hour, so a newest call more than 10 minutes past means no working keeper.
 // Each problem is reported once it has lasted its grace (a slow pass, HyperCore settling a little late), and once more
@@ -80,8 +82,21 @@ const PERPS = [
   { name: "crypto", tickets: HYPEREVM.TicketDesk, book: HYPEREVM.TicketBook },
   { name: "stocks", tickets: HYPEREVM.StockTicketDesk, book: HYPEREVM.StockTicketBook },
 ].filter((d) => d.tickets && d.book);
+export const LANES_CHECKED = 20;
 const iso = (s: number) => new Date(s * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC";
 const PERPS_FIX = "check perps-keeper.err on the keeper PC, then restart it with run-perps.ps1";
+
+/** The ids among `src`'s newest LANES_CHECKED lanes out that are neither refunded nor attested at `dest`. */
+export async function stuckLanes(src: Contract, dest: Contract): Promise<number[]> {
+  const count = Number(await src.getFunction("laneCount")());
+  const stuck: number[] = [];
+  for (let id = Math.max(0, count - LANES_CHECKED); id < count; id++) {
+    const lane = String(await src.getFunction("outs")(id));
+    if (/^0x0+$/.test(lane)) continue; // refunded
+    if (Number(await dest.getFunction("status")(lane)) === 0) stuck.push(id);
+  }
+  return stuck;
+}
 
 /** What a YES share of a HIP-4 outcome settled to ("1.0", "0.0"), or null while HyperCore has not settled it. */
 async function settledOutcome(outcome: number): Promise<string | null> {
@@ -155,6 +170,15 @@ export async function keeperProblems(now: number): Promise<Problem[]> {
     const t = n ? Number((await pool.getFunction("calls")(n - 1)).callTime) : null;
     if (t === null || t < now - 600)
       problems.push({ key: "spot desk", graceS: 600, text: `no call scheduled since ${t === null ? "launch" : iso(t)}: users' spot orders wait. The spot keeper is down or its pass fails: check keeper.err on the keeper PC, then restart it with run-keeper.ps1` });
+  }
+  // lanes: the newest LANES_CHECKED of each direction. ponytail: a lane sent to some other desk or asset is never attested
+  // by ours and reads as stuck (reported once); read its LaneOut event to tell them apart if that ever happens.
+  const LANE_ABI = ["function laneCount() view returns (uint256)", "function outs(uint256) view returns (bytes32)", "function status(bytes32) view returns (uint8)"];
+  const laneE = new Contract(D.LaneDeskE, LANE_ABI, ely);
+  const laneH = new Contract(HYPEREVM.LaneDeskH, LANE_ABI, hevm);
+  for (const [name, src, dest] of [["Elysium to HyperEVM", laneE, laneH], ["HyperEVM to Elysium", laneH, laneE]] as const) {
+    for (const id of await stuckLanes(src, dest))
+      problems.push({ key: `lane ${name} #${id}`, graceS: 900, text: `sent but not attested on the other side, so its owner cannot complete it. The lane keeper is down or failing: check lane-keeper.err on the keeper PC, then restart it with run-perps.ps1 (if the lane went to another desk or asset, ours never attests it: nothing to do)` });
   }
   return problems;
 }
