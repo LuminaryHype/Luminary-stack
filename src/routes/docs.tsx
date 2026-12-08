@@ -257,10 +257,11 @@ function Docs() {
             proofs and wallet signatures, which still rest on elliptic curves.
           </p>
           <p>
-            <strong>Who controls V2 today.</strong> Unlike V1, whose contracts are owned by a 48-hour timelock, V2's pool, market registry and
-            screening gate are owned by <strong>a single team key with no delay</strong>. That key can change caps, fees and markets, pause new
-            deposits and orders, set the screening gate and register a module, and a registered module can move funds out of the pool. So V2's
-            funds currently rely on that one key, which is why its caps are kept very low. V2 orders are sealed to one operator key held by the team
+            <strong>Who controls V2 today.</strong> Since 9 December 2026, as in V1, V2's pool, market registry, lane desk and screening gate
+            are owned by <strong>a TimelockController with a 48-hour delay</strong>, and the same 2-of-3 Safe is its only proposer, canceller
+            and executor. Every change to caps, fees, markets or the screening gate, and every new module (a registered module can move funds
+            out of the pool), is public for 48 hours before it can run. The team key that owned them before is now only the guardian: it can
+            pause new deposits and orders or halt a market at once, and only the timelock can resume them. V2 orders are sealed to one operator key held by the team
             (not V1's 2-of-3 committee): if that key leaked, orders waiting for a call could be read. The pool contract keeps a{" "}
             <code>ragequit</code> exit (a deposit back to the wallet that made it, needing nothing from the team), but the V2 page does not have a
             button for it yet.
@@ -285,6 +286,7 @@ function Docs() {
                   ["PoolV2", V2.PoolV2, "custody of notes, sealed orders, hourly calls and settlement"],
                   ["MarketRegistry", V2.MarketRegistry, "the four spot markets, their feeds and caps"],
                   ["ScreeningGate (V2)", V2.ScreeningGate, "association roots for V2's approved deposits"],
+                  ["TimelockController (V2 owner, 48 h)", V2.Timelock, "owns the pool, the registry, the lane desk and the gate; the Safe proposes"],
                 ] as const
               ).map(([name, address, role]) => (
                 <tr key={name}>
@@ -511,7 +513,7 @@ function Docs() {
           </p>
           <p>
             <strong>Who controls it.</strong> As with V2 spot, the HyperEVM pool, the perps contracts, the hedging desk and the lane are owned by
-            a single team key with no delay. Winners are paid from the pool&apos;s settlement buffer, which the hedging desk refills from the
+            a 48-hour timelock that only the 2-of-3 Safe can use (since 9 December 2026); a team key can still halt a market at once. Winners are paid from the pool&apos;s settlement buffer, which the hedging desk refills from the
             hedge&apos;s gains; a settlement waits until the buffer holds what it pays. A net smaller than one HyperCore lot is not hedged and
             stays with the pool.
           </p>
@@ -726,7 +728,7 @@ function Docs() {
           </p>
           <ul>
             <li>The team holds all three committee shares, so it can read sealed orders before the call, until independent members hold them.</li>
-            <li>V2 (live, very low caps) is owned by a single team key with no timelock, which can register a module able to move V2 pool funds; its orders are sealed to one team-held operator key.</li>
+            <li>V2 (live, very low caps) is owned by a 48-hour timelock run by the same Safe as V1; one team key can still pause it or halt a market at once, but not move funds. Its orders are sealed to one team-held operator key.</li>
             <li>The Safe's three signer keys are kept on one computer, so one compromise of it gives a quorum. The 48-hour timelock bounds what a compromise could do, and exits stay open.</li>
             <li>The tokens are only as good as the bridges and issuers behind them. WHYPE crosses through its own bridge gateway, and its token contract is upgradeable.</li>
             <li>Prices cross a bridge and can lag within the 25-hour limit. Use limit prices.</li>
