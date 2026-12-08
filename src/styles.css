@@ -193,6 +193,7 @@ html:not(:lang(en)) .dashboard-header .header-actions{gap:10px}
 .v2-status{font:11px monospace;letter-spacing:.1em;text-transform:uppercase}
 .v2-funds{padding:0 22px 22px;display:grid;gap:14px}
 .v2-error{color:#ff8a76}
+.v2-exit{display:flex;flex-direction:column;gap:8px}
 @media (max-width:900px){.v2-grid{grid-template-columns:1fr}.v2-grid>.v2-col:first-child{order:2}}
 .v2-app .panel-title h2{font-size:15px;line-height:1.3;margin:0;letter-spacing:-.01em;font-weight:500}
 .v2-app .panel-title{padding:18px 22px 16px}

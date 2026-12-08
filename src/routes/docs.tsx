@@ -263,8 +263,8 @@ function Docs() {
             out of the pool), is public for 48 hours before it can run. The team key that owned them before is now only the guardian: it can
             pause new deposits and orders or halt a market at once, and only the timelock can resume them. V2 orders are sealed to one operator key held by the team
             (not V1's 2-of-3 committee): if that key leaked, orders waiting for a call could be read. The pool contract keeps a{" "}
-            <code>ragequit</code> exit (a deposit back to the wallet that made it, needing nothing from the team), but the V2 page does not have a
-            button for it yet.
+            <code>ragequit</code> exit (a deposit back to the wallet that made it, needing nothing from the team, and no pause stops it): the V2
+            page's Exit tab sends it from your own wallet. It is public: it shows which deposit the value came from.
           </p>
           <p>
             <strong>Also live in V2:</strong> private perps on HyperEVM, hedged on HyperCore, and the lane that moves margin there (see{" "}

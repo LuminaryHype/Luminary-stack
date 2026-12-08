@@ -7,7 +7,7 @@
 //   net "local": the local anvil deployment with anvil's dev accounts (dev server only).
 import type { CompiledCircuit } from "@noir-lang/noir_js";
 import { BrowserProvider, Contract, HDNodeWallet, Interface, JsonRpcProvider, Mnemonic, formatUnits, parseUnits } from "ethers";
-import { AlertTriangle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Copy, Download, Info, KeyRound, ListOrdered, Loader2, LockKeyhole, QrCode, RefreshCw, Send, Share2, ShieldCheck, Upload, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Copy, Download, DoorOpen, Info, KeyRound, ListOrdered, Loader2, LockKeyhole, QrCode, RefreshCw, Send, Share2, ShieldCheck, Upload, Wallet } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -567,6 +567,7 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
                 <TabsTrigger value="deposit">Deposit</TabsTrigger>
                 <TabsTrigger value="withdraw">Withdraw</TabsTrigger>
                 <TabsTrigger value="send">Send</TabsTrigger>
+                <TabsTrigger value="exit">Exit</TabsTrigger>
               </TabsList>
             </Tabs>
             <div className="ticket-fields">
@@ -599,6 +600,27 @@ export function LiveAccount({ net = "local" }: { net?: Net }) {
                     <Send size={16} /> Send privately
                   </Button>
                   {note("Stays inside the pool: only the receiver can open the note. Nothing public says who or how much.")}
+                </>
+              )}
+              {tab === "exit" && (
+                <>
+                  {note("Emergency exit (ragequit): takes value from your own deposits straight back to the address that made each one. It needs no screening, no operator and no relayer, and no pause can stop it. It is public: it shows which deposit the value came from, and your wallet sends it and pays the gas. For an ordinary withdrawal use Withdraw.")}
+                  {acct.exits().map((e) => {
+                    const t = tokens.find((x) => BigInt(x.address) === e.asset);
+                    const sym = `${t?.symbol ?? "tokens"}${e.kind === 1n ? " margin" : ""}`;
+                    const own = e.depositor.toLowerCase() === acct.wallet.toLowerCase();
+                    const to = `${e.depositor.slice(0, 6)}…${e.depositor.slice(-4)}`;
+                    return (
+                      <div key={`${e.label}:${e.kind}:${e.asset}`} className="v2-exit">
+                        <Button className="main-button" disabled={!!busy || !t} onClick={() => run(`Exiting ${show(e.now, t!.decimals)} ${sym} to ${to} (proven on this device, sent from your wallet)`, () => acct.ragequit(e))}>
+                          <DoorOpen size={16} /> Exit {t ? show(e.now, t.decimals) : "?"} {sym} to {own ? "this wallet" : to}
+                        </Button>
+                        {!own && note(`This deposit came in over the lane to your exit address ${to}: the exit pays that address, and sending it from this wallet links the two on chain.`)}
+                        {e.notes > 2 && t && note(`This deposit has ${show(e.amount, t.decimals)} ${sym} in ${e.notes} notes; one exit takes the two largest. Exit again for the rest.`)}
+                      </div>
+                    );
+                  })}
+                  {!acct.exits().length && note("Nothing to exit. Only your own deposits can be exited: a note someone sent you would go back to them, so withdraw it normally instead. A new deposit can be exited once it is in the tree, a minute or two after it lands.")}
                 </>
               )}
             </div>

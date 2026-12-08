@@ -11,7 +11,7 @@
 import { AbiCoder, Contract, Interface, JsonRpcProvider, Wallet, ZeroAddress, getAddress, getBytes, hexlify, keccak256, randomBytes, toUtf8Bytes } from "ethers";
 import { type ShieldedKeys, seal } from "../crypto";
 import { DEPOSIT_DOMAIN } from "../ledger";
-import { DEPTH, aspLeaf, blind, hex, nullifier, orderNullifier, pathOf, rootOf } from "../protocol";
+import { DEPTH, FIELD, aspLeaf, blind, hex, nullifier, orderNullifier, pathOf, rootOf } from "../protocol";
 import { transactContext } from "./claim";
 import type { SealedOrder } from "./keeper";
 import { NOTE_KIND, noteV2, orderV2, outcomeAsset, outcomeNote } from "./notes";
@@ -49,6 +49,7 @@ const POOL = new Interface([
   "function depositLabel(address) view returns (uint256)",
   "function deposit(uint8,address,uint256,bytes32,bytes) payable",
   "function transact(tuple(bytes32 root, bytes32 aspRoot, bytes32[2] nullifiers, bytes32[2] outputs, uint8 kind, address asset, uint256 released, uint256 fee, address to, address relayer),bytes,bytes)",
+  "function ragequit(tuple(bytes32 root, bytes32 aspRoot, bytes32[2] nullifiers, bytes32[2] outputs, uint8 kind, address asset, uint256 released, uint256 fee, address to, address relayer),uint256,bytes,bytes)",
   "event OrderResting(uint256 indexed id, uint256 slot, bytes32 commitment, bytes sealedOrder)",
   "event OrderReclaimed(uint256 indexed id, uint256 slot, bytes32 commitment, bool cancelled)",
   "event CallSettled(uint256 indexed id, uint256 pStar, uint256 crossedQty, uint256 excluded, bytes notes)",
@@ -211,6 +212,23 @@ interface Adjusted {
   add: boolean;
 }
 
+/** PoolV2.labelOf: the label of `depositor`'s deposit number `nonce` in `pool` on `chainId`. */
+export function labelOf(chainId: number, pool: string, depositor: string, nonce: bigint): bigint {
+  const l = BigInt(keccak256(abi.encode(["uint256", "address", "address", "uint256"], [chainId, pool, depositor, nonce]))) % FIELD;
+  return l < 2n ? l + 2n : l;
+}
+
+/** What the emergency exit (ragequit) can return: unspent notes of one deposit, one kind and one asset. */
+export interface Exit {
+  label: bigint;
+  depositor: string; // where a ragequit pays: the address that made the deposit
+  kind: bigint;
+  asset: bigint;
+  amount: bigint; // all of it
+  now: bigint; // what one ragequit returns (its two largest notes)
+  notes: number;
+}
+
 export interface LiveNote {
   kind: bigint;
   asset: bigint;
@@ -308,6 +326,8 @@ export class V2LiveAccount {
   leaves: bigint[] = []; // the appended tree
   queued: bigint[] = []; // every leaf, appended or not, by index
   notes: LiveNote[] = [];
+  /** label → the address that made that deposit (this wallet or one of its lane exit addresses), from sync */
+  depositors = new Map<bigint, string>();
   orders: LiveOrder[] = [];
   private readonly rpc: JsonRpcProvider;
 
@@ -378,8 +398,10 @@ export class V2LiveAccount {
 
     // this wallet's deposits: the k-th carries blind(blindKey, DEPOSIT_DOMAIN + k)
     const deposits = await this.logs(POOL.getEvent("Deposited")!.topicHash, [abi.encode(["address"], [this.wallet])]);
+    this.depositors = new Map();
     deposits.forEach((l, k) => {
       const e = POOL.parseLog(l)!;
+      this.depositors.set(BigInt(e.args.label), getAddress(e.args.from));
       const n = { kind: BigInt(e.args.kind), asset: BigInt(e.args.asset), amount: BigInt(e.args.amount), blinding: blind(this.keys.blindKey, DEPOSIT_DOMAIN + BigInt(k)), label: BigInt(e.args.label) };
       const commitment = noteV2(n.kind, n.asset, n.amount, 0n, this.keys.owner, n.blinding, n.label);
       if (commitment === BigInt(e.args.commitment)) found.set(commitment, { ...n, commitment });
@@ -392,6 +414,7 @@ export class V2LiveAccount {
       const e = POOL.parseLog(l)!;
       const j = byExit.get(getAddress(e.args.from));
       if (j === undefined) continue;
+      this.depositors.set(BigInt(e.args.label), getAddress(e.args.from));
       const n = { kind: BigInt(e.args.kind), asset: BigInt(e.args.asset), amount: BigInt(e.args.amount), blinding: blind(this.keys.blindKey, LANE_DOMAIN + BigInt(j)), label: BigInt(e.args.label) };
       const commitment = noteV2(n.kind, n.asset, n.amount, 0n, this.keys.owner, n.blinding, n.label);
       if (commitment === BigInt(e.args.commitment)) found.set(commitment, { ...n, commitment });
@@ -512,7 +535,7 @@ export class V2LiveAccount {
   }
 
   /** transact_v2 over `ins`: `outs` (owner, amount, the viewing key its opening is sealed to), `released` to `to`. */
-  private async transact(asset: bigint, ins: LiveNote[], outs: { owner: bigint; amount: bigint; viewPub: string; pqPub?: string }[], released: bigint, to: string, kind: bigint = ASSET) {
+  private async transact(asset: bigint, ins: LiveNote[], outs: { owner: bigint; amount: bigint; viewPub: string; pqPub?: string }[], released: bigint, to: string, kind: bigint = ASSET, exitNonce?: bigint) {
     const label = ins[0]!.label;
     const dummyBlinding = randomField();
     const inputs = [...ins.map((n) => ({ amount: n.amount, blinding: n.blinding, index: n.index, commitment: n.commitment }))];
@@ -521,12 +544,13 @@ export class V2LiveAccount {
     const outputs = outs.map((o, i) => noteV2(kind, asset, o.amount, 0n, o.owner, blindings[i]!, label));
     const spent = inputs.map((x) => nullifier(this.keys.secret, x.commitment, BigInt(x.index)));
     const root = rootOf(this.leaves);
-    const asp = released > 0n ? await this.asp(label) : undefined; // value leaving the pool proves its deposit was approved
+    // value leaving the pool proves its deposit was approved; a ragequit (exitNonce) names its deposit instead
+    const asp = released > 0n && exitNonce === undefined ? await this.asp(label) : undefined;
     const proof = await this.d.prove("transact_v2", {
       secret: this.keys.secret, label, in_amounts: inputs.map((x) => x.amount), in_blindings: inputs.map((x) => x.blinding), in_indexes: inputs.map((x) => BigInt(x.index)),
       in_paths: inputs.map((x) => (x.amount ? pathOf(this.leaves, x.index) : Array<bigint>(DEPTH).fill(0n))), out_owners: outs.map((o) => o.owner),
       out_amounts: outs.map((o) => o.amount), out_blindings: blindings, asp_index: asp?.index ?? 0n, asp_path: asp?.path ?? Array<bigint>(DEPTH).fill(0n), root, asp_root: asp?.root ?? 0n, spent,
-      outputs, kind, asset, released, fee: 0n, context: transactContext(this.d.chainId, this.d.pool, to), public_label: 0n,
+      outputs, kind, asset, released, fee: 0n, context: transactContext(this.d.chainId, this.d.pool, to), public_label: exitNonce === undefined ? 0n : label,
     });
     // every output's opening sealed to its owner, so each finds its note from the chain
     // post-quantum where the owner's ML-KEM key is known (this account's change, a post-quantum address), else classically
@@ -539,7 +563,44 @@ export class V2LiveAccount {
       ),
     ]);
     const t = { root: hex(root), aspRoot: hex(asp?.root ?? 0n), nullifiers: spent.map(hex), outputs: outputs.map(hex), kind, asset: getAddress("0x" + asset.toString(16).padStart(40, "0")), released, fee: 0n, to, relayer: ZeroAddress };
-    return this.d.send(this.d.pool, POOL.encodeFunctionData("transact", [t, proof, memo]));
+    const data = exitNonce === undefined ? POOL.encodeFunctionData("transact", [t, proof, memo]) : POOL.encodeFunctionData("ragequit", [t, exitNonce, proof, memo]);
+    return this.d.send(this.d.pool, data);
+  }
+
+  /** The emergency exits open to this account (call after sync): its spendable notes, by the deposit they descend from.
+   *  Only deposits this wallet or one of its lane exit addresses made: a ragequit pays the depositor, so a note received
+   *  from someone else would go back to them. */
+  exits(): Exit[] {
+    const by = new Map<string, Exit>();
+    for (const n of this.notes.filter((x) => x.inTree && !x.spent && x.amount > 0n && this.depositors.has(x.label))) {
+      const k = `${n.label}:${n.kind}:${n.asset}`;
+      const e = by.get(k) ?? { label: n.label, depositor: this.depositors.get(n.label)!, kind: n.kind, asset: n.asset, amount: 0n, now: 0n, notes: 0 };
+      e.amount += n.amount;
+      e.notes++;
+      by.set(k, e);
+    }
+    for (const e of by.values()) e.now = this.exitNotes(e).reduce((t, n) => t + n.amount, 0n);
+    return [...by.values()];
+  }
+
+  private exitNotes(e: Pick<Exit, "label" | "kind" | "asset">) {
+    return this.notes
+      .filter((n) => n.inTree && !n.spent && n.amount > 0n && n.label === e.label && n.kind === e.kind && n.asset === e.asset)
+      .sort((a, b) => (a.amount > b.amount ? -1 : 1))
+      .slice(0, 2);
+  }
+
+  /** Emergency exit (PoolV2.ragequit): the two largest notes of `e` straight back to the address that made the deposit,
+   *  with no association proof, operator or relayer. Public: it names the deposit the value came from. */
+  async ragequit(e: Pick<Exit, "label" | "kind" | "asset" | "depositor">) {
+    const ins = this.exitNotes(e);
+    if (!ins.length) throw new Error("nothing left to exit from this deposit");
+    const count = BigInt(await this.pool().getFunction("depositNonce")(e.depositor));
+    let nonce = 0n;
+    while (nonce < count && labelOf(this.d.chainId, this.d.pool, e.depositor, nonce) !== e.label) nonce++;
+    if (nonce === count) throw new Error("this deposit was not found in the pool");
+    const released = ins.reduce((t, n) => t + n.amount, 0n);
+    return this.transact(e.asset, ins, [this.self(0n), this.self(0n)], released, e.depositor, e.kind, nonce);
   }
 
   /** Sends `amount` privately to a shielded address (lm…): only the receiver can open its note. A post-quantum address is
