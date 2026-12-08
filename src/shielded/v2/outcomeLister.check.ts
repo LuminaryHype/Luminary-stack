@@ -6,6 +6,7 @@ const q = (outcome: number, threshold: number, time: string, perp = "BTC", weekl
   outcome,
   name: "template:binaryPrice",
   quoteToken: "USDC",
+  venue: "skew",
   description: `perp:${perp}|priceDescription:the Hyperliquid ${perp} perp trade${weekly ? " (weekly)" : ""}|seconds:90|threshold:${threshold}|time:${time}`,
 });
 const t = (s: string) => Date.parse(s) / 1000;
@@ -22,6 +23,9 @@ const open = [
   { ...q(9, 47050, "20261221-0800"), name: "template:priceTouch" },
 ];
 assert.equal(weeklyBtc(open[5]!), null);
+assert.equal(weeklyBtc({ ...open[1]!, venue: "out" }), null, "another venue's lookalike");
+assert.equal(weeklyBtc({ ...open[1]!, venue: undefined }), null, "no venue");
+assert.equal(weeklyBtc({ ...open[1]!, description: open[1]!.description + "|perp:BTC" }), null, "a key given twice");
 assert.equal(weeklyBtc(open[6]!), null);
 assert.deepEqual(weeklyBtc(open[1]!), { outcome: 2, threshold: 46000, settles: t("2026-12-21T08:00:00Z") });
 
@@ -31,4 +35,6 @@ assert.equal(nextListing(open, [], [], 47_800, now)?.outcome, 3, "nothing open: 
 assert.equal(nextListing(open, [], [4], 47_200, now)?.outcome, 3, "an outcome the desk already has is never listed again");
 assert.equal(nextListing(open.slice(0, 1), [], [], 47_200, now), null, "next week's not open on HyperCore yet: nothing");
 assert.equal(nextListing([q(10, 47000, "20261221-0800"), q(11, 47400, "20261221-0800")], [], [], 47_200, now)?.outcome, 10, "a tie: the lower outcome id");
+assert.equal(nextListing([q(12, 30000, "20261221-0800")], [], [], 47_200, now), null, "a strike over 20% from the price");
+assert.equal(nextListing([q(13, 47000, "20270104-0800")], [], [], 47_200, now), null, "settling over 10 days out");
 console.log("outcome-lister.check: ok");

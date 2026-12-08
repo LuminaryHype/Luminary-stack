@@ -120,21 +120,23 @@ export async function keeperProblems(now: number): Promise<Problem[]> {
   const desk = new Contract(HYPEREVM.OutcomeDesk, OUTCOMES, hevm);
   let open = false; // a listed outcome HyperCore has not settled: the keeper must keep a call collecting
   let latest = 0; // the latest settle time of those
+  let listing = false; // a listed outcome market, open or settled: the desk is in use, so a question should stay open
   const meta = ((await info({ type: "outcomeMeta" })) as { outcomes: { outcome: number; description: string }[] }).outcomes;
   for (const m of markets.filter((x) => BigInt(x.kind) === 4n)) {
+    listing ||= m.listed;
     const r = await desk.getFunction("resolutions")(m.id);
     if (r.resolved) continue;
     const outcome = Number((await desk.getFunction("outcomes")(m.id)).outcome);
     const settled = await settledOutcome(outcome);
-    if (settled === null && m.listed) {
+    if (settled === null) {
+      if (!m.listed) continue;
       open = true;
       latest = Math.max(latest, settleTimeOf(meta.find((x) => x.outcome === outcome)?.description ?? "") ?? 0);
-    }
-    else if (r.proposedAt === 0n)
+    } else if (r.proposedAt === 0n)
       problems.push({ key: `outcome market ${m.id}`, graceS: 1200, text: `HyperCore settled it (a YES share is worth ${settled}) but no resolution was proposed, so winners cannot be paid. The perps keeper's outcome pass is down or failing: ${PERPS_FIX}` });
   }
   // the daily lister (scripts/outcome-lister.ts) lists next week's question two days before the open one settles
-  if (latest < now + 86_400)
+  if (listing && latest < now + 86_400)
     problems.push({ key: "outcome listings", graceS: 3600, text: `no listed question settles more than a day ahead (${latest ? `the last at ${iso(latest)}` : "none open"}), so the outcomes page will soon have nothing to trade. The daily outcome lister has not listed next week's: check outcome-lister.log on the keeper PC, or run run-outcome-lister.ps1` });
   if (open) {
     const t = await newestCall(new Contract(HYPEREVM.OutcomeDesk, OUTCOMES, hevm));
