@@ -223,25 +223,31 @@ const outcomes = HYPEREVM.OutcomeDesk ? await outcomeSetup() : null;
 console.log(
   `ticket keeper on HyperEVM, ${DESKS.map((d) => `${d.name} TicketDesk ${d.tickets}`).join(", ")}, signer ${me}; operator view key ${operator.viewPub}, ML-KEM key ${pqKeys(operator.viewPriv).publicKey.slice(0, 18)}…`,
 );
-const PASS_LIMIT_MS = 15 * 60_000;
+// Each desk's step and the outcomes step run on their own, each abandoned after this long: one that fails or hangs must
+// not stop the others (8 Dec 2026: from 00:30 UTC the stocks step failed or hung every pass and the outcomes step after it
+// never ran, so outcomes had no call open and outcome 401's settled result went unproposed, while crypto kept running).
+const STEP_LIMIT_MS = 10 * 60_000;
+const steps: [string, () => Promise<void>][] = [
+  ...runs.map((r): [string, () => Promise<void>] => [r.d.name, () => pass(r.d, r.k)]),
+  ...(outcomes ? [["outcomes", () => outcomePass(outcomes)] as [string, () => Promise<void>]] : []),
+];
 for (;;) {
-  try {
-    await Promise.race([
-      (async () => {
-        for (const r of runs) await pass(r.d, r.k);
-        if (outcomes) await outcomePass(outcomes);
-      })(),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("pass took over 15 min: abandoned")), PASS_LIMIT_MS),
-      ),
-    ]);
-  } catch (e) {
-    console.error(
-      `  ${new Date().toISOString()} pass failed:`,
-      (e as Error).message.split(/\r?\n/)[0]!.slice(0, 200),
-    );
-    sender.reset(); // re-read the nonce
-    resetLogs();
+  for (const [name, step] of steps) {
+    try {
+      await Promise.race([
+        step(),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error(`step took over ${STEP_LIMIT_MS / 60_000} min: abandoned`)), STEP_LIMIT_MS),
+        ),
+      ]);
+    } catch (e) {
+      console.error(
+        `  ${new Date().toISOString()} ${name} pass failed:`,
+        (e as Error).message.split(/\r?\n/)[0]!.slice(0, 200),
+      );
+      sender.reset(); // re-read the nonce
+      resetLogs();
+    }
   }
   await new Promise((r) => setTimeout(r, 15_000));
 }
