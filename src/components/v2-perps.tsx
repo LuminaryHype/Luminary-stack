@@ -185,6 +185,7 @@ const loadWatch = (): Watch => {
 };
 const MIN_QTY = 1_000n; // ticket_order: 0.001 of the asset at least
 const TICKET_STAKES = [10, 25, 50]; // Tickets mode: the fixed stakes, in USD
+const HEDGE_MIN_USD = 10; // HyperCore's smallest order value: a lone order below it cannot be hedged, so it does not fill
 const MIN_MARGIN = 1_000_000n; // TicketDesk.minMargin at launch: a smaller remainder is not placed again
 const BOOK = new Interface([
   "function stepOf(uint32) view returns (uint256)",
@@ -1243,6 +1244,12 @@ function PerpsApp() {
                   {range.max < range.min
                     ? `${m.coin}-PERP takes no order right now: its largest order is under 0.001 ${m.coin}.`
                     : `${m.coin}-PERP orders: ${usd(range.min)} to ${usd(range.max)} (0.001 to ${Number(m.maxQty) / 1e6} ${m.coin}) at ${limNow > 0 ? "your limit" : "the mark"}.`}
+                </small>
+              )}
+              {!form.ticket && sizeNow > 0 && sizeNow < HEDGE_MIN_USD && (
+                <small className="verify-bad" style={{ display: "block" }}>
+                  Under {usd(HEDGE_MIN_USD)}: HyperCore takes no hedge this small, so if it is the only order in its call it
+                  comes back unfilled (its margin returned). Make it {usd(HEDGE_MIN_USD)} or more to fill on its own.
                 </small>
               )}
               {!form.ticket && (
