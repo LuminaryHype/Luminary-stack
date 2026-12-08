@@ -47,7 +47,9 @@ const GOVERNANCE = new Interface([
 ]);
 const GOV_TOPICS: string[] = [];
 GOVERNANCE.forEachEvent((ev) => GOV_TOPICS.push(ev.topicHash));
-const LISTER = new Interface(["event ListerSet(address lister)"]); // OutcomeAdmin: who lists outcomes without the timelock
+// OutcomeAdmin (who lists outcomes without the timelock, and each listing it makes) and the guardian halting a market
+const LISTER = new Interface(["event ListerSet(address lister)", "event Listed(uint32 indexed id, uint32 indexed outcome)", "event MarketHalted(uint32 indexed id)"]);
+const H_FAILS = 6; // HyperEVM reads failing this many runs in a row (30 minutes) are reported
 const VOIDED = new Interface(["event AuctionVoided(uint256 indexed id)"]);
 const OUTFLOW = new Interface(["event Transacted(bytes32 indexed nullifier0, bytes32 indexed nullifier1, address indexed asset, address to, uint256 released, address relayer, uint256 fee, bytes memo)"]);
 
@@ -61,6 +63,7 @@ const H_PIECE = 1_000;
 interface AlertState {
   block: number;
   hblock?: number; // HyperEVM: the V2 timelock, Safe and OutcomeAdmin
+  hfails?: number; // HyperEVM reads failed in a row
   lowGasSent?: boolean;
 }
 
@@ -117,6 +120,7 @@ export async function watchAlerts() {
   // HyperEVM: V2's timelock, the Safe there and OutcomeAdmin, through the paced provider (the public RPC rate-limits). A
   // failed read keeps its cursor and is retried next run; a range the job fell behind on is named, not skipped silently.
   let hblock = state.hblock;
+  let hfails = 0;
   try {
     const hp = rpcFor(HYPEREVM.rpcUrl, 999);
     const hhead = await hp.getBlockNumber();
@@ -124,19 +128,24 @@ export async function watchAlerts() {
     if (state.hblock !== undefined && hfrom > state.hblock + 1) {
       lines.push(`governance: HyperEVM blocks ${state.hblock + 1} to ${hfrom - 1} were not checked (the job fell behind): look at ${HYPEREVM.Timelock} and ${HYPEREVM.OutcomeAdmin} on the explorer`);
     }
-    const topics = [...GOV_TOPICS, LISTER.getEvent("ListerSet")!.topicHash];
+    const topics = [...GOV_TOPICS];
+    LISTER.forEachEvent((ev) => topics.push(ev.topicHash));
     for (let a = hfrom; a <= hhead; a += H_PIECE) {
       const range = { fromBlock: a, toBlock: Math.min(hhead, a + H_PIECE - 1) };
-      const hlogs = await hp.getLogs({ address: [HYPEREVM.Timelock, HYPEREVM.Safe, HYPEREVM.OutcomeAdmin], ...range, topics: [topics] });
+      const hlogs = await hp.getLogs({ address: [HYPEREVM.Timelock, HYPEREVM.Safe, HYPEREVM.OutcomeAdmin, HYPEREVM.MarketRegistry], ...range, topics: [topics] });
       for (const l of hlogs) {
         const e = LISTER.parseLog(l);
-        if (e) lines.push(`governance: OutcomeAdmin lister set to ${e.args[0]} on HyperEVM in tx ${l.transactionHash}`);
+        if (e?.name === "ListerSet") lines.push(`governance: OutcomeAdmin lister set to ${e.args[0]} on HyperEVM in tx ${l.transactionHash}`);
+        else if (e?.name === "Listed") lines.push(`outcome listed by the lister key: market ${e.args[0]} = HIP-4 outcome ${e.args[1]} in tx ${l.transactionHash} (check it is the daily task's weekly BTC question)`);
+        else if (e) lines.push(`guardian: market ${e.args[0]} halted on HyperEVM in tx ${l.transactionHash}`);
         else governance(l, lines, "HyperEVM");
       }
     }
     hblock = hhead;
   } catch (e) {
     console.error("HyperEVM governance read failed, retried next run", String(e));
+    hfails = (state.hfails ?? 0) + 1;
+    if (hfails === H_FAILS) lines.push(`governance: reading the HyperEVM V2 timelock, Safe and OutcomeAdmin has failed ${hfails} runs in a row (${String(e).slice(0, 120)}): unwatched until it recovers, check ${HYPEREVM.Timelock} on the explorer`);
   }
 
   const [wei, relayWei] = await Promise.all([p.getBalance(operator().address), relayProvider().getBalance(operator().address)]);
@@ -158,7 +167,7 @@ export async function watchAlerts() {
   const sent = await post(lines).catch((e) => (console.error("alert webhook failed", String(e)), false));
   // a webhook that failed keeps the cursor where it was, so the same alerts go out again next run
   const delivered = sent || lines.length === 0 || !process.env["ALERT_WEBHOOK_URL"]?.trim();
-  const next: AlertState = delivered ? { block: head, hblock, lowGasSent: low } : state;
+  const next: AlertState = delivered ? { block: head, hblock, hfails, lowGasSent: low } : state;
   await rpc("lum_pool_put_state", { p_name: "alerts", p_value: next });
   return { alerts: lines.length, sent, from, to: head };
 }
