@@ -4,6 +4,8 @@
 //     scheduled one interval ahead (nextCallAt), so a desk whose newest call is already past has no working keeper.
 //   outcomes desk: the same process keeps a call collecting for every listed outcome HyperCore has not settled yet (until
 //     15 minutes before it settles), and proposes HyperCore's result once it has settled.
+//   outcome listings: a listed question settling more than a day ahead, which the daily lister (scripts/outcome-lister.ts)
+//     keeps by listing next week's two days before the open one settles.
 //   spot desk (Elysium): the spot keeper (scripts/keeper-v2.ts) keeps a call of every listed market collecting, each at
 //     the next full hour, so a newest call more than 10 minutes past means no working keeper.
 // Each problem is reported once it has lasted its grace (a slow pass, HyperCore settling a little late), and once more
@@ -13,7 +15,7 @@
 import { Contract } from "ethers";
 import D from "../../../../contracts/deployments/99901-v2.json";
 import { HYPEREVM, rpcFor } from "@/shielded/v2/hyperevm";
-import { OUTCOMES } from "@/shielded/v2/outcomeKeeper";
+import { OUTCOMES, settleTimeOf } from "@/shielded/v2/outcomeKeeper";
 import { provider } from "../chain";
 import { rpc } from "../db";
 import { post } from "../alerts";
@@ -83,15 +85,18 @@ const PERPS_FIX = "check perps-keeper.err on the keeper PC, then restart it with
 
 /** What a YES share of a HIP-4 outcome settled to ("1.0", "0.0"), or null while HyperCore has not settled it. */
 async function settledOutcome(outcome: number): Promise<string | null> {
+  const s = (await info({ type: "settledOutcome", outcome })) as { settleFraction?: string | number } | null;
+  return s?.settleFraction === undefined ? null : String(s.settleFraction);
+}
+async function info(body: object): Promise<unknown> {
   const r = await fetch("https://api.hyperliquid.xyz/info", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ type: "settledOutcome", outcome }),
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
   });
   if (!r.ok) throw new Error(`Hyperliquid info ${r.status}`); // an outage must not read as "not settled"
-  const s = (await r.json()) as { settleFraction?: string | number } | null;
-  return s?.settleFraction === undefined ? null : String(s.settleFraction);
+  return r.json();
 }
 
 /** Every keeper problem visible from the chains right now (see the header). */
@@ -114,14 +119,23 @@ export async function keeperProblems(now: number): Promise<Problem[]> {
 
   const desk = new Contract(HYPEREVM.OutcomeDesk, OUTCOMES, hevm);
   let open = false; // a listed outcome HyperCore has not settled: the keeper must keep a call collecting
+  let latest = 0; // the latest settle time of those
+  const meta = ((await info({ type: "outcomeMeta" })) as { outcomes: { outcome: number; description: string }[] }).outcomes;
   for (const m of markets.filter((x) => BigInt(x.kind) === 4n)) {
     const r = await desk.getFunction("resolutions")(m.id);
     if (r.resolved) continue;
-    const settled = await settledOutcome(Number((await desk.getFunction("outcomes")(m.id)).outcome));
-    if (settled === null) open ||= m.listed;
+    const outcome = Number((await desk.getFunction("outcomes")(m.id)).outcome);
+    const settled = await settledOutcome(outcome);
+    if (settled === null && m.listed) {
+      open = true;
+      latest = Math.max(latest, settleTimeOf(meta.find((x) => x.outcome === outcome)?.description ?? "") ?? 0);
+    }
     else if (r.proposedAt === 0n)
       problems.push({ key: `outcome market ${m.id}`, graceS: 1200, text: `HyperCore settled it (a YES share is worth ${settled}) but no resolution was proposed, so winners cannot be paid. The perps keeper's outcome pass is down or failing: ${PERPS_FIX}` });
   }
+  // the daily lister (scripts/outcome-lister.ts) lists next week's question two days before the open one settles
+  if (latest < now + 86_400)
+    problems.push({ key: "outcome listings", graceS: 3600, text: `no listed question settles more than a day ahead (${latest ? `the last at ${iso(latest)}` : "none open"}), so the outcomes page will soon have nothing to trade. The daily outcome lister has not listed next week's: check outcome-lister.log on the keeper PC, or run run-outcome-lister.ps1` });
   if (open) {
     const t = await newestCall(new Contract(HYPEREVM.OutcomeDesk, OUTCOMES, hevm));
     // grace: calls stop 15 minutes before an outcome settles, so a HyperCore settling a few minutes late is not an outage
