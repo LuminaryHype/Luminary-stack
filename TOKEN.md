@@ -61,11 +61,11 @@ They were team income, and this is where they went:
 
 None of it was user funds: no deposit, order or exit pays this fee, and Luminary's own contracts never held it.
 
-**From now on:** creator fees are claimed to `CreatorFeeSplitter` (`contracts/src/v2/CreatorFeeSplitter.sol`), a
+**From now on:** creator fees are claimed to `CreatorFeeSplitter` at [`0x9f37FD569ef72AA136fE8d8E4d574AC9f0A10DEf`](https://elysium.kinetiq.xyz/address/0x9f37FD569ef72AA136fE8d8E4d574AC9f0A10DEf) (`contracts/src/v2/CreatorFeeSplitter.sol`), a
 contract with no owner that splits everything it receives, fixed forever: 70% to operations (the V2 deployer
 `0xdC2A…0a09`, which pays the V2 keepers' gas) and 30% to the reserve (the 2-of-3 Safe `0x6Cc5…EA97`). Every fee it
-receives and every split is an event on it, so its explorer page is the receipt book. Built and tested against the
-live launchpad on a fork; not yet deployed.
+receives and every split is an event on it, so its explorer page is the receipt book. Deployed at block 21,453,167
+(10 Dec 2026); its code was read back and matches the source, with both addresses fixed in it.
 
 ## Allocation and team wallets
 

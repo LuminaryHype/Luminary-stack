@@ -710,7 +710,11 @@ function Docs() {
             with their transactions in <A href={`${REPO}/blob/main/TOKEN.md`}>TOKEN.md</A>. Montra pays the team a creator fee in HYPE on LUMI
             trades: 278.63 HYPE in 51 claims up to 10 Dec 2026, which were team income (about 242 swapped to USDC and moved off Elysium, about 22
             spent buying LUMI). None of it came from user funds. From now on these fees go to a contract with no owner that sends 70% to operations
-            and 30% to the Safe, with every fee and split public on chain (built, not yet deployed); TOKEN.md has the details.
+            and 30% to the Safe, with every fee and split public on chain, at{" "}
+            <A href={addressUrl("0x9f37FD569ef72AA136fE8d8E4d574AC9f0A10DEf")}>
+              <code>0x9f37…0DEf</code>
+            </A>
+            ; TOKEN.md has the details.
           </p>
           <ul>
             <li>
