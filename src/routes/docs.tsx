@@ -707,7 +707,10 @@ function Docs() {
             </A>
             . It launched on the Montra launchpad with 1,000,000,000 minted once; 50,467,450 have since been burned to the dead address. The token is a
             minimal proxy that cannot be upgraded, with no mint, owner, pause or blacklist function. The launch, the contract and every burn are listed
-            with their transactions in <A href={`${REPO}/blob/main/TOKEN.md`}>TOKEN.md</A>.
+            with their transactions in <A href={`${REPO}/blob/main/TOKEN.md`}>TOKEN.md</A>. Montra pays the team a creator fee in HYPE on LUMI
+            trades: 278.63 HYPE in 51 claims up to 10 Dec 2026, which were team income (about 242 swapped to USDC and moved off Elysium, about 22
+            spent buying LUMI). None of it came from user funds. From now on these fees go to a contract with no owner that sends 70% to operations
+            and 30% to the Safe, with every fee and split public on chain (built, not yet deployed); TOKEN.md has the details.
           </p>
           <ul>
             <li>

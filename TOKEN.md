@@ -45,6 +45,28 @@ Tokens at the dead address still count in `totalSupply()`; nobody can move them.
   nothing for being held. Orders, exits and every protocol function are the same for everyone, holders or not.
 - **Planned, not live:** a LUMI bond for members of the threshold committee (when the committee is switched on).
 
+## Creator fees
+
+Montra charges a fee on every LUMI trade on its pool and pays a share of it, in HYPE, to whoever launched the token:
+the team. Each claim is a `0x8e516b1b` event from the launchpad naming the pool and the recipient, so anyone can add
+them up. From launch to Elysium block 21,264,343 (10 Dec 2026), the team claimed **278.63 HYPE in 51 claims**.
+
+They were team income, and this is where they went:
+
+| | HYPE |
+| --- | ---: |
+| Swapped to USDC and moved off Elysium | about 242 |
+| Spent buying LUMI on Montra | about 22 |
+| Other on-chain use (DeFi, transfers, gas) | about 14 |
+
+None of it was user funds: no deposit, order or exit pays this fee, and Luminary's own contracts never held it.
+
+**From now on:** creator fees are claimed to `CreatorFeeSplitter` (`contracts/src/v2/CreatorFeeSplitter.sol`), a
+contract with no owner that splits everything it receives, fixed forever: 70% to operations (the V2 deployer
+`0xdC2A…0a09`, which pays the V2 keepers' gas) and 30% to the reserve (the 2-of-3 Safe `0x6Cc5…EA97`). Every fee it
+receives and every split is an event on it, so its explorer page is the receipt book. Built and tested against the
+live launchpad on a fork; not yet deployed.
+
 ## Allocation and team wallets
 
 There is no vesting and no reserved allocation: no tokens are locked, scheduled or set aside for the team, investors or
